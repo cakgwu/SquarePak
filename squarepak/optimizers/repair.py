@@ -54,7 +54,8 @@ def _packing(s, source):
     return Packing.from_squares((Square(float(x),float(y),float(a)) for x,y,a in s),source)
 
 
-def repair_candidate(state, incumbent_side=math.inf, passes=3, maxiter=180, clearance=2e-7):
+def repair_candidate(state, incumbent_side=math.inf, passes=3, maxiter=180, clearance=2e-7,
+                     side_cap=None, proximity_weight=0.0):
     """Attempt to convert an overlapping GPU state into a strictly valid packing.
 
     Returns diagnostics even on failure. Never treats a small penalty as proof
@@ -63,6 +64,10 @@ def repair_candidate(state, incumbent_side=math.inf, passes=3, maxiter=180, clea
     s=np.asarray(state,dtype=np.float64).copy()
     if s.ndim!=2 or s.shape[1]!=3 or len(s)<1 or not np.all(np.isfinite(s)):
         raise ValueError('state must be finite (n,3)')
+    if side_cap is not None and (not math.isfinite(side_cap) or side_cap <= 0):
+        raise ValueError('side_cap must be positive and finite')
+    if proximity_weight < 0 or not math.isfinite(proximity_weight):
+        raise ValueError('proximity_weight must be finite and nonnegative')
     n=len(s)
     initial=_packing(s,'v18-before-repair')
     initial_side=validate(initial,tolerance=0).side
@@ -99,9 +104,20 @@ def repair_candidate(state, incumbent_side=math.inf, passes=3, maxiter=180, clea
                     return .5*(abs(axis[0]*c+axis[1]*si)+abs(-axis[0]*si+axis[1]*c))
                 vals.append(sign*(delta[0]*axis[0]+delta[1]*axis[1])-extent(q[i,2])-extent(q[j,2])-clearance)
             return np.asarray(vals)
-        result=minimize(lambda v:v[-1],x0,method='SLSQP',
-                        constraints=[{'type':'ineq','fun':bounds_constraints},
-                                     {'type':'ineq','fun':pair_constraints}],
+        reference=s.copy()
+        constraints=[{'type':'ineq','fun':bounds_constraints},
+                     {'type':'ineq','fun':pair_constraints}]
+        if side_cap is not None:
+            constraints.append({'type':'ineq','fun':lambda v: side_cap-v[-1]})
+        # Side length remains the primary objective. A small regularizer
+        # discourages disruptive repairs that lose the GPU contact structure.
+        def objective(v):
+            q=v[:-1].reshape(n,3)
+            delta=q-reference
+            delta[:,2]=np.arctan2(np.sin(delta[:,2]),np.cos(delta[:,2]))
+            return v[-1]+proximity_weight*float(np.sum(delta*delta))
+        result=minimize(objective,x0,method='SLSQP',
+                        constraints=constraints,
                         bounds=[(None,None)]*(3*n)+[(math.sqrt(n),None)],
                         options={'maxiter':maxiter,'ftol':1e-9,'disp':False})
         iterations+=int(result.nit)

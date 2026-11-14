@@ -94,6 +94,24 @@ def main():
     repair.add_argument("--repair-maxiter",type=int,default=180)
     repair.add_argument("--allow-cpu",action="store_true")
     repair.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    compact = sub.add_parser("search-compact", help="V1.9 GPU hybrid + repair-aware selection and compactness-capped multistart repair")
+    compact.add_argument("--start-n",type=int,default=11)
+    compact.add_argument("--end-n",type=int,default=12)
+    compact.add_argument("--batch",type=int,default=128)
+    compact.add_argument("--steps",type=int,default=3000)
+    compact.add_argument("--seed",type=int,default=2026)
+    compact.add_argument("--lr",type=float,default=.012)
+    compact.add_argument("--penalty",type=float,default=30.)
+    compact.add_argument("--check-every",type=int,default=300)
+    compact.add_argument("--evolve-every",type=int,default=200)
+    compact.add_argument("--mutation",type=float,default=.08)
+    compact.add_argument("--repair-top",type=int,default=8)
+    compact.add_argument("--repair-passes",type=int,default=3)
+    compact.add_argument("--repair-maxiter",type=int,default=180)
+    compact.add_argument("--repair-restarts",type=int,default=3)
+    compact.add_argument("--repair-jitter",type=float,default=.012)
+    compact.add_argument("--allow-cpu",action="store_true")
+    compact.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     args = parser.parse_args()
     if args.cmd == "doctor":
         print(device_info()); print("NOTE: search-gpu uses TensorFlow GPU; legacy discovery, LP and final SAT audit remain CPU")
@@ -241,6 +259,33 @@ def main():
                   f"min_max_penetration={result.min_max_penetration:.9g}, "
                   f"device={result.device}, seconds={result.elapsed_seconds:.2f}",flush=True)
         print(f"V1.8 repair search complete: saved={improved}; "
+              f"score={total_score(load_portfolio(args.portfolio)):.9f}")
+    elif args.cmd == "search-compact":
+        if not 1 <= args.start_n <= args.end_n <= 1000:
+            raise ValueError("Invalid puzzle range")
+        if not 1 <= args.repair_top <= args.batch or args.repair_restarts < 1 or args.repair_jitter < 0:
+            raise ValueError("Invalid repair settings")
+        current=load_portfolio(args.portfolio)
+        improved=0
+        for n in range(args.start_n,args.end_n+1):
+            initial=current.get(n,constructive_seed(n))
+            result=search_hybrid(initial,batch=args.batch,steps=args.steps,
+                                 seed=args.seed+n,lr=args.lr,penalty=args.penalty,
+                                 check_every=args.check_every,evolve_every=args.evolve_every,
+                                 mutation=args.mutation,require_gpu=not args.allow_cpu,
+                                 repair_top=args.repair_top,repair_passes=args.repair_passes,
+                                 repair_maxiter=args.repair_maxiter,compact_repair=True,
+                                 repair_restarts=args.repair_restarts,repair_jitter=args.repair_jitter)
+            saved=save_best(result.packing,args.portfolio)
+            improved+=int(saved)
+            print(f"n={n}: L={result.best_side:.9f}, saved={saved}, "
+                  f"raw_feasible={result.feasible}/{result.checked}, "
+                  f"repair_feasible={result.repaired_feasible}/{result.repair_attempts}, "
+                  f"best_raw_side={result.best_candidate_side:.6f}, "
+                  f"best_repaired_side={result.best_repaired_side:.9f}, "
+                  f"min_max_penetration={result.min_max_penetration:.9g}, "
+                  f"device={result.device}, seconds={result.elapsed_seconds:.2f}",flush=True)
+        print(f"V1.9 compact repair complete: saved={improved}; "
               f"score={total_score(load_portfolio(args.portfolio)):.9f}")
     elif args.cmd == "import-csv":
         count,improved=import_csv(args.input,args.portfolio)

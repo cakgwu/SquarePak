@@ -125,3 +125,30 @@ strictly valid repaired candidates. `inf` means no valid repair.
 
 **No score improvement is claimed without an actual user-side GPU run and audit.**
 Keep existing `outputs/portfolio` and `outputs/submissions` when overlaying.
+
+
+## V1.9 compactness-aware multi-restart repair
+
+New command `search-compact` retains the GPU Adam/evolutionary search, and adds
+repair-aware candidate ranking, diversity among compact and low-overlap states,
+compactness-capped SLSQP constraints, and deterministic small-perturbation repair
+restarts. An unconstrained repair fallback is used for diagnostic feasibility.
+Every saved packing still requires independent CPU float64 geometry validation.
+No external packing files are imported.
+
+**Preserve your V1.8 portfolio**, including the validated n=10 result. This
+release intentionally starts with n=11 and n=12. CPU repair cost increases
+with `--repair-restarts`; start with a small test before increasing it.
+
+```powershell
+python -m pytest -q
+python -m squarepak doctor
+python -m squarepak search-compact --start-n 11 --end-n 12 --batch 128 --steps 3000 --seed 2026 --check-every 300 --evolve-every 200 --repair-top 8 --repair-restarts 3
+python -m squarepak score --max-n 1000
+python -m squarepak export --all --output outputs\submissions\submission_v19.csv
+python -m squarepak audit --input outputs\submissions\submission_v19.csv
+```
+
+V1.8 results provided by the user: n=10 valid L=3.707107281 and local
+portfolio score 28.714063277. These are **not** claims of V1.9 performance.
+GPU execution and any score improvement must be verified on the user's GPU.

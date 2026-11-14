@@ -11,6 +11,7 @@ from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
 from squarepak.geometry.core import normalize
 from squarepak.optimizers.repair import repair_candidate, max_penetration
+from squarepak.optimizers.compact_repair import select_repair_candidates, repair_with_restarts
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class HybridResult:
     repaired_feasible: int = 0
     best_repaired_side: float = math.inf
     min_max_penetration: float = math.inf
+    repair_restarts: int = 0
 
 
 def packing_from_state(state, source):
@@ -38,7 +40,8 @@ def packing_from_state(state, source):
 def search_hybrid(start, batch=128, steps=3000, seed=2026, lr=0.012,
                   penalty=30.0, check_every=100, evolve_every=200,
                   elite_fraction=0.20, mutation=0.08, require_gpu=True,
-                  repair_top=8, repair_passes=3, repair_maxiter=180):
+                  repair_top=8, repair_passes=3, repair_maxiter=180,
+                  compact_repair=False, repair_restarts=3, repair_jitter=0.012):
     """GPU Adam plus elite-selection/recombination/mutation in TensorFlow.
 
     Uses a vectorized separating-axis theorem (SAT) overlap surrogate. The
@@ -64,6 +67,7 @@ def search_hybrid(start, batch=128, steps=3000, seed=2026, lr=0.012,
     best_side = validate(start, tolerance=0.0).side
     feasible = checked = generations = 0
     repair_attempts = repaired_feasible = 0
+    restart_total = 0
     best_repaired_side = min_max_penetration = math.inf
     min_penalty = math.inf
     best_candidate_side = math.inf
@@ -157,18 +161,36 @@ def search_hybrid(start, batch=128, steps=3000, seed=2026, lr=0.012,
                             best_side = check.side
                 # CPU repair only the most promising low-overlap GPU states.
                 # Always validate independently before updating the portfolio.
-                candidate_ids = np.lexsort((sides_np, overlaps_np))[:repair_top]
+                if compact_repair:
+                    candidate_ids=select_repair_candidates(states,sides_np,overlaps_np,best_side,repair_top)
+                else:
+                    candidate_ids=np.lexsort((sides_np,overlaps_np))[:repair_top]
                 for idx in candidate_ids:
-                    repair_attempts += 1
-                    r = repair_candidate(states[idx], incumbent_side=best_side,
-                                         passes=repair_passes,maxiter=repair_maxiter)
-                    min_max_penetration = min(min_max_penetration,r.initial_max_penetration)
-                    if r.valid:
-                        repaired_feasible += 1
-                        best_repaired_side = min(best_repaired_side,r.final_side)
-                        if r.final_side < best_side - 1e-8:
-                            best = r.packing
-                            best_side = r.final_side
+                    if compact_repair:
+                        r,valid_count,attempt_count=repair_with_restarts(
+                            states[idx],incumbent_side=best_side,
+                            attempts=repair_restarts,perturbation=repair_jitter,
+                            passes=repair_passes,maxiter=repair_maxiter,
+                            seed=seed*1000003+step*131+int(idx))
+                        repair_attempts+=attempt_count
+                        restart_total+=attempt_count
+                        repaired_feasible+=valid_count
+                        min_max_penetration=min(min_max_penetration,max_penetration(states[idx]))
+                        if r is None:
+                            continue
+                    else:
+                        repair_attempts+=1
+                        r=repair_candidate(states[idx],incumbent_side=best_side,
+                                           passes=repair_passes,maxiter=repair_maxiter)
+                        min_max_penetration=min(min_max_penetration,r.initial_max_penetration)
+                        if r.valid:
+                            repaired_feasible+=1
+                        else:
+                            continue
+                    best_repaired_side=min(best_repaired_side,r.final_side)
+                    if r.final_side < best_side - 1e-8:
+                        best=r.packing
+                        best_side=r.final_side
     return HybridResult(best, device, batch * steps, checked, feasible, best_side,
                         best_candidate_side, min_penalty, time.perf_counter() - t0, generations,
-                        repair_attempts,repaired_feasible,best_repaired_side,min_max_penetration)
+                        repair_attempts,repaired_feasible,best_repaired_side,min_max_penetration,restart_total)
