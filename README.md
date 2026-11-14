@@ -1,4 +1,5 @@
 # SquarePak V1.0
+# Copyright (C) Christian A. Kenyeres. All rights reserved.
 
 Local-first, reproducible unit-square packing project for Kaggle's **Squares in Squares** competition. Designed for **PyCharm + RTX 3090**, with future RunPod portability.
 

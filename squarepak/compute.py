@@ -1,4 +1,9 @@
 def device_info(backend:str='auto')->dict:
+    '''
+
+    :param backend:
+    :return:
+    '''
     result={'requested':backend,'selected':'cpu','cuda_available':False,'gpu_name':None}
     if backend=='cpu': return result
     try:

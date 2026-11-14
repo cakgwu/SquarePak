@@ -1,0 +1,16 @@
+What is working
+Component	Status
+Grid baseline generator	Implemented
+Rotated-square geometry	Implemented
+Collision detection using SAT	Implemented
+Best-solution portfolio	Implemented
+Experimental CPU simulated annealing	Implemented
+Plotting and visualization	Implemented
+NVIDIA CUDA detection	Implemented
+GPU optimization kernels	Future phase
+Sequential linear programming	Future phase
+Official Kaggle metric integration	Pending verification
+
+Important: The submission exporter currently uses a provisional CSV format, and the local scoring formula has not been verified against Kaggle's official evaluation code. We must reconcile both before submitting anything. The current annealer is also experimental; it is not yet a leaderboard-competitive optimizer.
+
+

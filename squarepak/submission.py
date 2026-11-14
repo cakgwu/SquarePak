@@ -12,6 +12,12 @@ from squarepak.geometry.core import normalize
 COLUMNS=['id','n','square_id','x','y','angle']
 
 def export_csv(packings:dict[int,Packing],path:str|Path)->int:
+    '''
+
+    :param packings:
+    :param path:
+    :return:
+    '''
     out=Path(path);out.parent.mkdir(parents=True,exist_ok=True)
     count=0
     with out.open('w',newline='',encoding='utf-8') as f:

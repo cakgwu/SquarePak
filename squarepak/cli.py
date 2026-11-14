@@ -12,6 +12,10 @@ from squarepak.visualization.plot import save_plot
 DEFAULT_PORTFOLIO='outputs/portfolio'
 
 def main():
+    '''
+
+    :return:
+    '''
     parser=argparse.ArgumentParser(prog='squarepak')
     sub=parser.add_subparsers(dest='cmd',required=True)
     sub.add_parser('doctor')

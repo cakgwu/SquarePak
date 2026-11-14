@@ -1,0 +1,8 @@
+(tf210-py310) e:\PycharmProjects\SquarePak>python -m squarepak baseline --max-n 20
+Generated baseline for n=1..20 in outputs/portfolio
+
+(tf210-py310) e:\PycharmProjects\SquarePak>python -m squarepak score --max-n 20
+Portfolio score (illustrative normalized-side objective): 2.823053335
+
+(tf210-py310) e:\PycharmProjects\SquarePak>python -m squarepak plot --n 10
+outputs/packing.png
