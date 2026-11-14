@@ -1,0 +1,22 @@
+project: SquarePak
+version: '1.0'
+seed: 20261113
+compute:
+  backend: auto  # cpu | cuda | auto; baseline and validator currently CPU
+  gpu_index: 0
+  dtype: float64
+packing:
+  min_n: 1
+  max_n: 1000
+validation:
+  collision_tolerance: 1.0e-10
+  boundary_tolerance: 1.0e-10
+optimization:
+  iterations: 3000
+  translation_step: 0.10
+  rotation_step: 0.05
+  start_temperature: 0.03
+  end_temperature: 0.0001
+paths:
+  portfolio: outputs/portfolio
+  submissions: outputs/submissions

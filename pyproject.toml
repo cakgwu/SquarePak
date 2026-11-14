@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "squarepak"
+version = "1.0.0"
+description = "Reproducible unit-square packing optimization framework"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "matplotlib>=3.8", "PyYAML>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+gpu = ["torch>=2.3"]
+
+[project.scripts]
+squarepak = "squarepak.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["squarepak*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
