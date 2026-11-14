@@ -144,6 +144,16 @@ def main():
     diagonal.add_argument("--apply", action="store_true", help="Save only strictly better validated candidates")
     diagonal.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
     diagonal.add_argument("--output", default="outputs/reports/diagonal_candidates.csv")
+    propagate = sub.add_parser("search-propagation", help="V2.2 independent construction propagation (dry run by default)")
+    propagate.add_argument("--start-n",type=int,default=2)
+    propagate.add_argument("--end-n",type=int,default=100)
+    propagate.add_argument("--remove-depth",type=int,default=3)
+    propagate.add_argument("--extend-depth",type=int,default=3)
+    propagate.add_argument("--beam",type=int,default=4)
+    propagate.add_argument("--choices",type=int,default=16)
+    propagate.add_argument("--apply",action="store_true")
+    propagate.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    propagate.add_argument("--output",default="outputs/reports/v22_propagation.csv")
     args = parser.parse_args()
     if args.cmd == "doctor":
         print(device_info()); print("NOTE: search-gpu uses TensorFlow GPU; legacy discovery, LP and final SAT audit remain CPU")
@@ -354,6 +364,41 @@ def main():
         print(f"Diagonal enumeration: valid={tested}, saved={improved}, "
               f"projected_gain={projected_gain:.9f}, applied={args.apply}, report={report_path}")
         print(f"Estimated portfolio score: {total_score(current):.9f}")
+    elif args.cmd == "search-propagation":
+        import csv, math
+        from squarepak.packing.propagation import proposals
+        from squarepak.scoring import contribution, grid_contribution
+        current=load_portfolio(args.portfolio)
+        best={}
+        attempted=0
+        for proposal in proposals(current,args.start_n,args.end_n,args.remove_depth,
+                                  args.extend_depth,args.beam,args.choices):
+            attempted+=1
+            p=proposal.packing; n=p.n
+            result=validate(p,tolerance=0.)
+            if not result.valid: continue
+            old=current.get(n,grid(n))
+            old_side=validate(old).side
+            if result.side>=old_side-1e-10: continue
+            if n not in best or result.side<best[n][0]:
+                best[n]=(result.side,p,proposal.parent_n,proposal.method)
+        report_path=Path(args.output);report_path.parent.mkdir(parents=True,exist_ok=True)
+        projected=0.;saved_count=0
+        with report_path.open('w',newline='',encoding='utf-8') as handle:
+            writer=csv.writer(handle)
+            writer.writerow(['n','parent_n','method','old_side','candidate_side','score_gain','saved'])
+            for n,(side,p,parent,method) in sorted(best.items()):
+                old=current.get(n,grid(n)); old_side=validate(old).side
+                gain=(old_side-side)/math.sqrt(n)
+                saved=save_best(p,args.portfolio) if args.apply else False
+                if saved:current[n]=p;saved_count+=1
+                projected+=gain
+                writer.writerow([n,parent,method,f'{old_side:.12f}',f'{side:.12f}',f'{gain:.12f}',saved])
+                print(f'n={n}: parent={parent}, method={method}, old={old_side:.9f}, '
+                      f'new={side:.9f}, gain={gain:.9f}, saved={saved}',flush=True)
+        print(f'Propagation: tested={attempted}, improvements={len(best)}, saved={saved_count}, '
+              f'projected_gain={projected:.9f}, applied={args.apply}, report={report_path}')
+        print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "portfolio-report":
         from squarepak.analysis import write_report
         score_value, rows = write_report(load_portfolio(args.portfolio),args.output,args.max_n)
