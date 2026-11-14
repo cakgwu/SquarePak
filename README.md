@@ -1,6 +1,6 @@
 # SquarePak V1.5 — Independent Rotation-Aware Search
 
-This release extends V1.4 Independent. It **does not** import competitor solutions.
+This release extends V2.0 Independent. It **does not** import competitor solutions.
 
 ## Install
 Back up your local `outputs/portfolio` and `outputs/submissions` directories. Overlay the ZIP contents on your existing SquarePak source directory. The ZIP does not include `outputs`.
