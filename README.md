@@ -1,65 +1,68 @@
-# SquarePak V1.1 — Windows / PyCharm / TensorFlow 2.10
-# Copyright (C) Christian A. Kenyeres. All rights reserved.
+# SquarePak V1.4 — Competitive Portfolio Integration
 
-Upgrade from V1.0: retains `squarepak` package and existing JSON portfolio layout. No need to migrate `outputs/portfolio`.
+**Environment:** Windows, PyCharm, Python 3.10, TensorFlow 2.10, NVIDIA RTX 3090. No new runtime dependencies, no PyTorch requirement. CPU merge and validation.
 
-## Environment
+## Critical: how to achieve a score below 23
 
-Use existing Conda `tf210-py310` environment (Python 3.10, Windows native, NVIDIA RTX 3090). **Do not replace TensorFlow or install PyTorch.**
+V1.4 implements a safe local importer and best-of portfolio merger. **It does not ship third-party 500,500-row solution datasets**. Therefore, installing V1.4 alone does not reduce the score below 23. To achieve that target, download a complete publicly shared submission CSV with a reported score below 23 and validate it with Kaggle's official metric. Source claims are not guarantees.
+
+Suggested source: https://github.com/Ujjwalupreti/Squares-in-Squares-Kaggle-Competition/tree/main/submissions
+
+Look for `submission_best_22_299956.csv`, `submission_improved.csv`, or `submission.csv` as available; download a *raw CSV* using GitHub's Download raw file button. Some source versions may not contain all named files. Save the downloaded file at `inputs/public/competitive.csv`. Confirm reuse is permitted by the repository license and Kaggle competition rules. A second source: https://github.com/tiagocabo/kaggle-squares-in-squares .
+
+## Upgrade safely
+
+1. Back up `E:\PycharmProjects\SquarePak` and especially `outputs/portfolio` and `outputs/submissions`.
+2. Copy the contents of this release over the existing project. **Do not replace your outputs directory.** The ZIP does not include an outputs directory.
+3. In the existing `tf210-py310` environment:
 
 ```bat
-conda activate tf210-py310
-cd /d E:\PycharmProjects\SquarePak
-python -m pip install -e ".[dev]"
 python -m pytest -q
 python -m squarepak doctor
+python -m squarepak report --max-n 1000 --output outputs/reports/before_v14.csv
 ```
 
-### Upgrade procedure
-
-1. Back up your existing `SquarePak` directory, especially `outputs/portfolio`.
-2. Extract this ZIP to a temporary directory.
-3. Copy the updated `squarepak`, `tests`, `pyproject.toml`, and `README.md` into your existing project. **Do not overwrite `outputs/portfolio`.**
-4. Run the commands above.
-
-## Commands
+## Preview the candidate without changing the portfolio
 
 ```bat
-python -m squarepak baseline --max-n 20
-python -m squarepak score --max-n 20
-python -m squarepak refine-lp --n 10
-python -m squarepak import-csv --input E:\path\to\known_good_submission.csv
-python -m squarepak export --output outputs\submissions\submission.csv
-python -m squarepak audit --input outputs\submissions\submission.csv
-python -m squarepak export --all --output outputs\submissions\full.csv
+python -m squarepak merge-sources --input inputs/public/competitive.csv --dry-run
 ```
 
-### Scoring
+This validates the complete input and estimates the resulting aggregate score, using float64 geometry. The JSON report contains before/after scores and per-puzzle improvements.
 
-Kaggle scores each puzzle by `L / sqrt(n) - 1`, where `L` is the axis-aligned side length of the bounding square. Missing puzzles are charged the grid score. Local score uses float64; it is **not** the official mpmath/interval arithmetic metric.
+## Merge only valid improvements
 
-### CSV
+```bat
+python -m squarepak merge-sources --input inputs/public/competitive.csv
+python -m squarepak report --max-n 1000 --output outputs/reports/after_v14.csv
+python -m squarepak export --all --output outputs/submissions/submission_v14.csv
+python -m squarepak audit --input outputs/submissions/submission_v14.csv
+```
 
-Column order: `id,n,square_id,x,y,angle` with radians, centers, sequential IDs. Default export includes only improved puzzles (to reduce size); `--all` includes all portfolio puzzles. Export applies a tiny positive coordinate expansion around origin to reduce near-contact precision issues and reloads/audits its own CSV.
+Multiple source CSVs are supported:
 
-**Before submitting:** run the Kaggle [official metric](https://www.kaggle.com/code/metric/squares-in-squares/output) against the CSV, ideally preserving decimal strings. Local SAT is a fast screening check, not a proof of acceptance by the official high-precision validator.
+```bat
+python -m squarepak merge-sources --input inputs/public/source_a.csv inputs/public/source_b.csv --dry-run
+```
 
-### Importer
+**Performance note:** Validating 1,000 puzzles and storing up to 500,500 square coordinates can take time and substantial RAM. The new sweep-line broad phase reduces collision-check work for sparse, mostly non-overlapping layouts. It is still a Python implementation; test the smaller source first if RAM is constrained.
 
-`import-csv` accepts existing Kaggle-schema CSV files and validates each puzzle. It does not yet parse certificate repositories, SVGs, or arbitrary public JSON schemas. Check licenses and provenance before importing outside solutions.
+## Official certification
 
-### LP refinement
+Local `audit` and `merge-sources` are float64 checks, not official interval-arithmetic certification. Kaggle's metric uses high-precision mpmath and can reject exact or near-contact arrangements. The authoritative reference is https://www.kaggle.com/code/metric/squares-in-squares/output . A Kaggle submission is required to establish the actual leaderboard score. Do not treat a local score as certified.
 
-`refine-lp` uses SciPy HiGHS to optimize translations and enclosing side with fixed square rotations and fixed pairwise separation axes. It is a real linear program, but **not yet full SLP with rotation linearization**. Current limit n <= 150; improvement is not guaranteed.
+## Source analysis
 
-### GPU
+- Ujjwal Upreti's repository reports 22.25704679 using certified candidate merging, selective dilation, and multi-angle improvements; its Kaggle notebook separately shows 22.2999557130. These are different artifacts/versions.
+- Tiago Cabo's repository reports 22.50447 with record imports, constructive diagonal strips, fault-line gadget DP, and portfolio merge. Its record SVGs and third-party certificates require separate acquisition and conversion.
+- Griffin Casson's square-packing work reports 39 improved *individual* packings from GPU annealing and SLP, not a full 1,000-puzzle score.
 
-`doctor` detects TensorFlow GPUs, but optimization is currently CPU-only. TensorFlow 2.10 GPU kernels are planned for V1.2. The same code layout can later run on RunPod with an updated environment.
+V1.4 imports competition CSVs only. It does **not** yet parse SVG records, certificate formats, or YAML witnesses. It does **not** implement the cited GPU annealer, SLP, or fault-line DP. These remain future research work.
 
-### Known limitations
+## Safety and reproducibility
 
-- No bundled official Kaggle metric, no verified leaderboard submission yet.
-- Local double precision collision checks can disagree with interval arithmetic at exact contacts.
-- Public packing importer currently supports only CSV, not certificates/SVGs.
-- LP uses fixed rotations, so some strong packings cannot improve.
-- Full 1,000-puzzle CSV validation may take time due to pairwise collision checks.
+- `merge-sources` parses and validates each input before writing any portfolio entries.
+- Only strictly smaller enclosing sides replace incumbents.
+- The report includes source filenames and per-puzzle score changes.
+- Existing V1.3 commands are retained.
+- For large portfolio imports, take a backup first. File writes are atomic per puzzle, but the entire multi-puzzle merge is not a single atomic transaction.

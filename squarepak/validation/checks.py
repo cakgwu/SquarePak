@@ -26,14 +26,20 @@ def validate(p: Packing, tolerance: float = 1e-10) -> ValidationResult:
         vs=vertices(s)
         boxes.append((min(x for x,y in vs), min(y for x,y in vs),
                       max(x for x,y in vs), max(y for x,y in vs)))
-    for i in range(p.n):
-        a=boxes[i]
-        for j in range(i+1,p.n):
-            b=boxes[j]
-            if a[2]<=b[0]+tolerance or b[2]<=a[0]+tolerance or a[3]<=b[1]+tolerance or b[3]<=a[1]+tolerance:
+    # Sweep-line broad phase: test SAT only for overlapping AABB candidates.
+    # O(n log n + candidate_pairs), rather than always O(n^2) SAT comparisons.
+    order = sorted(range(p.n), key=lambda i: boxes[i][0])
+    active = []
+    for i in order:
+        a = boxes[i]
+        active = [j for j in active if boxes[j][2] > a[0] + tolerance]
+        for j in active:
+            b = boxes[j]
+            if a[3] <= b[1] + tolerance or b[3] <= a[1] + tolerance:
                 continue
-            if overlap(p.squares[i],p.squares[j],tolerance):
+            if overlap(p.squares[i], p.squares[j], tolerance):
                 issues.append(f"Overlap: square {i} and {j}")
-                if len(issues)>=10:
-                    return ValidationResult(False,side,tuple(issues))
-    return ValidationResult(not issues,side,tuple(issues))
+                if len(issues) >= 10:
+                    return ValidationResult(False, side, tuple(issues))
+        active.append(i)
+    return ValidationResult(not issues, side, tuple(issues))
