@@ -1,65 +1,65 @@
-# SquarePak V1.0
+# SquarePak V1.1 — Windows / PyCharm / TensorFlow 2.10
 # Copyright (C) Christian A. Kenyeres. All rights reserved.
 
-Local-first, reproducible unit-square packing project for Kaggle's **Squares in Squares** competition. Designed for **PyCharm + RTX 3090**, with future RunPod portability.
+Upgrade from V1.0: retains `squarepak` package and existing JSON portfolio layout. No need to migrate `outputs/portfolio`.
 
-## Status and important caveats
+## Environment
 
-- **Implemented:** grid baseline, rotated-square geometry, SAT overlap checks, normalized-side scoring, best-valid-solution JSON portfolio, basic CPU annealing experiment, plots, provisional CSV export, unit tests, CUDA device discovery.
-- **Not implemented:** SLP, competitive public packing importer, CUDA optimization kernels, high-precision official evaluator, exact Kaggle submission adapter, automated RunPod deployment.
-- **Important:** Kaggle's live submission schema and official scoring code have **not** been verified. The included `id,n,square_id,x,y,angle` CSV is explicitly **provisional**. Compare against the current sample submission and adapt before submitting. The score here is an *illustrative objective*, not a claim of official leaderboard equivalence.
-- The annealer only accepts valid perturbations, which is intentionally conservative and generally weak for tightly packed configurations. It is a scaffolding experiment, not a competitive optimizer.
+Use existing Conda `tf210-py310` environment (Python 3.10, Windows native, NVIDIA RTX 3090). **Do not replace TensorFlow or install PyTorch.**
 
-## Setup (Windows / PyCharm)
-
-1. Install Python 3.12 and open this folder as a PyCharm project.
-2. Select a fresh virtual environment for this project.
-3. In PyCharm Terminal (PowerShell):
-
-```powershell
-python -m pip install --upgrade pip
+```bat
+conda activate tf210-py310
+cd /d E:\PycharmProjects\SquarePak
 python -m pip install -e ".[dev]"
 python -m pytest -q
 python -m squarepak doctor
-python -m squarepak baseline --max-n 1000
-python -m squarepak score --max-n 1000
-python -m squarepak plot --n 10
-python -m squarepak optimize --n 10 --iterations 1000
-python -m squarepak export
 ```
 
-The 1..1000 baseline has 500,500 square records and may take time to generate and validate on a CPU. Start with `--max-n 20` while developing; scoring then needs the matching `--max-n 20`. For performance, validation of dense 1000-square layouts is currently quadratic, so avoid repeatedly regenerating all solutions during early tests.
+### Upgrade procedure
 
-## GPU setup
+1. Back up your existing `SquarePak` directory, especially `outputs/portfolio`.
+2. Extract this ZIP to a temporary directory.
+3. Copy the updated `squarepak`, `tests`, `pyproject.toml`, and `README.md` into your existing project. **Do not overwrite `outputs/portfolio`.**
+4. Run the commands above.
 
-Install a **CUDA-compatible PyTorch build** using the current command from https://pytorch.org/get-started/locally/ (do not assume a generic pip installation enables CUDA). Run `python -m squarepak doctor` to confirm the RTX 3090 is visible. **V1.0 does not yet execute packing optimization on the GPU.** `config/local.yaml` reserves a backend setting for future CUDA kernels.
+## Commands
 
-## Design notes
+```bat
+python -m squarepak baseline --max-n 20
+python -m squarepak score --max-n 20
+python -m squarepak refine-lp --n 10
+python -m squarepak import-csv --input E:\path\to\known_good_submission.csv
+python -m squarepak export --output outputs\submissions\submission.csv
+python -m squarepak audit --input outputs\submissions\submission.csv
+python -m squarepak export --all --output outputs\submissions\full.csv
+```
 
-- Each unit square is represented by its **center** `(x,y)` and a rotation `angle` in **radians**.
-- The geometry module calculates an enclosing axis-aligned square and checks pairwise overlap. Edge touching is allowed.
-- Validation uses standard floating-point tolerances. An official high-precision metric remains necessary for competitive submissions.
-- `save_best` normalizes translations and saves only strictly better **valid** packings.
-- The portfolio is stored as one JSON file per `n`, so a long optimization job can be resumed without overwriting stronger solutions.
-- Generated files go under `outputs/` and are excluded from Git.
+### Scoring
 
-## Roadmap
+Kaggle scores each puzzle by `L / sqrt(n) - 1`, where `L` is the axis-aligned side length of the bounding square. Missing puzzles are charged the grid score. Local score uses float64; it is **not** the official mpmath/interval arithmetic metric.
 
-1. Download official Kaggle sample submission and evaluator, replace provisional submission/scoring adapters, add official-equivalence tests.
-2. Add curated importers for publicly licensed, competition-permitted packing configurations.
-3. Profile and accelerate geometry checks using spatial indexing and/or Numba.
-4. Implement SLP refinement and compare against known configurations.
-5. Add multi-start SA, GPU-batched search, checkpointing, and experiments dashboard.
-6. Create a portable RunPod Docker environment after local validation.
+### CSV
 
-## Project layout
+Column order: `id,n,square_id,x,y,angle` with radians, centers, sequential IDs. Default export includes only improved puzzles (to reduce size); `--all` includes all portfolio puzzles. Export applies a tiny positive coordinate expansion around origin to reduce near-contact precision issues and reloads/audits its own CSV.
 
-- `squarepak/geometry` — geometry and SAT
-- `squarepak/validation` — independent checks
-- `squarepak/packing` — grid generator
-- `squarepak/optimizers` — experimental annealing
-- `squarepak/portfolio` — best-solution persistence
-- `squarepak/visualization` — plotting
-- `squarepak/cli.py` — command-line interface
-- `tests/` — pytest suite
-- `config/local.yaml` — planned experiment settings (currently a reference config, not automatically loaded by CLI)
+**Before submitting:** run the Kaggle [official metric](https://www.kaggle.com/code/metric/squares-in-squares/output) against the CSV, ideally preserving decimal strings. Local SAT is a fast screening check, not a proof of acceptance by the official high-precision validator.
+
+### Importer
+
+`import-csv` accepts existing Kaggle-schema CSV files and validates each puzzle. It does not yet parse certificate repositories, SVGs, or arbitrary public JSON schemas. Check licenses and provenance before importing outside solutions.
+
+### LP refinement
+
+`refine-lp` uses SciPy HiGHS to optimize translations and enclosing side with fixed square rotations and fixed pairwise separation axes. It is a real linear program, but **not yet full SLP with rotation linearization**. Current limit n <= 150; improvement is not guaranteed.
+
+### GPU
+
+`doctor` detects TensorFlow GPUs, but optimization is currently CPU-only. TensorFlow 2.10 GPU kernels are planned for V1.2. The same code layout can later run on RunPod with an updated environment.
+
+### Known limitations
+
+- No bundled official Kaggle metric, no verified leaderboard submission yet.
+- Local double precision collision checks can disagree with interval arithmetic at exact contacts.
+- Public packing importer currently supports only CSV, not certificates/SVGs.
+- LP uses fixed rotations, so some strong packings cannot improve.
+- Full 1,000-puzzle CSV validation may take time due to pairwise collision checks.

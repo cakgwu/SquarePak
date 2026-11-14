@@ -1,17 +1,16 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=61", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "squarepak"
-version = "1.0.0"
-description = "Reproducible unit-square packing optimization framework"
-requires-python = ">=3.10"
-dependencies = ["numpy>=1.26", "matplotlib>=3.8", "PyYAML>=6.0"]
+version = "1.1.0"
+description = "SquarePak geometric packing competition toolkit"
+requires-python = ">=3.10,<3.11"
+dependencies = ["numpy>=1.23,<2", "scipy>=1.9,<1.14", "matplotlib>=3.5,<3.9"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
-gpu = ["torch>=2.3"]
+dev = ["pytest>=7,<9"]
 
 [project.scripts]
 squarepak = "squarepak.cli:main"

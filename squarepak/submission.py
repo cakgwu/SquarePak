@@ -1,30 +1,46 @@
-"""PROVISIONAL Kaggle CSV adapter. Compare against downloaded sample_submission.csv.
-
-The competition's current official format/metric is not verified by this package.
-Never upload this CSV without checking the official sample and evaluation code.
-"""
+"""Kaggle submission CSV writer. Independent local audit; official metric still required."""
 import csv
 from pathlib import Path
-from squarepak.models import Packing
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
 from squarepak.geometry.core import normalize
+from squarepak.scoring import contribution, grid_contribution
+from squarepak.importers.csv_import import parse_csv
 
-COLUMNS=['id','n','square_id','x','y','angle']
+COLUMNS = ["id", "n", "square_id", "x", "y", "angle"]
 
-def export_csv(packings:dict[int,Packing],path:str|Path)->int:
-    '''
-
-    :param packings:
-    :param path:
-    :return:
-    '''
-    out=Path(path);out.parent.mkdir(parents=True,exist_ok=True)
-    count=0
-    with out.open('w',newline='',encoding='utf-8') as f:
-        writer=csv.writer(f);writer.writerow(COLUMNS)
-        for n,p in sorted(packings.items()):
-            if n!=p.n:raise ValueError(f'Key {n} does not match packing n={p.n}')
-            if not validate(p).valid:raise ValueError(f'Invalid packing for n={n}')
-            for idx,s in enumerate(normalize(p).squares):
-                writer.writerow([count,n,idx,format(s.x,'.17g'),format(s.y,'.17g'),format(s.angle,'.17g')]);count+=1
+def export_csv(packings: dict[int, Packing], path: str | Path,
+               only_improved: bool = False, safety_gap: float = 1e-10) -> int:
+    if safety_gap < 0: raise ValueError("safety_gap must be nonnegative")
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    count = 0
+    # Validate BEFORE writing any rows.
+    selected = []
+    for n, packing in sorted(packings.items()):
+        if n != packing.n or not 1 <= n <= 1000: raise ValueError(f"Invalid portfolio key {n}")
+        if not validate(packing, tolerance=0.0).valid: raise ValueError(f"Invalid packing n={n}")
+        if only_improved and contribution(packing) >= grid_contribution(n) - 1e-12:
+            continue
+        # Expand around origin slightly to avoid exact-contact rejection from decimal rounding.
+        p = normalize(packing)
+        factor = 1.0 + safety_gap
+        expanded = Packing.from_squares((Square(s.x * factor, s.y * factor, s.angle) for s in p.squares), p.source)
+        if not validate(expanded, tolerance=0.0).valid: raise ValueError(f"Invalid expanded packing n={n}")
+        selected.append((n, expanded))
+    with out.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(COLUMNS)
+        for n, packing in selected:
+            for idx, square in enumerate(packing.squares):
+                writer.writerow([count, n, idx, format(square.x, ".17g"),
+                                 format(square.y, ".17g"), format(square.angle, ".17g")])
+                count += 1
+    # Round-trip audit: reparse what is actually on disk.
+    parsed = parse_csv(out)
+    if set(parsed) != {n for n, _ in selected}: raise ValueError("Round-trip puzzle mismatch")
     return count
+
+def audit_csv(path: str | Path) -> tuple[int, int]:
+    parsed = parse_csv(path)
+    return len(parsed), sum(p.n for p in parsed.values())

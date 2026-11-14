@@ -4,12 +4,6 @@ from squarepak.geometry.core import vertices,bounds
 from squarepak.models import Packing
 
 def save_plot(p:Packing,path:str)->None:
-    '''
-
-    :param p:
-    :param path:
-    :return:
-    '''
     fig,ax=plt.subplots(figsize=(7,7))
     for s in p.squares:
         ax.add_patch(Polygon(vertices(s),closed=True,facecolor='#6ca6d9',edgecolor='#19324d',linewidth=.6))
