@@ -13,7 +13,7 @@ from squarepak.analysis import write_report
 from squarepak.importers.csv_import import import_csv
 from squarepak.submission import export_csv, audit_csv
 from squarepak.visualization.plot import save_plot
-from squarepak.portfolio.merge import merge_sources
+from squarepak.optimizers.discovery import discover
 
 DEFAULT_PORTFOLIO = "outputs/portfolio"
 
@@ -34,16 +34,16 @@ def main():
     plot = sub.add_parser("plot"); plot.add_argument("--n",type=int,required=True); plot.add_argument("--portfolio",default=DEFAULT_PORTFOLIO); plot.add_argument("--output",default="outputs/packing.png")
     export = sub.add_parser("export"); export.add_argument("--portfolio",default=DEFAULT_PORTFOLIO); export.add_argument("--output",default="outputs/submissions/submission.csv"); export.add_argument("--all",action="store_true")
     audit = sub.add_parser("audit"); audit.add_argument("--input",required=True)
-    merge = sub.add_parser("merge-sources", help="Validate and merge downloaded public CSV portfolios")
-    merge.add_argument("--input", nargs="+", required=True, help="Local CSV file(s), space separated")
-    merge.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
-    merge.add_argument("--report", default="outputs/reports/merge_v14.json")
-    merge.add_argument("--max-n", type=int, default=1000)
-    merge.add_argument("--dry-run", action="store_true")
-    merge.add_argument("--min-improvement", type=float, default=1e-10)
+    discover_cmd = sub.add_parser("discover", help="Independent multi-start constructive search")
+    discover_cmd.add_argument("--start-n", type=int, default=2)
+    discover_cmd.add_argument("--end-n", type=int, default=20)
+    discover_cmd.add_argument("--trials", type=int, default=100)
+    discover_cmd.add_argument("--seed", type=int, default=42)
+    discover_cmd.add_argument("--lp", action="store_true")
+    discover_cmd.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
     args = parser.parse_args()
     if args.cmd == "doctor":
-        print(device_info()); print("NOTE: V1.1 optimizer is CPU; TensorFlow GPU detected for future acceleration")
+        print(device_info()); print("NOTE: Independent discovery and LP are CPU; TensorFlow GPU detected but not used for optimization")
     elif args.cmd == "baseline":
         for n in range(1,args.max_n+1): save_best(grid(n),args.portfolio)
         print(f"Generated baseline for n=1..{args.max_n} in {args.portfolio}")
@@ -93,14 +93,21 @@ def main():
     elif args.cmd == "report":
         ps=load_portfolio(args.portfolio); total,rows=write_report(ps,args.output,args.max_n)
         print(f"Score={total:.9f}; present={sum(r['present'] for r in rows)}/{args.max_n}; report={args.output}")
-    elif args.cmd == "merge-sources":
-        result = merge_sources(args.input, args.portfolio, args.report,
-                               max_n=args.max_n, min_improvement=args.min_improvement,
-                               dry_run=args.dry_run)
-        print("Before={:.9f}; After (estimated)={:.9f}; improved puzzles={}; dry_run={}".format(
-            result['score_before'], result['score_after_estimated'],
-            result['changed_puzzles'], result['dry_run']))
-        print("Report:", args.report)
+    elif args.cmd == "discover":
+        if not 1 <= args.start_n <= args.end_n <= 1000:
+            raise ValueError("Invalid puzzle range")
+        existing = load_portfolio(args.portfolio)
+        improved = 0
+        for n in range(args.start_n, args.end_n+1):
+            result = discover(n, trials=args.trials, seed=args.seed+n,
+                              initial=existing.get(n), lp=args.lp)
+            changed = save_best(result.packing,args.portfolio)
+            improved += int(changed)
+            print(f"n={n}: L={validate(result.packing).side:.9f}, "
+                  f"valid_trials={result.valid_candidates}, saved={changed}, "
+                  f"source={result.packing.source}")
+        print(f"Discovery complete: improved={improved}; "
+              f"score={total_score(load_portfolio(args.portfolio)):.9f}")
     elif args.cmd == "import-csv":
         count,improved=import_csv(args.input,args.portfolio)
         print(f"Imported {count} puzzles; improved {improved} portfolio entries")
