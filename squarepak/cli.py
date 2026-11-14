@@ -112,6 +112,30 @@ def main():
     compact.add_argument("--repair-jitter",type=float,default=.012)
     compact.add_argument("--allow-cpu",action="store_true")
     compact.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    sweep = sub.add_parser("search-portfolio", help="V2.0 wider-range compact GPU search with per-n score accounting")
+    sweep.add_argument("--start-n", type=int, default=6)
+    sweep.add_argument("--end-n", type=int, default=30)
+    sweep.add_argument("--batch", type=int, default=128)
+    sweep.add_argument("--steps", type=int, default=1500)
+    sweep.add_argument("--seed", type=int, default=2026)
+    sweep.add_argument("--lr", type=float, default=.012)
+    sweep.add_argument("--penalty", type=float, default=30.)
+    sweep.add_argument("--check-every", type=int, default=300)
+    sweep.add_argument("--evolve-every", type=int, default=200)
+    sweep.add_argument("--mutation", type=float, default=.08)
+    sweep.add_argument("--repair-top", type=int, default=4)
+    sweep.add_argument("--repair-passes", type=int, default=3)
+    sweep.add_argument("--repair-maxiter", type=int, default=180)
+    sweep.add_argument("--repair-restarts", type=int, default=2)
+    sweep.add_argument("--repair-jitter", type=float, default=.012)
+    sweep.add_argument("--skip-perfect-squares", action="store_true", default=False)
+    sweep.add_argument("--allow-cpu", action="store_true")
+    sweep.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
+    sweep.add_argument("--output", default="outputs/reports/v20_sweep.csv")
+    compare = sub.add_parser("portfolio-report", help="V2.0 portfolio contribution and grid savings report")
+    compare.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
+    compare.add_argument("--max-n", type=int, default=1000)
+    compare.add_argument("--output", default="outputs/reports/portfolio_v20.csv")
     args = parser.parse_args()
     if args.cmd == "doctor":
         print(device_info()); print("NOTE: search-gpu uses TensorFlow GPU; legacy discovery, LP and final SAT audit remain CPU")
@@ -287,6 +311,59 @@ def main():
                   f"device={result.device}, seconds={result.elapsed_seconds:.2f}",flush=True)
         print(f"V1.9 compact repair complete: saved={improved}; "
               f"score={total_score(load_portfolio(args.portfolio)):.9f}")
+    elif args.cmd == "portfolio-report":
+        from squarepak.analysis import write_report
+        score_value, rows = write_report(load_portfolio(args.portfolio),args.output,args.max_n)
+        print(f"Portfolio report: {args.output}; puzzles={len(rows)}; estimated score={score_value:.9f}")
+        for row in sorted(rows,key=lambda r:r["improvement"],reverse=True)[:10]:
+            if row["improvement"] > 1e-10:
+                print(f"n={row['n']}: side={row['side']:.9f}, grid saving={row['improvement']:.9f}, source={row['source']}")
+    elif args.cmd == "search-portfolio":
+        from squarepak.analysis import write_report
+        from squarepak.scoring import contribution,grid_contribution
+        import csv, math, time
+        if not 1 <= args.start_n <= args.end_n <= 1000: raise ValueError("Invalid puzzle range")
+        if args.batch < 1 or args.steps < 1 or args.check_every < 1 or args.evolve_every < 1: raise ValueError("Invalid search budget")
+        if not 1 <= args.repair_top <= args.batch or args.repair_restarts < 1 or args.repair_jitter < 0: raise ValueError("Invalid repair settings")
+        current=load_portfolio(args.portfolio)
+        initial_score=total_score(current)
+        report_path=Path(args.output); report_path.parent.mkdir(parents=True,exist_ok=True)
+        fieldnames=['n','old_side','new_side','saved','score_gain','cumulative_score','raw_feasible','raw_checked','repair_feasible','repair_attempts','best_raw_side','best_repaired_side','min_max_penetration','device','seconds']
+        with report_path.open('w',newline='',encoding='utf-8') as handle:
+            writer=csv.DictWriter(handle,fieldnames=fieldnames); writer.writeheader()
+            for n in range(args.start_n,args.end_n+1):
+                if args.skip_perfect_squares and math.isqrt(n)**2==n:
+                    print(f"n={n}: skipped perfect square",flush=True)
+                    continue
+                incumbent=current.get(n,constructive_seed(n))
+                old_side=validate(incumbent).side
+                old_contribution=contribution(incumbent) if n in current else grid_contribution(n)
+                result=search_hybrid(incumbent,batch=args.batch,steps=args.steps,
+                    seed=args.seed+n,lr=args.lr,penalty=args.penalty,
+                    check_every=args.check_every,evolve_every=args.evolve_every,
+                    mutation=args.mutation,require_gpu=not args.allow_cpu,
+                    repair_top=args.repair_top,repair_passes=args.repair_passes,
+                    repair_maxiter=args.repair_maxiter,compact_repair=True,
+                    repair_restarts=args.repair_restarts,repair_jitter=args.repair_jitter)
+                saved=save_best(result.packing,args.portfolio)
+                if saved: current[n]=result.packing
+                new_side=validate(current.get(n,incumbent)).side
+                new_contribution=contribution(current[n]) if n in current else grid_contribution(n)
+                gain=max(0.,old_contribution-new_contribution)
+                row=dict(n=n,old_side=f'{old_side:.12f}',new_side=f'{new_side:.12f}',saved=saved,
+                    score_gain=f'{gain:.12f}',cumulative_score=f'{total_score(current):.12f}',
+                    raw_feasible=result.feasible,raw_checked=result.checked,
+                    repair_feasible=result.repaired_feasible,repair_attempts=result.repair_attempts,
+                    best_raw_side=f'{result.best_candidate_side:.9f}',
+                    best_repaired_side=f'{result.best_repaired_side:.9f}',
+                    min_max_penetration=f'{result.min_max_penetration:.12g}',
+                    device=result.device,seconds=f'{result.elapsed_seconds:.2f}')
+                writer.writerow(row);handle.flush()
+                print(f"n={n}: L={new_side:.9f}, saved={saved}, gain={gain:.9f}, "
+                      f"repair_feasible={result.repaired_feasible}/{result.repair_attempts}, "
+                      f"seconds={result.elapsed_seconds:.2f}, score={total_score(current):.9f}",flush=True)
+        final_score=total_score(load_portfolio(args.portfolio))
+        print(f"V2.0 sweep complete: score={final_score:.9f}; improvement={initial_score-final_score:.9f}; report={report_path}")
     elif args.cmd == "import-csv":
         count,improved=import_csv(args.input,args.portfolio)
         print(f"Imported {count} puzzles; improved {improved} portfolio entries")

@@ -1,5 +1,4 @@
 # SquarePak V1.5 — Independent Rotation-Aware Search
-# Copyright (C) Christian A. Kenyeres. All rights reserved.
 
 This release extends V1.4 Independent. It **does not** import competitor solutions.
 
@@ -152,3 +151,42 @@ python -m squarepak audit --input outputs\submissions\submission_v19.csv
 V1.8 results provided by the user: n=10 valid L=3.707107281 and local
 portfolio score 28.714063277. These are **not** claims of V1.9 performance.
 GPU execution and any score improvement must be verified on the user's GPU.
+
+## V2.0 — Portfolio-wide GPU search and score attribution
+
+V2.0 preserves V1.9's GPU Adam/evolutionary optimizer and CPU float64
+compactness-aware multistart repair. It adds `search-portfolio` for wider ranges
+and a **flushed CSV progress log** recording every puzzle's incumbent side,
+new side, score gain, feasibility, repair counts and runtime. The existing
+portfolio is not replaced: `save_best` writes only strict validated improvements.
+
+**Before upgrading:** back up your local `outputs/portfolio` and
+`outputs/submissions`. Do not overwrite them with ZIP contents. The V1.9
+validated n=10 and n=11 improvements remain in your local portfolio.
+
+```powershell
+python -m pytest -q
+python -m squarepak doctor
+python -m squarepak portfolio-report --max-n 1000 --output outputs\reports\portfolio_before_v20.csv
+python -m squarepak search-portfolio --start-n 6 --end-n 20 --batch 128 --steps 1500 --seed 2026 --check-every 300 --evolve-every 200 --repair-top 4 --repair-restarts 2 --skip-perfect-squares --output outputs\reports\v20_sweep.csv
+python -m squarepak portfolio-report --max-n 1000 --output outputs\reports\portfolio_after_v20.csv
+python -m squarepak score --max-n 1000
+python -m squarepak export --all --output outputs\submissions\submission_v20.csv
+python -m squarepak audit --input outputs\submissions\submission_v20.csv
+```
+
+Start with a small range: CPU SLSQP repair cost rises steeply with n and the
+V1.9 n=11 and n=12 searches already took many minutes. Run `search-portfolio`
+with a larger range only after evaluating score gains per second in the CSV.
+The `--skip-perfect-squares` option avoids sizes with mathematically optimal
+integer grid side (e.g. 9, 16); it does not skip other potentially hard sizes.
+
+`portfolio-report` compares each puzzle to a grid baseline, not to a historical
+portfolio snapshot. `search-portfolio` captures the before/after score gain
+for each puzzle within that run. It writes each row immediately so interrupted
+runs retain completed diagnostics. No external competitors' packings are used.
+
+The project build environment does not have the user's RTX 3090 GPU. The
+GPU optimizer's runtime and any new score improvements require user-side
+verification. The score reported by SquarePak is a local estimate; the official
+Kaggle metric is authoritative.
