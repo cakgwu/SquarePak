@@ -14,6 +14,9 @@ from squarepak.importers.csv_import import import_csv
 from squarepak.submission import export_csv, audit_csv
 from squarepak.visualization.plot import save_plot
 from squarepak.optimizers.discovery import discover
+from squarepak.optimizers.penalty_search import search as penalty_search
+from squarepak.optimizers.gpu_search import search_gpu, gpu_available
+from squarepak.optimizers.hybrid_gpu import search_hybrid
 
 DEFAULT_PORTFOLIO = "outputs/portfolio"
 
@@ -41,9 +44,59 @@ def main():
     discover_cmd.add_argument("--seed", type=int, default=42)
     discover_cmd.add_argument("--lp", action="store_true")
     discover_cmd.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
+    explore = sub.add_parser("search-v15", help="Rotation-aware multi-start soft-collision search (CPU)")
+    explore.add_argument("--start-n", type=int, default=5)
+    explore.add_argument("--end-n", type=int, default=12)
+    explore.add_argument("--starts", type=int, default=8)
+    explore.add_argument("--iterations", type=int, default=2500)
+    explore.add_argument("--seed", type=int, default=2026)
+    explore.add_argument("--penalty", type=float, default=12.0)
+    explore.add_argument("--refine", action="store_true")
+    explore.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
+    gpu = sub.add_parser("search-gpu", help="V1.6 TensorFlow batched GPU packing optimizer")
+    gpu.add_argument("--start-n", type=int, default=5)
+    gpu.add_argument("--end-n", type=int, default=12)
+    gpu.add_argument("--batch", type=int, default=128)
+    gpu.add_argument("--steps", type=int, default=2000)
+    gpu.add_argument("--seed", type=int, default=2026)
+    gpu.add_argument("--penalty", type=float, default=25.0)
+    gpu.add_argument("--lr", type=float, default=0.015)
+    gpu.add_argument("--check-every", type=int, default=100)
+    gpu.add_argument("--noise", type=float, default=0.025)
+    gpu.add_argument("--allow-cpu", action="store_true")
+    gpu.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
+    hybrid = sub.add_parser("search-hybrid", help="V1.7 GPU gradient + evolutionary packing search")
+    hybrid.add_argument("--start-n", type=int, default=10)
+    hybrid.add_argument("--end-n", type=int, default=12)
+    hybrid.add_argument("--batch", type=int, default=128)
+    hybrid.add_argument("--steps", type=int, default=3000)
+    hybrid.add_argument("--seed", type=int, default=2026)
+    hybrid.add_argument("--lr", type=float, default=0.012)
+    hybrid.add_argument("--penalty", type=float, default=30.0)
+    hybrid.add_argument("--check-every", type=int, default=100)
+    hybrid.add_argument("--evolve-every", type=int, default=200)
+    hybrid.add_argument("--mutation", type=float, default=0.08)
+    hybrid.add_argument("--allow-cpu", action="store_true")
+    hybrid.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
+    repair = sub.add_parser("search-repair", help="V1.8 GPU hybrid plus CPU float64 SAT repair")
+    repair.add_argument("--start-n",type=int,default=10)
+    repair.add_argument("--end-n",type=int,default=12)
+    repair.add_argument("--batch",type=int,default=128)
+    repair.add_argument("--steps",type=int,default=3000)
+    repair.add_argument("--seed",type=int,default=2026)
+    repair.add_argument("--lr",type=float,default=0.012)
+    repair.add_argument("--penalty",type=float,default=30.)
+    repair.add_argument("--check-every",type=int,default=300)
+    repair.add_argument("--evolve-every",type=int,default=200)
+    repair.add_argument("--mutation",type=float,default=0.08)
+    repair.add_argument("--repair-top",type=int,default=8)
+    repair.add_argument("--repair-passes",type=int,default=3)
+    repair.add_argument("--repair-maxiter",type=int,default=180)
+    repair.add_argument("--allow-cpu",action="store_true")
+    repair.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     args = parser.parse_args()
     if args.cmd == "doctor":
-        print(device_info()); print("NOTE: Independent discovery and LP are CPU; TensorFlow GPU detected but not used for optimization")
+        print(device_info()); print("NOTE: search-gpu uses TensorFlow GPU; legacy discovery, LP and final SAT audit remain CPU")
     elif args.cmd == "baseline":
         for n in range(1,args.max_n+1): save_best(grid(n),args.portfolio)
         print(f"Generated baseline for n=1..{args.max_n} in {args.portfolio}")
@@ -107,6 +160,87 @@ def main():
                   f"valid_trials={result.valid_candidates}, saved={changed}, "
                   f"source={result.packing.source}")
         print(f"Discovery complete: improved={improved}; "
+              f"score={total_score(load_portfolio(args.portfolio)):.9f}")
+    elif args.cmd == "search-v15":
+        if not 1 <= args.start_n <= args.end_n <= 80:
+            raise ValueError("V1.5 CPU search supports 1..80 squares")
+        current=load_portfolio(args.portfolio)
+        improved=0
+        for n in range(args.start_n,args.end_n+1):
+            initial=current.get(n,constructive_seed(n))
+            result=penalty_search(initial,starts=args.starts,iterations=args.iterations,
+                                  seed=args.seed+n,penalty=args.penalty,refine=args.refine)
+            saved=save_best(result.packing,args.portfolio)
+            improved+=int(saved)
+            print(f"n={n}: L={validate(result.packing).side:.9f}, "
+                  f"saved={saved}, feasible_visits={result.feasible}, "
+                  f"evaluations={result.evaluations}")
+        print(f"V1.5 search complete: saved={improved}; "
+              f"score={total_score(load_portfolio(args.portfolio)):.9f}")
+    elif args.cmd == "search-gpu":
+        if not 1 <= args.start_n <= args.end_n <= 1000:
+            raise ValueError("Invalid puzzle range")
+        current=load_portfolio(args.portfolio)
+        improved=0
+        for n in range(args.start_n,args.end_n+1):
+            initial=current.get(n,constructive_seed(n))
+            result=search_gpu(initial,batch=args.batch,steps=args.steps,
+                              seed=args.seed+n,penalty=args.penalty,
+                              learning_rate=args.lr,check_every=args.check_every,
+                              noise=args.noise,require_gpu=not args.allow_cpu)
+            saved=save_best(result.packing,args.portfolio)
+            improved+=int(saved)
+            print(f"n={n}: L={result.best_side:.9f}, saved={saved}, "
+                  f"certified={result.certified}, evaluations={result.evaluations}, "
+                  f"device={result.device}, seconds={result.elapsed_seconds:.2f}")
+        print(f"V1.6 GPU search complete: saved={improved}; "
+              f"score={total_score(load_portfolio(args.portfolio)):.9f}")
+    elif args.cmd == "search-hybrid":
+        if not 1 <= args.start_n <= args.end_n <= 1000:
+            raise ValueError("Invalid puzzle range")
+        current=load_portfolio(args.portfolio)
+        improved=0
+        for n in range(args.start_n,args.end_n+1):
+            initial=current.get(n,constructive_seed(n))
+            result=search_hybrid(initial,batch=args.batch,steps=args.steps,
+                                 seed=args.seed+n,lr=args.lr,penalty=args.penalty,
+                                 check_every=args.check_every,evolve_every=args.evolve_every,
+                                 mutation=args.mutation,require_gpu=not args.allow_cpu)
+            saved=save_best(result.packing,args.portfolio)
+            improved+=int(saved)
+            print(f"n={n}: L={result.best_side:.9f}, saved={saved}, "
+                  f"feasible={result.feasible}/{result.checked}, "
+                  f"best_raw_side={result.best_candidate_side:.6f}, "
+                  f"min_overlap_penalty={result.min_overlap_penalty:.8f}, "
+                  f"generations={result.generations}, device={result.device}, "
+                  f"seconds={result.elapsed_seconds:.2f}",flush=True)
+        print(f"V1.7 hybrid search complete: saved={improved}; "
+              f"score={total_score(load_portfolio(args.portfolio)):.9f}")
+    elif args.cmd == "search-repair":
+        if not 1 <= args.start_n <= args.end_n <= 1000:
+            raise ValueError("Invalid puzzle range")
+        if not 1 <= args.repair_top <= args.batch:
+            raise ValueError("repair-top must be between 1 and batch")
+        current=load_portfolio(args.portfolio)
+        improved=0
+        for n in range(args.start_n,args.end_n+1):
+            initial=current.get(n,constructive_seed(n))
+            result=search_hybrid(initial,batch=args.batch,steps=args.steps,
+                                 seed=args.seed+n,lr=args.lr,penalty=args.penalty,
+                                 check_every=args.check_every,evolve_every=args.evolve_every,
+                                 mutation=args.mutation,require_gpu=not args.allow_cpu,
+                                 repair_top=args.repair_top,repair_passes=args.repair_passes,
+                                 repair_maxiter=args.repair_maxiter)
+            saved=save_best(result.packing,args.portfolio)
+            improved+=int(saved)
+            print(f"n={n}: L={result.best_side:.9f}, saved={saved}, "
+                  f"raw_feasible={result.feasible}/{result.checked}, "
+                  f"repair_feasible={result.repaired_feasible}/{result.repair_attempts}, "
+                  f"best_raw_side={result.best_candidate_side:.6f}, "
+                  f"best_repaired_side={result.best_repaired_side:.9f}, "
+                  f"min_max_penetration={result.min_max_penetration:.9g}, "
+                  f"device={result.device}, seconds={result.elapsed_seconds:.2f}",flush=True)
+        print(f"V1.8 repair search complete: saved={improved}; "
               f"score={total_score(load_portfolio(args.portfolio)):.9f}")
     elif args.cmd == "import-csv":
         count,improved=import_csv(args.input,args.portfolio)

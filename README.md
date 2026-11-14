@@ -1,39 +1,127 @@
-# SquarePak V1.4 — Independent Discovery Edition
+# SquarePak V1.5 — Independent Rotation-Aware Search
 # Copyright (C) Christian A. Kenyeres. All rights reserved.
 
-This release generates packing configurations **without importing other competitors' solutions**. It preserves the previous SquarePak geometry, validation, portfolio, scoring, plotting, and submission features. It adds a reproducible, randomized multi-start row-layout search and optional fixed-angle LP refinement. A 5-square constructive diamond remains the strongest guaranteed non-grid seed in this release.
-
-## Environment
-
-Python 3.10, NumPy, SciPy, and existing TensorFlow 2.10 Windows environment are supported. Discovery is CPU-only; `doctor` can detect an RTX 3090 but **does not accelerate optimization**. No GPU search, full rotation-aware multi-start solver, or below-23 score is claimed.
+This release extends V1.4 Independent. It **does not** import competitor solutions.
 
 ## Install
+Back up your local `outputs/portfolio` and `outputs/submissions` directories. Overlay the ZIP contents on your existing SquarePak source directory. The ZIP does not include `outputs`.
 
-1. Back up `E:\PycharmProjects\SquarePak`, especially `outputs\portfolio` and `outputs\submissions`.
-2. Overlay the contents of this ZIP onto your project root. The ZIP does not include an `outputs` directory.
-3. From your active `tf210-py310` environment:
+Compatible with Python 3.10 and your existing TensorFlow 2.10 environment. Search is **CPU-only**, not GPU accelerated.
+
+## Run
+```powershell
+python -m pytest -q
+python -m squarepak doctor
+python -m squarepak score --max-n 1000
+python -m squarepak search-v15 --start-n 5 --end-n 12 --starts 8 --iterations 2500 --seed 2026 --refine
+python -m squarepak score --max-n 1000
+python -m squarepak report --max-n 1000
+python -m squarepak export --all --output outputs/submissions/submission_v15.csv
+python -m squarepak audit --input outputs/submissions/submission_v15.csv
+```
+
+Search is stochastic; **no score improvement is guaranteed**. It supports up to n=80 due to CPU O(n²) pair scoring. Larger puzzles retain existing configurations and can be filled using `fill-missing --max-n 1000` (this creates baseline grids, not optimized packings). Always independently validate and submit to Kaggle for the official score.
+
+## Algorithm
+- Multi-start from incumbent, perturbed incumbent, and independently generated grid/constructive seeds.
+- Random translations, arbitrary angle changes, group moves, and mild compression.
+- Simulated annealing with soft squared penetration penalty for overlapping squares.
+- Feasible incumbents are checked using independent SAT geometry validation before saving.
+- Optional existing rotation SLSQP refinement for n<=25.
+- `save_best` only replaces a valid incumbent when strictly improved.
+
+This is a first rotation-aware global-search implementation, **not a demonstrated sub-28 optimizer**. Collision penalties are heuristic, and performance will vary with puzzle size and runtime.
+
+## V1.6: GPU-first optimizer (independently generated solutions)
+
+The new `search-gpu` command executes **batched rotated-square SAT overlap penalties,
+packing-bound calculations, gradient updates, and randomized perturbations** using
+TensorFlow tensors on the selected GPU. Only periodic candidate snapshots are
+transferred to the CPU for independent float64 geometry validation. Saving the
+portfolio, CSV export, scoring, and optional legacy SciPy refinement remain CPU.
+
+This release does not import competitor submissions or require PyTorch. It targets
+Python 3.10 / native Windows TensorFlow 2.10 with CUDA GPU support. GPU discovery
+is mandatory by default: without a GPU it fails rather than silently using CPU.
+
+Start with:
 
 ```powershell
 python -m pytest -q
 python -m squarepak doctor
 python -m squarepak score --max-n 1000
-python -m squarepak discover --start-n 2 --end-n 20 --trials 200 --seed 42 --lp
-python -m squarepak report --max-n 1000
-python -m squarepak export --all --output outputs/submissions/submission_independent_v14.csv
-python -m squarepak audit --input outputs/submissions/submission_independent_v14.csv
+python -m squarepak search-gpu --start-n 10 --end-n 12 --batch 128 --steps 2000 --seed 2026 --check-every 100
+python -m squarepak score --max-n 1000
 ```
 
-`discover` considers the existing saved solution, the grid, the independently derived five-square construction (n=5), and randomized row layouts. It saves only strictly better, locally validated solutions. `--lp` optionally refines the best candidate for n<=150. `--trials` controls the number of randomized constructions *per n*. Results are deterministic for a given seed and existing portfolio.
+Scale carefully, e.g. `--batch 256 --steps 10000`. Memory usage grows
+approximately with `batch * n^2` due to pairwise SAT geometry. For large n,
+reduce `--batch` (n>200 requires batch<=64). Options include `--penalty 25`,
+`--lr 0.015`, `--noise 0.025`. Set `--allow-cpu` only for diagnostics.
 
-## Larger runs
+**Verification limitations:** The standard 35-test suite passed in the build
+environment, but TensorFlow and a GPU were unavailable there. GPU kernel execution,
+performance and packing improvements must be validated on your RTX 3090. There is
+no guarantee of improving the current official score 28.8066840965. The search
+can still get stuck in infeasible states. Independent CPU validation is mandatory
+before any result is saved.
+
+**Install:** Back up `outputs/portfolio` and `outputs/submissions`, then overlay
+this project onto your existing installation. The ZIP excludes `outputs`.
+
+## V1.7 Independent GPU hybrid search
+
+V1.7 adds `search-hybrid`: TensorFlow GPU-based gradient descent (Adam)
+combined with evolutionary elite selection, mutation and whole-block shifts.
+It **does not import other competitors' packing layouts**. Its source is the
+existing SquarePak portfolio, or SquarePak's own constructive seed.
+
+The algorithm runs batched SAT overlap penalties, bounding-square minimization,
+selection and mutation on GPU. At checkpoints it transfers states to CPU for
+independent float64 SAT validation. Only strictly improved feasible packings
+are saved. The search reports `feasible`, `best_raw_side`,
+`min_overlap_penalty`, `generations` and runtime. Raw side is *not* a certified
+packing result; infeasible states can have artificially small raw sides.
 
 ```powershell
-python -m squarepak discover --start-n 2 --end-n 100 --trials 500 --seed 2026 --lp
-python -m squarepak fill-missing --max-n 1000
+python -m pytest -q
+python -m squarepak doctor
+python -m squarepak search-hybrid --start-n 10 --end-n 12 --batch 128 --steps 3000 --seed 2026 --check-every 100 --evolve-every 200
+python -m squarepak score --max-n 1000
+python -m squarepak export --all --output outputs/submissions/submission_v17.csv
+python -m squarepak audit --input outputs/submissions/submission_v17.csv
 ```
 
-**Important:** The heuristic is exploratory and may not improve most grid layouts. The target score below 23.0 is a long-term research objective, not a measured outcome of this release. Full-portfolio baseline scores are approximately 28.94 unless additional improvements are discovered. Kaggle's official validator and leaderboard are authoritative.
+If the feasible count remains low, try reducing `--mutation` to `0.03`,
+raising `--penalty` to `60`, or increasing `--check-every` to 200 to reduce
+CPU audit overhead. Larger batches and larger n use O(batch*n*n) memory.
+GPU execution requires a visible TensorFlow GPU by default; `--allow-cpu`
+is available only for debugging. No score improvement is guaranteed.
 
-## Provenance and safety
+The target of `L_10 < 4` is an acceptance goal, not a verified achievement.
+Do not replace your existing `outputs/portfolio` when upgrading.
 
-All new solutions have sources `independent-random-rows`, `grid`, `constructive-five-diamond`, or `lp-translation`; external CSV imports are not used by `discover`. Legacy `import-csv` remains available for the user's own previous CSV backups; `merge-sources` from the previous release has been removed from the CLI. The portfolio is only updated by `save_best` after validation and strict side-length improvement.
+
+## V1.8 geometric repair (experimental)
+
+New command: `search-repair`. Uses the V1.7 GPU Adam/evolutionary search,
+then sends a small number of low-overlap GPU candidates through CPU float64
+SLSQP. The repair NLP selects an explicit SAT separating axis for each pair,
+enforces non-overlap and containment, and reselects axes on subsequent passes.
+Only strict independent CPU validator-approved results are eligible for saving.
+
+```powershell
+python -m pytest -q
+python -m squarepak doctor
+python -m squarepak search-repair --start-n 10 --end-n 12 --batch 128 --steps 3000 --seed 2026 --check-every 300 --evolve-every 200 --repair-top 8
+python -m squarepak score --max-n 1000
+python -m squarepak export --all --output outputs\submissions\submission_v18.csv
+python -m squarepak audit --input outputs\submissions\submission_v18.csv
+```
+
+Repair is CPU-intensive; avoid checking all 128 candidates every 100 steps.
+`best_raw_side` is not necessarily feasible; `best_repaired_side` reflects
+strictly valid repaired candidates. `inf` means no valid repair.
+
+**No score improvement is claimed without an actual user-side GPU run and audit.**
+Keep existing `outputs/portfolio` and `outputs/submissions` when overlaying.
