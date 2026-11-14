@@ -136,6 +136,14 @@ def main():
     compare.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
     compare.add_argument("--max-n", type=int, default=1000)
     compare.add_argument("--output", default="outputs/reports/portfolio_v20.csv")
+    diagonal = sub.add_parser("search-diagonal", help="Independent 45-degree staircase/block enumeration; dry run by default")
+    diagonal.add_argument("--start-n", type=int, default=2)
+    diagonal.add_argument("--end-n", type=int, default=100)
+    diagonal.add_argument("--max-corner", type=int, default=10)
+    diagonal.add_argument("--clearance", type=float, default=1e-10)
+    diagonal.add_argument("--apply", action="store_true", help="Save only strictly better validated candidates")
+    diagonal.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
+    diagonal.add_argument("--output", default="outputs/reports/diagonal_candidates.csv")
     args = parser.parse_args()
     if args.cmd == "doctor":
         print(device_info()); print("NOTE: search-gpu uses TensorFlow GPU; legacy discovery, LP and final SAT audit remain CPU")
@@ -311,6 +319,41 @@ def main():
                   f"device={result.device}, seconds={result.elapsed_seconds:.2f}",flush=True)
         print(f"V1.9 compact repair complete: saved={improved}; "
               f"score={total_score(load_portfolio(args.portfolio)):.9f}")
+    elif args.cmd == "search-diagonal":
+        import csv, math
+        from squarepak.packing.diagonal import candidates
+        from squarepak.scoring import grid_contribution
+        if args.clearance <= 0 or args.clearance > 1e-5:
+            raise ValueError("clearance must be positive and <= 1e-5")
+        current = load_portfolio(args.portfolio)
+        report_path = Path(args.output)
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        improved = 0
+        tested = 0
+        projected_gain = 0.0
+        with report_path.open('w', newline='', encoding='utf-8') as handle:
+            writer = csv.writer(handle)
+            writer.writerow(['n', 'existing_side', 'candidate_side', 'score_gain', 'saved', 'source'])
+            for n, p in candidates(args.start_n, args.end_n, args.max_corner, args.clearance):
+                tested += 1
+                candidate_side = validate(p, tolerance=0.).side
+                old_side = validate(current[n]).side if n in current else math.ceil(math.sqrt(n))
+                gain = max(0., (old_side - candidate_side) / math.sqrt(n))
+                saved = False
+                if gain > 1e-10:
+                    projected_gain += gain
+                    if args.apply:
+                        saved = save_best(p, args.portfolio)
+                        if saved:
+                            current[n] = p
+                            improved += 1
+                    print(f"n={n}: old={old_side:.9f}, diagonal={candidate_side:.9f}, "
+                          f"gain={gain:.9f}, saved={saved}", flush=True)
+                writer.writerow([n, f'{old_side:.12f}', f'{candidate_side:.12f}',
+                                 f'{gain:.12f}', saved, p.source])
+        print(f"Diagonal enumeration: valid={tested}, saved={improved}, "
+              f"projected_gain={projected_gain:.9f}, applied={args.apply}, report={report_path}")
+        print(f"Estimated portfolio score: {total_score(current):.9f}")
     elif args.cmd == "portfolio-report":
         from squarepak.analysis import write_report
         score_value, rows = write_report(load_portfolio(args.portfolio),args.output,args.max_n)

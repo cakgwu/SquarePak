@@ -1,6 +1,6 @@
-# SquarePak V1.5 — Independent Rotation-Aware Search
-
-This release extends V2.0 Independent. It **does not** import competitor solutions.
+# SquarePak V2.1 — Independent Rotation-Aware Search
+# Copyright (C) Christian A. Kenyeres. All rights reserved.
+This is continual improvement for each release. It **does not** import competitor solutions.
 
 ## Install
 Back up your local `outputs/portfolio` and `outputs/submissions` directories. Overlay the ZIP contents on your existing SquarePak source directory. The ZIP does not include `outputs`.
@@ -190,3 +190,52 @@ The project build environment does not have the user's RTX 3090 GPU. The
 GPU optimizer's runtime and any new score improvements require user-side
 verification. The score reported by SquarePak is a local estimate; the official
 Kaggle metric is authoritative.
+
+## V2.1: Independently enumerated 45-degree diagonal-strip constructions
+
+This release implements the mathematical geometry described in the user's uploaded
+Squares in Squares research archive (`data/starter-kit/gobel.py`,
+`data/starter-kit/skeleton.py`). **It does not import archive packing banks,
+submission files, records, or competitor coordinates.** The archive is research
+material only; its ZIP is not needed at runtime.
+
+Each candidate consists of four integer staircases in the corners and an
+`a × b` rectangle of 45-degree rotated unit squares. The enumerator searches
+integer parameters and validates every generated configuration using SquarePak's
+independent SAT validator. A 1e-10 centre dilation avoids exact-contact overlap
+on floating-point round trips. This release intentionally does **not** implement
+the archive's additional shared-edge exception, L-extension, deletion closure,
+or fault-line composition.
+
+**Run a safe dry run first (no portfolio modifications):**
+
+```powershell
+python -m pytest -q
+python -m squarepak search-diagonal --start-n 2 --end-n 100 --max-corner 10 --output outputs\reports\diagonal_dry_run.csv
+```
+
+**Apply validated improvements to your existing portfolio:**
+
+```powershell
+python -m squarepak search-diagonal --start-n 2 --end-n 100 --max-corner 10 --apply --output outputs\reports\diagonal_applied.csv
+python -m squarepak score --max-n 1000
+```
+
+Expand gradually (larger corner limits and puzzle ranges increase CPU enumeration
+cost):
+
+```powershell
+python -m squarepak search-diagonal --start-n 101 --end-n 300 --max-corner 12 --apply --output outputs\reports\diagonal_101_300.csv
+```
+
+**Export and audit only after checking the score:**
+
+```powershell
+python -m squarepak export --all --output outputs\submissions\submission_v21.csv
+python -m squarepak audit --input outputs\submissions\submission_v21.csv
+```
+
+`search-diagonal` is CPU-based integer geometry enumeration; it does not require
+TensorFlow or GPU. Your V2.0 GPU optimization commands remain available. The
+projected score assumes the current portfolio and a grid fallback for missing n;
+Kaggle may score differently. Back up `outputs/portfolio` before `--apply`.

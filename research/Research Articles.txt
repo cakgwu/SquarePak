@@ -1,0 +1,11 @@
+https://doi.org/10.37236/8586
+Arslanov, Mustafin and Shangitbayev (2021) give constructions beating the grid for n=m²−m, m≥12. This shows why tilted, structured layouts matter; it is not a recipe for a global optimum.
+
+https://squaremath.org/papers/square-packing-methods-survey.html
+The Squares Project methods survey explains separating-axis cells, fixed-angle LP, rotational SLP, and certification. With angles and one separating branch per pair fixed, centres and container size enter linear inequalities. Moving angles requires linearization and a subsequent nonlinear feasibility check.
+
+https://ostashev.ai/square-packing/
+Ostashev's first-party research account combines structured seeds with local polishing and exact checks. We preserve existing layouts rather than starting large instances from randomness.
+
+https://optimization-online.org/wp-content/uploads/2005/10/1229.pdf
+Addis, Locatelli and Schoen: Disk Packing in a Square motivates perturb-then-refine basin proposals. That paper concerns disks; our square version uses separating-axis overlap penalties and is an adaptation.
