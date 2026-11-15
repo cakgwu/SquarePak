@@ -330,8 +330,8 @@ def main():
         print(f"V1.9 compact repair complete: saved={improved}; "
               f"score={total_score(load_portfolio(args.portfolio)):.9f}")
     elif args.cmd == "search-diagonal":
-        import csv, math
-        from squarepak.packing.diagonal import candidates
+        import csv, math, time
+        from squarepak.packing.diagonal import enumerate_shapes, construct
         from squarepak.scoring import grid_contribution
         if args.clearance <= 0 or args.clearance > 1e-5:
             raise ValueError("clearance must be positive and <= 1e-5")
@@ -341,12 +341,30 @@ def main():
         improved = 0
         tested = 0
         projected_gain = 0.0
+        total = args.end_n - args.start_n + 1
+        start_time = time.perf_counter()
+        print(f"Diagonal search: enumerating shapes for n={args.start_n}..{args.end_n}; "
+              f"per-puzzle progress begins after enumeration completes.", flush=True)
+        shapes = enumerate_shapes(args.start_n, args.end_n, args.max_corner, progress=True)
+        print(f"Enumeration complete: {len(shapes)} candidate puzzle sizes; "
+              f"elapsed={time.perf_counter()-start_time:.1f}s", flush=True)
         with report_path.open('w', newline='', encoding='utf-8') as handle:
             writer = csv.writer(handle)
             writer.writerow(['n', 'existing_side', 'candidate_side', 'score_gain', 'saved', 'source'])
-            for n, p in candidates(args.start_n, args.end_n, args.max_corner, args.clearance):
+            for index, n in enumerate(range(args.start_n, args.end_n + 1), 1):
+                entry = shapes.get(n)
+                p = construct(entry[1], args.clearance) if entry is not None else None
+                check = validate(p, tolerance=0.) if p is not None else None
+                if check is None or not check.valid or p.n != n:
+                    status = "no candidate" if entry is None else "invalid candidate"
+                    writer.writerow([n, '', '', '', False, status])
+                    elapsed = time.perf_counter() - start_time
+                    eta = elapsed / index * (total - index)
+                    print(f"[{index:4d}/{total}] n={n:4d} | {100*index/total:5.1f}% | "
+                          f"{status} | elapsed={elapsed:.1f}s | ETA={eta:.1f}s", flush=True)
+                    continue
                 tested += 1
-                candidate_side = validate(p, tolerance=0.).side
+                candidate_side = check.side
                 old_side = validate(current[n]).side if n in current else math.ceil(math.sqrt(n))
                 gain = max(0., (old_side - candidate_side) / math.sqrt(n))
                 saved = False
@@ -357,10 +375,14 @@ def main():
                         if saved:
                             current[n] = p
                             improved += 1
-                    print(f"n={n}: old={old_side:.9f}, diagonal={candidate_side:.9f}, "
-                          f"gain={gain:.9f}, saved={saved}", flush=True)
                 writer.writerow([n, f'{old_side:.12f}', f'{candidate_side:.12f}',
                                  f'{gain:.12f}', saved, p.source])
+                elapsed = time.perf_counter() - start_time
+                eta = elapsed / index * (total - index)
+                status = 'improved' if gain > 1e-10 else 'unchanged'
+                print(f"[{index:4d}/{total}] n={n:4d} | {100*index/total:5.1f}% | "
+                      f"{status} | gain={gain:.9f} | saved={saved} | "
+                      f"elapsed={elapsed:.1f}s | ETA={eta:.1f}s", flush=True)
         print(f"Diagonal enumeration: valid={tested}, saved={improved}, "
               f"projected_gain={projected_gain:.9f}, applied={args.apply}, report={report_path}")
         print(f"Estimated portfolio score: {total_score(current):.9f}")

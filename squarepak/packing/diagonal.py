@@ -59,7 +59,7 @@ def construct(shape: tuple[int, int, int, int, int, int], clearance: float = 1e-
 
 
 @lru_cache(maxsize=16)
-def enumerate_shapes(start_n: int, end_n: int, max_corner: int = 10) -> dict[int, tuple[float, tuple[int, ...]]]:
+def enumerate_shapes(start_n: int, end_n: int, max_corner: int = 10, progress: bool = False) -> dict[int, tuple[float, tuple[int, ...]]]:
     """Find minimum analytical-side parameter shape per n in range.
 
     Enumeration is entirely arithmetic; SAT only runs for shortlisted candidates.
@@ -69,6 +69,8 @@ def enumerate_shapes(start_n: int, end_n: int, max_corner: int = 10) -> dict[int
     tri = [triangle(i) for i in range(max_corner + 1)]
     best: dict[int, tuple[float, tuple[int, ...]]] = {}
     for tl in range(max_corner + 1):
+        if progress:
+            print(f"Shape enumeration: corner {tl+1}/{max_corner+1} ({100*(tl+1)/(max_corner+1):.1f}%)", flush=True)
         for tr in range(max_corner + 1):
             for br in range(max_corner + 1):
                 for bl in range(max_corner + 1):
