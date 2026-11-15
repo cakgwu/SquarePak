@@ -154,6 +154,14 @@ def main():
     propagate.add_argument("--apply",action="store_true")
     propagate.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     propagate.add_argument("--output",default="outputs/reports/v22_propagation.csv")
+    composition = sub.add_parser("search-composition", help="V2.3 independent two-block fault-line composition; dry run by default")
+    composition.add_argument("--start-n", type=int, default=2)
+    composition.add_argument("--end-n", type=int, default=1000)
+    composition.add_argument("--max-block", type=int, default=80)
+    composition.add_argument("--grid-widths", type=int, default=5)
+    composition.add_argument("--apply", action="store_true")
+    composition.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
+    composition.add_argument("--output", default="outputs/reports/v23_composition.csv")
     args = parser.parse_args()
     if args.cmd == "doctor":
         print(device_info()); print("NOTE: search-gpu uses TensorFlow GPU; legacy discovery, LP and final SAT audit remain CPU")
@@ -386,6 +394,53 @@ def main():
         print(f"Diagonal enumeration: valid={tested}, saved={improved}, "
               f"projected_gain={projected_gain:.9f}, applied={args.apply}, report={report_path}")
         print(f"Estimated portfolio score: {total_score(current):.9f}")
+    elif args.cmd == "search-composition":
+        import csv, math, time
+        from squarepak.packing.composition import best_candidate
+        from squarepak.geometry.core import enclosing_side
+        if not 2 <= args.start_n <= args.end_n <= 1000 or args.max_block < 1 or args.grid_widths < 1:
+            raise ValueError("Invalid composition search settings")
+        current = load_portfolio(args.portfolio)
+        # Fixed snapshot makes the search deterministic; no recursive feedback.
+        seeds = dict(current)
+        report_path = Path(args.output)
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        total = args.end_n - args.start_n + 1
+        started = time.perf_counter()
+        improvements = saved_count = 0
+        gain_total = 0.0
+        with report_path.open('w', newline='', encoding='utf-8') as handle:
+            writer = csv.writer(handle)
+            writer.writerow(['n','parent_n','grid_width','axis','old_side','new_side','score_gain','saved','status'])
+            for index, n in enumerate(range(args.start_n, args.end_n + 1), 1):
+                old_side = enclosing_side(current[n]) if n in current else math.ceil(math.sqrt(n))
+                result = best_candidate(seeds, n, old_side, args.max_block, args.grid_widths)
+                status = 'unchanged'; gain = 0.; saved = False
+                parent_n = width = axis = ''; new_side = old_side
+                if result is not None:
+                    candidate, parent_n, width, axis = result
+                    check = validate(candidate, tolerance=0.)
+                    if check.valid and candidate.n == n and check.side < old_side - 1e-7:
+                        new_side = check.side
+                        gain = (old_side - new_side) / math.sqrt(n)
+                        improvements += 1; gain_total += gain
+                        status = 'improved'
+                        if args.apply:
+                            saved = save_best(candidate, args.portfolio)
+                            if saved:
+                                current[n] = candidate
+                                saved_count += 1
+                    else:
+                        status = 'candidate rejected'
+                writer.writerow([n,parent_n,width,axis,f'{old_side:.12f}',f'{new_side:.12f}',f'{gain:.12f}',saved,status])
+                elapsed = time.perf_counter() - started
+                eta = elapsed / index * (total - index)
+                print(f'[{index:4d}/{total}] n={n:4d} | {100*index/total:5.1f}% | '
+                      f'{status} | gain={gain:.9f} | saved={saved} | '
+                      f'elapsed={elapsed:.1f}s | ETA={eta:.1f}s', flush=True)
+        print(f'Composition: improvements={improvements}, saved={saved_count}, '
+              f'projected_gain={gain_total:.9f}, applied={args.apply}, report={report_path}')
+        print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-propagation":
         import csv, math
         from squarepak.packing.propagation import proposals
