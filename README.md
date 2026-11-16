@@ -1,5 +1,5 @@
-# SquarePak V2.6
+# SquarePak V2.9
 
-Independent square-packing competition toolkit. New command: `search-feasible`, a feasibility-first local nonlinear optimizer. **Goal: official Kaggle score below 21.0**; not yet achieved.
+Independent square-packing competition toolkit. New command: `search-squeeze`, a fast vectorised squeeze optimizer with neighbor transfer and monotone fill.
 
-See [README_V26.md](README_V26.md) for installation, tests, commands, and limitations. Older commands including `search-contact` and `search-slp` remain available.
+See [README_V29.md](README_V29.md) for commands, measured results, and limits. Earlier commands remain available; see README_V28.md and older.

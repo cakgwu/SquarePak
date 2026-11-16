@@ -228,7 +228,25 @@ def main():
     global_cmd.add_argument("--apply",action="store_true")
     global_cmd.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     global_cmd.add_argument("--output",default="outputs/reports/v28_global.csv")
+    squeeze_cmd = sub.add_parser("search-squeeze", help="V2.9 fast squeeze + neighbor transfer; dry run by default")
+    squeeze_cmd.add_argument("--start-n",type=int,default=2)
+    squeeze_cmd.add_argument("--end-n",type=int,default=1000)
+    squeeze_cmd.add_argument("--time-per-n",type=float,default=30.)
+    squeeze_cmd.add_argument("--passes",type=int,default=2)
+    squeeze_cmd.add_argument("--order",choices=["asc","desc"],default="desc")
+    squeeze_cmd.add_argument("--seeds",type=int,default=6,help="removal/insertion starts per neighbor")
+    squeeze_cmd.add_argument("--workers",type=int,default=1)
+    squeeze_cmd.add_argument("--seed",type=int,default=0)
+    squeeze_cmd.add_argument("--no-monotone",dest="monotone",action="store_false")
+    squeeze_cmd.add_argument("--verbose",action="store_true")
+    squeeze_cmd.add_argument("--apply",action="store_true")
+    squeeze_cmd.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    squeeze_cmd.add_argument("--output",default="outputs/reports/v29_squeeze.csv")
     args = parser.parse_args()
+    if args.cmd == "search-squeeze":
+        from squarepak.squeeze_run import run as run_squeeze
+        run_squeeze(args)
+        return
     if args.cmd == "doctor":
         print(device_info()); print("NOTE: search-gpu uses TensorFlow GPU; legacy discovery, LP and final SAT audit remain CPU")
     elif args.cmd == "baseline":
