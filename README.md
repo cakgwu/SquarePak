@@ -1,41 +1,37 @@
-# SquarePak V2.3 — Two-block Geometric Composition
+# SquarePak V2.4 — Sparse Sequential Linear Programming (SLP)
 
-V2.3 adds an independent, conservative fault-line composition search while preserving V2.2 propagation, diagonal enumeration, GPU routines, and live diagonal progress. **This is a two-block bounding-box construction, not an interlocking fault-line optimizer or SLP refinement.** No competitor coordinates are imported.
+Built on SquarePak V2.3. Retains all previous commands. **No portfolio files are included.**
 
-## Installation
+## What's new
 
-Back up your existing `outputs/portfolio` and submissions. Extract the ZIP and copy the `squarepak` package and `pyproject.toml` over the existing project, leaving your current `outputs` directory intact. Compatible with Python 3.10 / `tf210-py310`. Composition is CPU-only.
+`search-slp` refines independently generated packings using sparse linear programs. It optimizes center positions and optionally rotations, linearizing the rotated-square support functions and maintaining separating-axis constraints for nearby squares. Each proposed update is independently validated using the full float64 separating-axis test. Invalid or non-improving candidates are never saved. Trust regions and backtracking limit nonlinear linearization error. The command defaults to a dry run and prints per-n progress and ETA.
 
-## Dry run first
+This is a *local* optimizer, not a guarantee of improvement. A fixed separating-axis choice may limit achievable gains; full rotation constraints are nonlinear. It uses the CPU (SciPy HiGHS), not the GPU. Larger n can take substantial time.
+
+## Install
+
+Back up `outputs/portfolio` first. Copy the updated `squarepak` package into your existing project; retain your portfolio. Python 3.10 / SciPy >=1.9, <1.14.
+
+## Suggested runs
+
+First try 2..50, dry run:
 
 ```bat
-python -u -m squarepak search-composition --start-n 1 --end-n 1000 --max-block 80 --grid-widths 5 --output outputs\reports\v23_dry.csv
+python -u -m squarepak search-slp --start-n 2 --end-n 50 --iterations 8 --trust 0.04 --angle-trust 0.01 --output outputs\reports\v24_dry.csv
 ```
 
-`--max-block` is the maximum existing portfolio packing size used as a reusable component; `--grid-widths` controls rectangular grid widths tested around sqrt(remaining squares). The command prints progress for each puzzle, elapsed time and approximate ETA. It is safe by default (no portfolio changes).
-
-## Apply only if improvements appear
+Then apply only if it finds improvements:
 
 ```bat
-python -u -m squarepak search-composition --start-n 1 --end-n 1000 --max-block 80 --grid-widths 5 --apply --output outputs\reports\v23_applied.csv
+python -u -m squarepak search-slp --start-n 2 --end-n 50 --iterations 8 --trust 0.04 --angle-trust 0.01 --apply --output outputs\reports\v24_applied.csv
+```
+
+Expand in batches (e.g. 51..200) before attempting 1000. `--no-rotation` allows translation-only testing. `--clearance` defaults to 1e-8. Do not use the same report filename for different batches.
+
+```bat
 python -m squarepak score --max-n 1000
-python -m squarepak export --all --output outputs\submissions\submission_v23.csv
-python -m squarepak audit --input outputs\submissions\submission_v23.csv
+python -m squarepak export --all --output outputs\submissions\submission_v24.csv
+python -m squarepak audit --input outputs\submissions\submission_v24.csv
 ```
 
-The composition search uses a fixed snapshot of your portfolio as seeds. It generates grid rectangles and positions blocks across nonoverlapping bounding-box fault lines, centered along the shared axis. It analytically rejects candidates that cannot improve the enclosing side, and independently validates the best candidate for each puzzle before saving. `--apply` saves only strictly improved, validated layouts.
-
-## Limits and expectations
-
-- The existing portfolio must be present in `outputs/portfolio`; the packaged project does **not** contain your 23.3699978457 Kaggle submission or later improved portfolio.
-- This initial V2.3 implementation does not perform interlocking blocks, continuous fault-line offsets, mixed 45-degree *internal* block search beyond existing portfolio components, or sequential linear programming. Those remain future development.
-- Two bounding-box-separated blocks may find **zero improvements** over strong diagonal layouts. A 2..30 smoke test with an empty portfolio found zero improvements; do not assume this version will reach 22.
-- Local scoring and Kaggle scoring must be compared using the exported CSV. The code does not resolve the prior discrepancy.
-- Full-range output is only 500,500 rows if the portfolio contains all 1,000 puzzle sizes. Use `python -m squarepak fill-missing --max-n 1000` if needed.
-
-## Testing
-
-```bat
-python -m pytest -q
-```
-
+The local float64 audit is not official Kaggle certification. Your last confirmed official score was 23.3699978457; compare against a fresh official submission after auditing.

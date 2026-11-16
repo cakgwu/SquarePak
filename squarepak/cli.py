@@ -162,6 +162,17 @@ def main():
     composition.add_argument("--apply", action="store_true")
     composition.add_argument("--portfolio", default=DEFAULT_PORTFOLIO)
     composition.add_argument("--output", default="outputs/reports/v23_composition.csv")
+    slp = sub.add_parser("search-slp", help="V2.4 sparse sequential LP position/rotation refinement; dry run by default")
+    slp.add_argument("--start-n",type=int,default=2)
+    slp.add_argument("--end-n",type=int,default=100)
+    slp.add_argument("--iterations",type=int,default=8)
+    slp.add_argument("--trust",type=float,default=.04)
+    slp.add_argument("--angle-trust",type=float,default=.01,help="Max angle change in radians per iteration")
+    slp.add_argument("--no-rotation",action="store_true")
+    slp.add_argument("--clearance",type=float,default=1e-8)
+    slp.add_argument("--apply",action="store_true")
+    slp.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    slp.add_argument("--output",default="outputs/reports/v24_slp.csv")
     args = parser.parse_args()
     if args.cmd == "doctor":
         print(device_info()); print("NOTE: search-gpu uses TensorFlow GPU; legacy discovery, LP and final SAT audit remain CPU")
@@ -394,6 +405,47 @@ def main():
         print(f"Diagonal enumeration: valid={tested}, saved={improved}, "
               f"projected_gain={projected_gain:.9f}, applied={args.apply}, report={report_path}")
         print(f"Estimated portfolio score: {total_score(current):.9f}")
+    elif args.cmd == "search-slp":
+        import csv, math, time
+        from squarepak.optimizers.slp_v24 import refine_slp
+        from squarepak.geometry.core import enclosing_side
+        if not 1 <= args.start_n <= args.end_n <= 1000:
+            raise ValueError("Invalid SLP puzzle range")
+        current=load_portfolio(args.portfolio)
+        path=Path(args.output);path.parent.mkdir(parents=True,exist_ok=True)
+        total=args.end_n-args.start_n+1
+        began=time.perf_counter();improved=saved_count=failures=0;gain_total=0.
+        with path.open('w',newline='',encoding='utf-8') as handle:
+            writer=csv.writer(handle)
+            writer.writerow(['n','old_side','new_side','gain','iterations','accepted','attempted','status','saved'])
+            for index,n in enumerate(range(args.start_n,args.end_n+1),1):
+                start=current.get(n,grid(n))
+                old=enclosing_side(start)
+                status='unchanged';saved=False;accepted=attempted=iters=0;new=old;gain=0.
+                try:
+                    result=refine_slp(start,iterations=args.iterations,trust=args.trust,
+                        angle_trust=args.angle_trust,clearance=args.clearance,
+                        allow_rotation=not args.no_rotation)
+                    accepted=result.accepted;attempted=result.attempted;iters=result.iterations
+                    check=validate(result.packing,tolerance=0.)
+                    if check.valid and check.side<old-1e-8:
+                        new=check.side;gain=(old-new)/math.sqrt(n)
+                        improved+=1;gain_total+=gain;status='improved'
+                        if args.apply:
+                            saved=save_best(result.packing,args.portfolio)
+                            if saved: current[n]=result.packing;saved_count+=1
+                    else:status=result.status
+                except (ValueError,RuntimeError) as exc:
+                    status='ERROR: '+str(exc);failures+=1
+                writer.writerow([n,f'{old:.12f}',f'{new:.12f}',f'{gain:.12f}',iters,accepted,attempted,status,saved])
+                elapsed=time.perf_counter()-began
+                eta=elapsed/index*(total-index)
+                print(f'[{index:4d}/{total}] n={n:4d} | {100*index/total:5.1f}% | '
+                      f'{status} | gain={gain:.9f} | saved={saved} | '
+                      f'elapsed={elapsed:.1f}s | ETA={eta:.1f}s',flush=True)
+        print(f'SLP: improvements={improved}, saved={saved_count}, errors={failures}, '
+              f'projected_gain={gain_total:.9f}, applied={args.apply}, report={path}')
+        print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-composition":
         import csv, math, time
         from squarepak.packing.composition import best_candidate
