@@ -1,4 +1,4 @@
-"""V2.4 sparse sequential LP with optional rotation and strict geometric acceptance.
+"""V2.4.1 feasibility-aware sparse sequential LP with optional rotation and strict geometric acceptance.
 
 Linearizes support functions of rotated unit squares on currently selected
 separating axes. Only nearby pairs are constrained; every candidate is checked
@@ -22,6 +22,7 @@ class RefinementResult:
     accepted: int
     attempted: int
     status: str
+    diagnostics: tuple[str, ...] = ()
 
 def _support(theta: float, phi: float) -> tuple[float,float]:
     """Half-extent and derivative of a unit square along angle phi."""
@@ -50,10 +51,15 @@ def _nearby(squares, reach=2.6):
 def _step(p: Packing, trust: float, angle_trust: float, clearance: float, allow_rotation: bool):
     sq=p.squares; n=len(sq)
     side=validate(p,tolerance=0.).side
-    # variables: delta-x, delta-y, delta-theta for each square, delta-L
-    nv=3*n+1; li=nv-1
+    # variables: delta-x, delta-y, delta-theta, delta-L, elastic slack
+    # The original V2.4 enforced positive clearance on every touching pair
+    # while forbidding any initial expansion. Dense contact networks then
+    # became infeasible even at an otherwise valid starting configuration.
+    nv=3*n+2; li=3*n; si=3*n+1
     rr=[]; cc=[]; vv=[]; rhs=[]
     def add(items,b):
+        # Shared nonnegative elastic slack guarantees an LP feasible start.
+        items=list(items)+[(si,-1.)]
         k=len(rhs)
         for col,val in items:
             if abs(val)>1e-14:
@@ -79,20 +85,22 @@ def _step(p: Packing, trust: float, angle_trust: float, clearance: float, allow_
         # If an initial pair is touching, numerical error can yield a tiny negative gap.
         if gap < -1e-7: return None,near,'overlapping input pair'
         add([(3*i,ux),(3*i+1,uy),(3*j,-ux),(3*j+1,-uy),
-             (3*i+2,dhi),(3*j+2,dhj)],gap-clearance)
+             (3*i+2,dhi),(3*j+2,dhj)],gap)
         near+=1
-    obj=np.zeros(nv);obj[-1]=1.
+    obj=np.zeros(nv);obj[li]=1.;obj[si]=1000. # strongly penalize infeasibility
     bounds=[]
     for _ in range(n):
         bounds.extend([(-trust,trust),(-trust,trust),
                        (-angle_trust,angle_trust) if allow_rotation else (0.,0.)])
-    bounds.append((-trust,0.))
+    bounds.append((-trust,trust*.1)) # allow temporary expansion, never save it
+    bounds.append((0.,None))
     mat=coo_matrix((vv,(rr,cc)),shape=(len(rhs),nv)).tocsr()
     result=linprog(obj,A_ub=mat,b_ub=np.asarray(rhs),bounds=bounds,method='highs',
                    options={'time_limit':30.0})
-    if not result.success: return None,near,result.message
+    if not result.success: return None,near,"LP " + ("infeasible" if result.status == 2 else "solver status " + str(result.status))
     delta=result.x
-    if delta[-1]>=-1e-9: return None,near,'stationary'
+    if delta[si]>1e-7: return None,near,f'elastic slack={delta[si]:.3g}, pairs={near}'
+    if delta[li]>=-1e-9: return None,near,f'stationary (LP dL={delta[li]:.3g}, pairs={near})'
     return delta,near,'ok'
 
 def refine_slp(start: Packing, *, iterations: int=8, trust: float=.04,
@@ -105,13 +113,26 @@ def refine_slp(start: Packing, *, iterations: int=8, trust: float=.04,
         raise ValueError('initial packing is not strictly valid')
     best=normalize(start); accepted=attempted=0; status='stationary'
     radius=trust
+    diagnostics=[]
     for k in range(iterations):
         delta,near,status=_step(best,radius,angle_trust,clearance,allow_rotation)
+        diagnostics.append(f'iteration={k+1} radius={radius:.5g} pairs={near} result={status}')
+        # Rotation can cause incompatible local support derivatives at tight contacts.
+        # Try a translation-only subproblem before abandoning this radius.
+        if delta is None and allow_rotation and status not in ('stationary', 'overlapping input pair'):
+            fallback,_,fallback_status=_step(best,radius,0.,clearance,False)
+            if fallback is not None:
+                delta,status=fallback,'translation fallback'
+            else:
+                diagnostics.append(f'translation fallback: {fallback_status}')
+                if fallback_status.startswith('stationary'):
+                    status='stationary (translation fallback)'
         if delta is None:
-            if status!='stationary' and radius>1e-4:
+            if not status.startswith('stationary') and radius>1e-4:
                 radius*=.5;continue
             break
         attempted+=1
+        diagnostics.append(f'LP step dL={delta[3*best.n]:.8g}, max_translation={max(max(abs(delta[3*i]),abs(delta[3*i+1])) for i in range(best.n)):.6g}, max_rotation={max(abs(delta[3*i+2]) for i in range(best.n)):.6g}')
         old=validate(best,tolerance=0.).side
         # Backtracking is important because rotated support functions are nonlinear.
         improved=False
@@ -121,9 +142,13 @@ def refine_slp(start: Packing, *, iterations: int=8, trust: float=.04,
                 (s.angle+alpha*delta[3*i+2])%(math.pi/2))
                 for i,s in enumerate(best.squares)),source='v2.4-slp')
             check=validate(candidate,tolerance=0.)
+            if not check.valid:
+                diagnostics.append(f'alpha={alpha:.5g}: invalid: {check.issues[0]}')
+            elif check.side>=old-1e-8:
+                diagnostics.append(f'alpha={alpha:.5g}: no exact improvement, side={check.side:.10g}')
             if check.valid and check.side<old-1e-8:
                 best=normalize(candidate);accepted+=1;improved=True;status='accepted';break
         if not improved:
             radius*=.5;status='rejected by exact geometry'
             if radius<1e-4:break
-    return RefinementResult(best,k+1,accepted,attempted,status)
+    return RefinementResult(best,k+1,accepted,attempted,status,tuple(diagnostics))
