@@ -204,6 +204,30 @@ def main():
     feasible.add_argument("--apply",action="store_true")
     feasible.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     feasible.add_argument("--output",default="outputs/reports/v26_feasible.csv")
+    repair = sub.add_parser("search-beam", help="V2.7 destroy/repair beam search; dry run by default")
+    repair.add_argument("--start-n",type=int,default=10)
+    repair.add_argument("--end-n",type=int,default=30)
+    repair.add_argument("--groups",type=int,default=12)
+    repair.add_argument("--remove-count",type=int,default=3)
+    repair.add_argument("--beam-width",type=int,default=8)
+    repair.add_argument("--candidates",type=int,default=60)
+    repair.add_argument("--rotations",action="store_true")
+    repair.add_argument("--polish",action="store_true")
+    repair.add_argument("--seed",type=int,default=27)
+    repair.add_argument("--diagnostics",action="store_true")
+    repair.add_argument("--apply",action="store_true")
+    repair.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    repair.add_argument("--output",default="outputs/reports/v27_repair.csv")
+    global_cmd = sub.add_parser("search-global", help="V2.8 independent complete-construction search; dry run by default")
+    global_cmd.add_argument("--start-n",type=int,default=10)
+    global_cmd.add_argument("--end-n",type=int,default=50)
+    global_cmd.add_argument("--width-span",type=int,default=8)
+    global_cmd.add_argument("--variants",type=int,default=4)
+    global_cmd.add_argument("--clearance",type=float,default=1e-9)
+    global_cmd.add_argument("--diagnostics",action="store_true")
+    global_cmd.add_argument("--apply",action="store_true")
+    global_cmd.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    global_cmd.add_argument("--output",default="outputs/reports/v28_global.csv")
     args = parser.parse_args()
     if args.cmd == "doctor":
         print(device_info()); print("NOTE: search-gpu uses TensorFlow GPU; legacy discovery, LP and final SAT audit remain CPU")
@@ -436,6 +460,46 @@ def main():
         print(f"Diagonal enumeration: valid={tested}, saved={improved}, "
               f"projected_gain={projected_gain:.9f}, applied={args.apply}, report={report_path}")
         print(f"Estimated portfolio score: {total_score(current):.9f}")
+    elif args.cmd == "search-global":
+        import csv, math, time
+        from squarepak.packing.global_v28 import search_global
+        from squarepak.geometry.core import enclosing_side
+        if not 1 <= args.start_n <= args.end_n <= 1000: raise ValueError("Invalid puzzle range")
+        current=load_portfolio(args.portfolio)
+        path=Path(args.output);path.parent.mkdir(parents=True,exist_ok=True)
+        began=time.perf_counter();total=args.end_n-args.start_n+1
+        improved=saved_count=errors=0;gain_total=0.
+        with path.open('w',newline='',encoding='utf8') as handle:
+            writer=csv.writer(handle)
+            writer.writerow(['n','old_side','best_constructed_side','gain','attempted','valid','invalid','pruned','family','saved','status'])
+            for index,n in enumerate(range(args.start_n,args.end_n+1),1):
+                old=current.get(n,grid(n));old_side=enclosing_side(old)
+                status='no improvement';saved=False;gain=0.;stats=None
+                try:
+                    stats=search_global(n,old_side,args.width_span,args.variants,args.clearance)
+                    if stats.packing is not None and stats.best_side < old_side-1e-8:
+                        gain=(old_side-stats.best_side)/math.sqrt(n)
+                        improved+=1;gain_total+=gain;status='improved'
+                        if args.apply:
+                            saved=save_best(stats.packing,args.portfolio)
+                            if saved:current[n]=stats.packing;saved_count+=1
+                except Exception as exc:
+                    errors+=1;status=f'error: {exc}'
+                attempted=stats.attempted if stats else 0
+                valid=stats.valid if stats else 0
+                invalid=stats.invalid if stats else 0
+                pruned=attempted-valid-invalid
+                best=stats.best_side if stats else math.inf
+                family=stats.best_family if stats else ''
+                writer.writerow([n,f'{old_side:.12f}',f'{best:.12f}' if math.isfinite(best) else '',f'{gain:.12f}',attempted,valid,invalid,pruned,family,saved,status]);handle.flush()
+                elapsed=time.perf_counter()-began;eta=elapsed/index*(total-index)
+                print(f'[{index:4d}/{total}] n={n:4d} | {100*index/total:5.1f}% | {status} | '
+                      f'gain={gain:.9f} | valid={valid}/{attempted} | saved={saved} | '
+                      f'elapsed={elapsed:.1f}s | ETA={eta:.1f}s',flush=True)
+                if args.diagnostics:print(f'    best_constructed={best:.12f}, old={old_side:.12f}, invalid={invalid}, pruned={pruned}, family={family}',flush=True)
+        print(f'Global: improvements={improved}, saved={saved_count}, errors={errors}, '
+              f'projected_gain={gain_total:.9f}, applied={args.apply}, report={path}')
+        print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-contact":
         import csv, math, time
         from squarepak.optimizers.contact_v25 import refine_contact
@@ -472,6 +536,44 @@ def main():
                 if args.diagnostics:
                     for message in diagnostics:print('    '+message,flush=True)
         print(f'Contact: improvements={improved}, saved={saved_count}, errors={errors}, '
+              f'projected_gain={total_gain:.9f}, applied={args.apply}, report={report}')
+        print(f'Estimated portfolio score: {total_score(current):.9f}')
+    elif args.cmd == "search-beam":
+        import csv, math, time
+        from squarepak.optimizers.destroy_repair_v27 import refine_repair
+        from squarepak.geometry.core import enclosing_side
+        if not 1 <= args.start_n <= args.end_n <= 1000:raise ValueError("Invalid puzzle range")
+        current=load_portfolio(args.portfolio)
+        report=Path(args.output);report.parent.mkdir(parents=True,exist_ok=True)
+        total=args.end_n-args.start_n+1;began=time.perf_counter()
+        improved=saved_count=errors=0;total_gain=0.
+        with report.open('w',newline='',encoding='utf8') as handle:
+            writer=csv.writer(handle)
+            writer.writerow(['n','old_side','new_side','gain','attempted','accepted','status','saved','diagnostics'])
+            for index,n in enumerate(range(args.start_n,args.end_n+1),1):
+                start=current.get(n,grid(n));old=enclosing_side(start)
+                new=old;gain=0.;attempted=accepted=0;status='unchanged';saved=False;diagnostics=()
+                try:
+                    result=refine_repair(start,groups=args.groups,remove_count=args.remove_count,
+                        beam_width=args.beam_width,candidates=args.candidates,rotations=args.rotations,
+                        polish=args.polish,seed=args.seed+n)
+                    attempted=result.attempted;accepted=result.accepted;diagnostics=result.diagnostics
+                    check=validate(result.packing,tolerance=0.)
+                    if check.valid and check.side<old-1e-8:
+                        new=check.side;gain=(old-new)/math.sqrt(n);improved+=1;total_gain+=gain;status='improved'
+                        if args.apply:
+                            saved=save_best(result.packing,args.portfolio)
+                            if saved:current[n]=result.packing;saved_count+=1
+                    else:status=result.status
+                except (ValueError,RuntimeError) as exc:
+                    status='ERROR: '+str(exc);errors+=1
+                writer.writerow([n,f'{old:.12f}',f'{new:.12f}',f'{gain:.12f}',attempted,accepted,status,saved,' | '.join(diagnostics)])
+                elapsed=time.perf_counter()-began;eta=elapsed/index*(total-index)
+                print(f'[{index:4d}/{total}] n={n:4d} | {100*index/total:5.1f}% | '
+                      f'{status} | gain={gain:.9f} | saved={saved} | elapsed={elapsed:.1f}s | ETA={eta:.1f}s',flush=True)
+                if args.diagnostics:
+                    for message in diagnostics:print('    '+message,flush=True)
+        print(f'Repair: improvements={improved}, saved={saved_count}, errors={errors}, '
               f'projected_gain={total_gain:.9f}, applied={args.apply}, report={report}')
         print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-feasible":
