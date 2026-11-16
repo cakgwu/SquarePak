@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Packing with this side length first found by Pertti Hämäläinen (of Finland) in 1980.
+    This version with minimal rotated squares found by Mats Gustafsson (of Ludvika, Sweden) in 1981.
+        Source: Packing Unit Squares in Squares: A Survey and New Results, by Erich Friedman, Versions 1 (March 6, 1998) and later: https://www.combinatorics.org/ojs/index.php/eljc/article/view/DS7/versions and https://erich-friedman.github.io/papers/squares/squares.html
+        Source: {Fractal Music, Hypercards and More...: Mathematical Recreations from Scientific American Magazine}, by Martin Gardner (1991)
+            This source only states that he independently rediscovered it, not that it was an alternative packing. Only Pertti Hämäläinen's version is shown.
+
+    si = 4;
+    RootReduce[Solve[{EuclideanDistance[{0, 0}, {s - si, s - (si - 1)}] == 2, Tan[a] == (s - si)/(s - (si - 1)) && 0 < a < Pi/4}, {s, a}]]
+(*
+    s = 7/2 + Sqrt[7]/2
+    a = ArcTan[(4 - Sqrt[7])/3]
+*)
+-->
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
+    <!ENTITY s  "4.82287565553229529525080787682">
+    <!ENTITY a  "24.2951889453645703307597489065">
+    <!ENTITY x2 "3.82287565553229529525080787682"> <!-- s - 1 -->
+    <!ENTITY x1 "1.51429728470768455953175492301"> <!-- 1+5/4*Sin[a]                               -->
+    <!ENTITY y1 "0.86070271529231544046824507699"> <!-- 3/2+1/2*Sqrt[7]-3/4*Sin[a]*Tan[a]-2*Cos[a] -->
+]>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" viewBox="0 0 &s; &s;" style="fill:#B2B2B2; stroke:black; stroke-width:0.0017" id="svg">
+    <script xlink:href="svgDisp.js"/>
+    <defs>
+        <rect width="&s;" height="&s;" id="outer"/>
+    </defs>
+    <use xlink:href="#outer" style="fill:white; stroke:none"/>
+    <g transform="translate(0 &s;) scale(1 -1)">
+        <rect width="1" height="2" style="stroke:none"/>
+        <path style="fill:none" d="M1,0 V2 H0
+                                   M1,1 H0"/>
+        <g transform="translate(&s;) scale(-1 1)">
+            <g style="stroke:none">
+                <rect x="0" y="0" width="3" height="1"/>
+                <rect x="0" y="1" width="2" height="1"/>
+            </g>
+            <path style="fill:none" d="M3,0 V1 H0
+                                       M2,0 V2 H0
+                                       M1,0 V2"/>
+        </g>
+        <g transform="translate(0 &s;) scale(1 -1)">
+            <g style="stroke:none">
+                <rect width="1" height="2"/>
+                <rect x="1" y="0" width="1" height="1"/>
+            </g>
+            <path style="fill:none" d="M0,2 H1 V0
+                                       M0,1 H2 V0"/>
+            <g transform="translate(&s;) scale(-1 1)">
+                <rect width="2" height="2" style="stroke:none"/>
+                <path style="fill:none" d="M2,0 V2 H0
+                                           M1,0 V2
+                                           M2,1 H0"/>
+            </g>
+        </g>
+        <g id="side1">
+            <use xlink:href="#two" transform="translate(&x1; &y1;)"/>
+        </g>
+        <g transform="translate(&x2; &s;) scale(-1)">
+            <use xlink:href="#side1"/>
+        </g>
+        <defs>
+            <g transform="rotate(&a;)" id="two">
+                <rect width="1" height="2"/>
+                <path style="fill:none" d="M0,1 H1"/>
+            </g>
+        </defs>
+    </g>
+    <use xlink:href="#outer" style="fill:none"/>
+</svg>

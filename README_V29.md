@@ -62,3 +62,17 @@ Options:
 ## Note on V2.8
 
 `search-global` builds only axis-parallel layouts. A square of side less than k+1 holds at most k² axis-parallel unit squares, so it can never beat the grid. It is kept for compatibility; don't spend compute on it.
+
+## V2.9.1: certify with the official metric
+
+Kaggle charges the grid score for any puzzle its interval-arithmetic check cannot certify. Your local validator can't detect those cases. Check before every upload:
+
+```bat
+pip install mpmath
+python -m squarepak export --all --output outputs\submissions\submission.csv
+python -m squarepak certify --metric metric\kaggle_metric.py --input outputs\submissions\submission.csv --workers 15 --fix --output outputs\submissions\submission_certified.csv
+```
+
+`certify` prints each rejected puzzle and its reason, the official total, and writes `outputs\reports\certify.csv`. With `--fix`, each rejected puzzle is retried with dilation 1e-9 to 1e-5, and every puzzle in `submission_certified.csv` has passed Kaggle's own check. Upload that file.
+
+`export` also takes `--safety-gap` (default 1e-10).

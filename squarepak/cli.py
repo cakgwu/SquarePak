@@ -35,7 +35,7 @@ def main():
     report = sub.add_parser("report"); report.add_argument("--max-n",type=int,default=1000); report.add_argument("--portfolio",default=DEFAULT_PORTFOLIO); report.add_argument("--output",default="outputs/reports/portfolio.csv")
     importer = sub.add_parser("import-csv"); importer.add_argument("--input",required=True); importer.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     plot = sub.add_parser("plot"); plot.add_argument("--n",type=int,required=True); plot.add_argument("--portfolio",default=DEFAULT_PORTFOLIO); plot.add_argument("--output",default="outputs/packing.png")
-    export = sub.add_parser("export"); export.add_argument("--portfolio",default=DEFAULT_PORTFOLIO); export.add_argument("--output",default="outputs/submissions/submission.csv"); export.add_argument("--all",action="store_true")
+    export = sub.add_parser("export"); export.add_argument("--portfolio",default=DEFAULT_PORTFOLIO); export.add_argument("--output",default="outputs/submissions/submission.csv"); export.add_argument("--all",action="store_true"); export.add_argument("--safety-gap",type=float,default=1e-10,help="relative dilation before writing")
     audit = sub.add_parser("audit"); audit.add_argument("--input",required=True)
     discover_cmd = sub.add_parser("discover", help="Independent multi-start constructive search")
     discover_cmd.add_argument("--start-n", type=int, default=2)
@@ -242,7 +242,18 @@ def main():
     squeeze_cmd.add_argument("--apply",action="store_true")
     squeeze_cmd.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     squeeze_cmd.add_argument("--output",default="outputs/reports/v29_squeeze.csv")
+    cert = sub.add_parser("certify", help="Check a submission CSV with Kaggle's official metric file (needs mpmath)")
+    cert.add_argument("--metric",required=True,help="path to the official metric .py")
+    cert.add_argument("--input",default="outputs/submissions/submission.csv")
+    cert.add_argument("--workers",type=int,default=4)
+    cert.add_argument("--fix",action="store_true",help="retry rejected puzzles with larger dilation; write --output")
+    cert.add_argument("--output",default="outputs/submissions/submission_certified.csv")
+    cert.add_argument("--report",default="outputs/reports/certify.csv")
     args = parser.parse_args()
+    if args.cmd == "certify":
+        from squarepak.certify import run as run_certify
+        run_certify(args)
+        return
     if args.cmd == "search-squeeze":
         from squarepak.squeeze_run import run as run_squeeze
         run_squeeze(args)
@@ -818,7 +829,7 @@ def main():
         Path(args.output).parent.mkdir(parents=True,exist_ok=True)
         save_plot(p,args.output); print(args.output)
     elif args.cmd == "export":
-        count=export_csv(load_portfolio(args.portfolio),args.output,only_improved=not args.all)
+        count=export_csv(load_portfolio(args.portfolio),args.output,only_improved=not args.all,safety_gap=args.safety_gap)
         print(f"Exported {count} rows to {args.output}; run official Kaggle metric before uploading")
     elif args.cmd == "audit":
         puzzles,rows=audit_csv(args.input)
