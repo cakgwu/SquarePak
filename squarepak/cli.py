@@ -249,7 +249,16 @@ def main():
     cert.add_argument("--fix",action="store_true",help="retry rejected puzzles with larger dilation; write --output")
     cert.add_argument("--output",default="outputs/submissions/submission_certified.csv")
     cert.add_argument("--report",default="outputs/reports/certify.csv")
+    isvg = sub.add_parser("import-svg", help="Import Ellsworth catalog SVGs (square-<n>.svg); dry run by default")
+    isvg.add_argument("--input-dir",required=True)
+    isvg.add_argument("--gap",type=float,default=1e-9,help="relative dilation so contacts become certifiable")
+    isvg.add_argument("--apply",action="store_true")
+    isvg.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     args = parser.parse_args()
+    if args.cmd == "import-svg":
+        from squarepak.importers.svg_import import run as run_import_svg
+        run_import_svg(args)
+        return
     if args.cmd == "certify":
         from squarepak.certify import run as run_certify
         run_certify(args)
