@@ -254,7 +254,16 @@ def main():
     isvg.add_argument("--gap",type=float,default=1e-9,help="relative dilation so contacts become certifiable")
     isvg.add_argument("--apply",action="store_true")
     isvg.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    ext = sub.add_parser("search-extend", help="V2.11 L-extension of non-integer packings with grid strips; dry run by default")
+    ext.add_argument("--rounds",type=int,default=3)
+    ext.add_argument("--verbose",action="store_true")
+    ext.add_argument("--apply",action="store_true")
+    ext.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     args = parser.parse_args()
+    if args.cmd == "search-extend":
+        from squarepak.extend_run import run as run_extend
+        run_extend(args)
+        return
     if args.cmd == "import-svg":
         from squarepak.importers.svg_import import run as run_import_svg
         run_import_svg(args)
