@@ -259,7 +259,18 @@ def main():
     ext.add_argument("--verbose",action="store_true")
     ext.add_argument("--apply",action="store_true")
     ext.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    itxt = sub.add_parser("import-txt", help="Import Couzo square-packing n<N>.txt files; dry run by default")
+    itxt.add_argument("--input-dir",required=True)
+    itxt.add_argument("--recursive",action="store_true",help="also search subfolders")
+    itxt.add_argument("--gap",type=float,default=1e-9,help="relative dilation so contacts become certifiable")
+    itxt.add_argument("--verbose",action="store_true")
+    itxt.add_argument("--apply",action="store_true")
+    itxt.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     args = parser.parse_args()
+    if args.cmd == "import-txt":
+        from squarepak.importers.txt_import import run as run_import_txt
+        run_import_txt(args)
+        return
     if args.cmd == "search-extend":
         from squarepak.extend_run import run as run_extend
         run_extend(args)
