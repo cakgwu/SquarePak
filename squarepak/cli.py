@@ -266,7 +266,18 @@ def main():
     itxt.add_argument("--verbose",action="store_true")
     itxt.add_argument("--apply",action="store_true")
     itxt.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    icert = sub.add_parser("import-cert", help="Import exact rational n<N>.cert witnesses (x y tan(theta/2)); dry run by default")
+    icert.add_argument("--input-dir",required=True)
+    icert.add_argument("--recursive",action="store_true",help="also search subfolders")
+    icert.add_argument("--gap",type=float,default=1e-9,help="relative dilation so contacts become certifiable")
+    icert.add_argument("--verbose",action="store_true")
+    icert.add_argument("--apply",action="store_true")
+    icert.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     args = parser.parse_args()
+    if args.cmd == "import-cert":
+        from squarepak.importers.txt_import import run_cert
+        run_cert(args)
+        return
     if args.cmd == "import-txt":
         from squarepak.importers.txt_import import run as run_import_txt
         run_import_txt(args)
