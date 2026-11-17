@@ -280,7 +280,25 @@ def main():
     iyaml.add_argument("--verbose",action="store_true")
     iyaml.add_argument("--apply",action="store_true")
     iyaml.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    basin = sub.add_parser("search-basin", help="V2.15 GPU/CPU basin hopping on chosen puzzles; dry run unless --apply")
+    basin.add_argument("--n",help="puzzle or comma list, e.g. 335 or 335,644,696")
+    basin.add_argument("--top-gaps",type=int,default=0,help="the K puzzles furthest behind the best known")
+    basin.add_argument("--minutes",type=float,default=10.,help="time budget per puzzle")
+    basin.add_argument("--backend",choices=["gpu","cpu"],default="gpu")
+    basin.add_argument("--batch",type=int,default=256,help="copies relaxed together on the GPU")
+    basin.add_argument("--polish",type=int,default=15,help="lowest-energy copies polished on the CPU each round")
+    basin.add_argument("--steps",type=int,default=1500,help="Adam steps per GPU relax")
+    basin.add_argument("--workers",type=int,default=15)
+    basin.add_argument("--seed",type=int,default=0)
+    basin.add_argument("--self-test",action="store_true",help="check TensorFlow, the GPU and the GPU math, then exit")
+    basin.add_argument("--apply",action="store_true")
+    basin.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    basin.add_argument("--output",default="outputs/reports/basin.csv")
     args = parser.parse_args()
+    if args.cmd == "search-basin":
+        from squarepak.optimizers.basin import run as run_basin
+        run_basin(args)
+        return
     if args.cmd == "import-yaml":
         from squarepak.importers.txt_import import run_yaml
         run_yaml(args)

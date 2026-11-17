@@ -1,0 +1,168 @@
+"""V2.15 search-basin: perturbation basin hopping on chosen puzzles.
+
+For each puzzle n, within --minutes:
+  1. pick a target side L_try = best_side - delta (delta from a ladder),
+  2. make a batch of perturbed copies of the best packing (structural moves:
+     jitter, region shake, swap, block rotation, remove-and-reinsert), scaled
+     into an L_try box,
+  3. relax the batch:  --backend gpu  Adam on the GPU (basin_tf), then the
+                                      lowest-energy copies go on
+                       --backend cpu  every copy goes straight to step 4,
+  4. polish on the CPU workers in float64 (squeeze.solve_at) with the
+     inflated-square feasibility proof, then the exact SAT validator,
+  5. keep the smallest valid side; on success, squeeze it further (bisection).
+Each improvement is saved at once with --apply.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import math
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from squarepak.geometry.core import enclosing_side
+from squarepak.optimizers.basin_core import make_batch, polish_worker
+from squarepak.optimizers.squeeze import to_arrays, from_arrays, squeeze
+from squarepak.packing.grid import grid
+from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.validation.checks import validate
+
+DELTAS = (0.0005, 0.001, 0.002, 0.004, 0.008, 0.016)
+EPS = 2e-7
+REFERENCE = Path(__file__).resolve().parent.parent / 'data' / 'best_known.json'
+
+
+def load_reference() -> dict[int, dict]:
+    if not REFERENCE.exists():
+        return {}
+    return {int(k): v for k, v in json.loads(REFERENCE.read_text(encoding='utf-8')).items()}
+
+
+def top_gaps(port, k: int) -> list[int]:
+    ref = load_reference()
+    if not ref:
+        raise SystemExit(f'No reference data at {REFERENCE}')
+    gaps = []
+    for n, r in ref.items():
+        if n > 1000 or math.isqrt(n) ** 2 == n:
+            continue
+        mine = enclosing_side(port[n]) if n in port else float(math.ceil(math.sqrt(n)))
+        g = (mine - r['best']) / math.sqrt(n)
+        if g > 1e-6:
+            gaps.append((g, n))
+    return [n for _, n in sorted(gaps, reverse=True)[:k]]
+
+
+def _valid_side(sol: np.ndarray, source: str):
+    p = from_arrays(sol, source)
+    v = validate(p, tolerance=0.0)
+    return (p, v.side) if v.valid else (None, math.inf)
+
+
+def search_one(n: int, start, args, pool, relaxer, rng, writer, log=print) -> tuple[float, float]:
+    best_p = start
+    best_a = to_arrays(start)
+    best_L = enclosing_side(start)
+    first_L = best_L
+    t_end = time.time() + args.minutes * 60
+    rounds = tried = 0
+    wins = {d: 0 for d in DELTAS}
+    log(f'n={n}: start {best_L:.9f}, {args.minutes:g} min, backend {args.backend}')
+    while time.time() < t_end:
+        rounds += 1
+        d = float(rng.choice(DELTAS))
+        L_try = best_L - d
+        if L_try <= math.sqrt(n):
+            continue
+        if relaxer is not None:
+            Zs, names = make_batch(best_a, L_try, args.batch, rng)
+            Z, E = relaxer.relax(Zs, L_try, 0.5 * (1 + EPS), steps=args.steps)
+            order = [k for k in np.argsort(E)[:args.polish] if np.isfinite(E[k])]
+            cands = [(Z[k], names[k]) for k in order]
+        else:
+            Zs, names = make_batch(best_a, L_try, args.polish, rng)
+            cands = list(zip(Zs, names))
+        tried += len(cands)
+        sols = list(pool.map(polish_worker, [(c, L_try, EPS) for c, _ in cands]))
+        found = None
+        for sol, (_, nm) in zip(sols, cands):
+            if sol is None:
+                continue
+            p, side = _valid_side(sol, f'basin-{n}|{nm}')
+            if p is not None and side < best_L - 1e-9 and (found is None or side < found[1]):
+                found = (p, side, nm)
+        if found is not None:
+            p, side, nm = found
+            wins[d] += 1
+            # Lock in the new basin: bisect the side further with the CPU squeeze.
+            budget = max(0.0, min(30.0, t_end - time.time()))
+            if budget > 2:
+                r = squeeze(p, time_limit=budget, seed=int(rng.integers(1 << 30)))
+                if r.packing is not None and r.best_side < side - 1e-9 and validate(r.packing, 0.0).valid:
+                    p, side = r.packing, r.best_side
+            gain = (best_L - side) / math.sqrt(n)
+            saved = bool(save_best(p, args.portfolio)) if args.apply else False
+            log(f'  n={n} round {rounds}: {best_L:.9f} -> {side:.9f} (+{gain:.6f}) '
+                f'via {nm}, delta {d}{" saved" if saved else ""}')
+            writer.writerow([n, f'{best_L:.12f}', f'{side:.12f}', f'{gain:.12f}', nm, d, rounds,
+                             f'{time.time() - (t_end - args.minutes * 60):.0f}'])
+            best_p, best_a, best_L = p, to_arrays(p), side
+        elif rounds % 10 == 0:
+            left = max(0, t_end - time.time())
+            log(f'  n={n} round {rounds}: no gain yet; best {best_L:.9f}; '
+                f'{tried} candidates polished; {left / 60:.1f} min left')
+    total = (first_L - best_L) / math.sqrt(n)
+    log(f'n={n}: done after {rounds} rounds; {first_L:.9f} -> {best_L:.9f} (+{total:.6f})'
+        + (f'; successful deltas {dict((k, v) for k, v in wins.items() if v)}' if total > 0 else ''))
+    return first_L, best_L
+
+
+def run(args) -> None:
+    if args.self_test:
+        from squarepak.optimizers.basin_tf import self_test
+        raise SystemExit(0 if self_test() else 1)
+    port = load_portfolio(args.portfolio)
+    if args.top_gaps:
+        targets = top_gaps(port, args.top_gaps)
+    elif args.n:
+        targets = [int(x) for x in str(args.n).split(',') if x.strip()]
+    else:
+        raise SystemExit('Give --n (e.g. 335 or 335,644) or --top-gaps K')
+    targets = [n for n in targets if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
+    if not targets:
+        raise SystemExit('No puzzles to search (perfect squares are skipped)')
+
+    relaxer = None
+    if args.backend == 'gpu':
+        from squarepak.optimizers.basin_tf import Relaxer, setup_gpu
+        gpus = setup_gpu()
+        if not gpus:
+            print('WARNING: TensorFlow sees no GPU; the gpu backend will run on the CPU (slow). '
+                  'Run --self-test, or use --backend cpu.', flush=True)
+        relaxer = Relaxer()
+    print(f'search-basin: {len(targets)} puzzle(s) {targets[:12]}{" ..." if len(targets) > 12 else ""}; '
+          f'{args.minutes:g} min each; backend {args.backend}; batch {args.batch if relaxer else args.polish}; '
+          f'{args.workers} CPU workers; {"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
+
+    rng = np.random.default_rng(args.seed)
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    total = 0.0
+    with out.open('w', newline='', encoding='utf-8') as fh, \
+            ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        w = csv.writer(fh)
+        w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'move', 'delta', 'round', 'seconds'])
+        for n in targets:
+            start = port.get(n, grid(n))
+            first, best = search_one(n, start, args, pool, relaxer, rng, w,
+                                     log=lambda s: print(s, flush=True))
+            fh.flush()
+            total += (first - best) / math.sqrt(n)
+    print(f'search-basin done: total gain {total:.6f}; report {out}'
+          + ('' if args.apply else ' (dry run: nothing saved)'), flush=True)
+    if total > 0 and args.apply:
+        print('Next: python -m squarepak search-extend --apply, then export and certify.', flush=True)

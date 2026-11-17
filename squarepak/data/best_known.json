@@ -1,0 +1,4002 @@
+{
+"1": {
+"best": 1.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"2": {
+"best": 2.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"3": {
+"best": 2.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"4": {
+"best": 2.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"5": {
+"best": 2.7071067811865475,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"6": {
+"best": 3.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"7": {
+"best": 3.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"8": {
+"best": 3.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"9": {
+"best": 3.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"10": {
+"best": 3.7071067811865475,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"11": {
+"best": 3.877083590022814,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"12": {
+"best": 4.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"13": {
+"best": 4.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"14": {
+"best": 4.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"15": {
+"best": 4.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"16": {
+"best": 4.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"17": {
+"best": 4.675530093604551,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"18": {
+"best": 4.822875655532295,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"19": {
+"best": 4.885618083164127,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"20": {
+"best": 5.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"21": {
+"best": 5.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"22": {
+"best": 5.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"23": {
+"best": 5.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"24": {
+"best": 5.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"25": {
+"best": 5.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"26": {
+"best": 5.621320343559643,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"27": {
+"best": 5.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"28": {
+"best": 5.824444616674059,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"29": {
+"best": 5.93383346267693,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/ad28cc7845ebe08d9a894f"
+},
+"30": {
+"best": 6.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"31": {
+"best": 6.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"32": {
+"best": 6.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"33": {
+"best": 6.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"34": {
+"best": 6.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"35": {
+"best": 6.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"36": {
+"best": 6.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"37": {
+"best": 6.59861960924436,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"38": {
+"best": 6.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"39": {
+"best": 6.810722083068649,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"40": {
+"best": 6.82842712474619,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"41": {
+"best": 6.926693094468802,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"42": {
+"best": 7.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"43": {
+"best": 7.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"44": {
+"best": 7.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"45": {
+"best": 7.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"46": {
+"best": 7.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"47": {
+"best": 7.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"48": {
+"best": 7.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"49": {
+"best": 7.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"50": {
+"best": 7.571428571428571,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"51": {
+"best": 7.6903559372884915,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"52": {
+"best": 7.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"53": {
+"best": 7.822875655532295,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"54": {
+"best": 7.84666719284349,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"55": {
+"best": 7.945771007503913,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"56": {
+"best": 8.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"57": {
+"best": 8.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"58": {
+"best": 8.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"59": {
+"best": 8.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"60": {
+"best": 8.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"61": {
+"best": 8.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"62": {
+"best": 8.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"63": {
+"best": 8.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"64": {
+"best": 8.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"65": {
+"best": 8.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"66": {
+"best": 8.65685424949238,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"67": {
+"best": 8.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"68": {
+"best": 8.798795237218284,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"69": {
+"best": 8.82719465572974,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"70": {
+"best": 8.88096037155558,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"71": {
+"best": 8.944071557570316,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"72": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"73": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"74": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"75": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"76": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"77": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"78": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"79": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"80": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"81": {
+"best": 9.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"82": {
+"best": 9.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"83": {
+"best": 9.634757648631082,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"84": {
+"best": 9.697934799014922,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"85": {
+"best": 9.742640687119286,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"86": {
+"best": 9.820535407496742,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"87": {
+"best": 9.838815269948261,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"88": {
+"best": 9.882451030481247,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"89": {
+"best": 9.949747468305832,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"90": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"91": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"92": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"93": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"94": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"95": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"96": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"97": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"98": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"99": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"100": {
+"best": 10.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"101": {
+"best": 10.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"102": {
+"best": 10.605828696431578,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"103": {
+"best": 10.679232047361307,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"104": {
+"best": 10.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"105": {
+"best": 10.789303783742975,
+"source": "upper_bounds/verified: certificates/best/n105.cert"
+},
+"106": {
+"best": 10.822908044132847,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"107": {
+"best": 10.84666719284349,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"108": {
+"best": 10.904821012320356,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"109": {
+"best": 10.949747468305832,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"110": {
+"best": 10.996783396631592,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"111": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"112": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"113": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"114": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"115": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"116": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"117": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"118": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"119": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"120": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"121": {
+"best": 11.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"122": {
+"best": 11.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"123": {
+"best": 11.591378145497698,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"124": {
+"best": 11.65685424949238,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"125": {
+"best": 11.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"126": {
+"best": 11.742640687119286,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"127": {
+"best": 11.81087878758918,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"128": {
+"best": 11.825091968213687,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"129": {
+"best": 11.870013850404465,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/593"
+},
+"130": {
+"best": 11.90243064598435,
+"source": "upper_bounds/verified: certificates/n130.cert"
+},
+"131": {
+"best": 11.94965958803586,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"132": {
+"best": 11.98568019884581,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"133": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"134": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"135": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"136": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"137": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"138": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"139": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"140": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"141": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"142": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"143": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"144": {
+"best": 12.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"145": {
+"best": 12.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"146": {
+"best": 12.58378219015186,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/399"
+},
+"147": {
+"best": 12.65104355362742,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"148": {
+"best": 12.65685424949238,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"149": {
+"best": 12.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"150": {
+"best": 12.778174593052023,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"151": {
+"best": 12.822875655532295,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"152": {
+"best": 12.83071880097661,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"153": {
+"best": 12.870013850404465,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"154": {
+"best": 12.921100940761681,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/694"
+},
+"155": {
+"best": 12.952260944650565,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/669"
+},
+"156": {
+"best": 12.979165853834276,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/593"
+},
+"157": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"158": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"159": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"160": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"161": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"162": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"163": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"164": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"165": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"166": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"167": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"168": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"169": {
+"best": 13.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"170": {
+"best": 13.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"171": {
+"best": 13.571428571428571,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"172": {
+"best": 13.618988956899399,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"173": {
+"best": 13.65685424949238,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"174": {
+"best": 13.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"175": {
+"best": 13.764174317486596,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/593"
+},
+"176": {
+"best": 13.795872318436407,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/593"
+},
+"177": {
+"best": 13.822979734169449,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"178": {
+"best": 13.84666719284349,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"179": {
+"best": 13.882183770337345,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"180": {
+"best": 13.916993522477833,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"181": {
+"best": 13.950819531022924,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"182": {
+"best": 13.972761347064703,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"183": {
+"best": 13.999580178736252,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/680"
+},
+"184": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"185": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"186": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"187": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"188": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"189": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"190": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"191": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"192": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"193": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"194": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"195": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"196": {
+"best": 14.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"197": {
+"best": 14.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"198": {
+"best": 14.571428571428571,
+"source": "upper_bounds/verified: certificates/best/n171.cert"
+},
+"199": {
+"best": 14.617572173592807,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"200": {
+"best": 14.65685424949238,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"201": {
+"best": 14.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"202": {
+"best": 14.727922061357855,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"203": {
+"best": 14.778174593052023,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"204": {
+"best": 14.80763722858037,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"205": {
+"best": 14.824451146124089,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"206": {
+"best": 14.860158663391903,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"207": {
+"best": 14.88096037155558,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"208": {
+"best": 14.924518772029355,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"209": {
+"best": 14.94622322644645,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"210": {
+"best": 14.973001116587625,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"211": {
+"best": 14.993549626299421,
+"source": "upper_bounds/verified: https://jlevy.github.io/squares/cases/211.html"
+},
+"212": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"213": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"214": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"215": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"216": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"217": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"218": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"219": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"220": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"221": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"222": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"223": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"224": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"225": {
+"best": 15.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"226": {
+"best": 15.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"227": {
+"best": 15.563625652325149,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/672"
+},
+"228": {
+"best": 15.600801734826353,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"229": {
+"best": 15.650161513876432,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/674"
+},
+"230": {
+"best": 15.682926829268293,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"231": {
+"best": 15.707106781186548,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"232": {
+"best": 15.759131050185715,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"233": {
+"best": 15.778174593052023,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"234": {
+"best": 15.822875655532295,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"235": {
+"best": 15.826605633428567,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"236": {
+"best": 15.861934390607358,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/659"
+},
+"237": {
+"best": 15.902603638259597,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/607"
+},
+"238": {
+"best": 15.924106785321495,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"239": {
+"best": 15.9484433273005,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"240": {
+"best": 15.96968533753078,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"241": {
+"best": 15.98711709515024,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/583"
+},
+"242": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"243": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"244": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"245": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"246": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"247": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"248": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"249": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"250": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"251": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"252": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"253": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"254": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"255": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"256": {
+"best": 16.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"257": {
+"best": 16.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"258": {
+"best": 16.56344800213379,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"259": {
+"best": 16.5913781454977,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"260": {
+"best": 16.637029558870974,
+"source": "upper_bounds/verified: certificates/n260.cert"
+},
+"261": {
+"best": 16.67877987534291,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"262": {
+"best": 16.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"263": {
+"best": 16.733166007899378,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"264": {
+"best": 16.774735132387832,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/593"
+},
+"265": {
+"best": 16.77817459305202,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"266": {
+"best": 16.823028750756475,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"267": {
+"best": 16.838815269948263,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"268": {
+"best": 16.874361715869345,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/399"
+},
+"269": {
+"best": 16.901513582189132,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"270": {
+"best": 16.92814860337482,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"271": {
+"best": 16.94894773371366,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/664"
+},
+"272": {
+"best": 16.96558647483767,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"273": {
+"best": 16.983925962650403,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"274": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"275": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"276": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"277": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"278": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"279": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"280": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"281": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"282": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"283": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"284": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"285": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"286": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"287": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"288": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"289": {
+"best": 17.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"290": {
+"best": 17.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"291": {
+"best": 17.535533905932738,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"292": {
+"best": 17.59001643924999,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"293": {
+"best": 17.634146341463413,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"294": {
+"best": 17.65685424949238,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"295": {
+"best": 17.70423279073603,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"296": {
+"best": 17.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"297": {
+"best": 17.740417287543803,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"298": {
+"best": 17.77817459305202,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"299": {
+"best": 17.80271885439858,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"300": {
+"best": 17.824123388478544,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"301": {
+"best": 17.84666719284349,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"302": {
+"best": 17.870013850404465,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/issues/593"
+},
+"303": {
+"best": 17.9069782337989,
+"source": "upper_bounds/verified: certificates/n303.cert"
+},
+"304": {
+"best": 17.924726031170106,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"305": {
+"best": 17.950466482137713,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"306": {
+"best": 17.963433717491426,
+"source": "upper_bounds/verified: https://github.com/BuddenPing/square-packing-certificates/re"
+},
+"307": {
+"best": 17.979251283688026,
+"source": "upper_bounds/verified: certificates/n307.cert"
+},
+"308": {
+"best": 17.997144470688465,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"309": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"310": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"311": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"312": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"313": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"314": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"315": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"316": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"317": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"318": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"319": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"320": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"321": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"322": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"323": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"324": {
+"best": 18.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"325": {
+"best": 18.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"326": {
+"best": 18.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"327": {
+"best": 18.583782190152036,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"328": {
+"best": 18.614132541296208,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"329": {
+"best": 18.649198436629625,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"330": {
+"best": 18.69238815542517,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"331": {
+"best": 18.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"332": {
+"best": 18.740417287543803,
+"source": "upper_bounds/verified: certificates/best/n297.cert"
+},
+"333": {
+"best": 18.772825274577727,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"334": {
+"best": 18.78694425192275,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"335": {
+"best": 18.794904187686914,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"336": {
+"best": 18.82557149986167,
+"source": "upper_bounds/verified: certificates/n336.cert"
+},
+"337": {
+"best": 18.858391767636228,
+"source": "upper_bounds/verified: certificates/n337.cert"
+},
+"338": {
+"best": 18.88379689871636,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"339": {
+"best": 18.90735147115527,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"340": {
+"best": 18.926898900357752,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"341": {
+"best": 18.941995448031324,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"342": {
+"best": 18.963653593702706,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"343": {
+"best": 18.976290455086502,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"344": {
+"best": 18.992650556912306,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"345": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"346": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"347": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"348": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"349": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"350": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"351": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"352": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"353": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"354": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"355": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"356": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"357": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"358": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"359": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"360": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"361": {
+"best": 19.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"362": {
+"best": 19.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"363": {
+"best": 19.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"364": {
+"best": 19.571428571429134,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"365": {
+"best": 19.60418804076574,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"366": {
+"best": 19.645802047016296,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"367": {
+"best": 19.692388155425117,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"368": {
+"best": 19.692388155425117,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"369": {
+"best": 19.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"370": {
+"best": 19.754917718445267,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"371": {
+"best": 19.775714519472963,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"372": {
+"best": 19.79337089151429,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"373": {
+"best": 19.80369543685141,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"374": {
+"best": 19.83235621703276,
+"source": "upper_bounds/verified: certificates/n374.cert"
+},
+"375": {
+"best": 19.861402932602257,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"376": {
+"best": 19.880960375517265,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"377": {
+"best": 19.900890357418948,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"378": {
+"best": 19.92577799402106,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"379": {
+"best": 19.942674441997625,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"380": {
+"best": 19.961336650397474,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"381": {
+"best": 19.974739817855653,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"382": {
+"best": 19.987566804507022,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"383": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"384": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"385": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"386": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"387": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"388": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"389": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"390": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"391": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"392": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"393": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"394": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"395": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"396": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"397": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"398": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"399": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"400": {
+"best": 20.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"401": {
+"best": 20.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"402": {
+"best": 20.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"403": {
+"best": 20.564959045998737,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"404": {
+"best": 20.591378145498002,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"405": {
+"best": 20.645753250520013,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"406": {
+"best": 20.656854249492476,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"407": {
+"best": 20.692388155425117,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"408": {
+"best": 20.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"409": {
+"best": 20.74041728754391,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"410": {
+"best": 20.7635295873212,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"411": {
+"best": 20.776303098288945,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"412": {
+"best": 20.798165581953786,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"413": {
+"best": 20.82182654651264,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"414": {
+"best": 20.84066404814754,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"415": {
+"best": 20.860855759129056,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"416": {
+"best": 20.877799456878186,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"417": {
+"best": 20.90430000325183,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"418": {
+"best": 20.920082122270816,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"419": {
+"best": 20.935276088178117,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"420": {
+"best": 20.96457532601072,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"421": {
+"best": 20.972138284730633,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"422": {
+"best": 20.98264253110669,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"423": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"424": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"425": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"426": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"427": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"428": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"429": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"430": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"431": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"432": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"433": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"434": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"435": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"436": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"437": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"438": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"439": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"440": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"441": {
+"best": 21.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"442": {
+"best": 21.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"443": {
+"best": 21.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"444": {
+"best": 21.564699255484133,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"445": {
+"best": 21.591378145497806,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"446": {
+"best": 21.645753250519967,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"447": {
+"best": 21.648365856337772,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"448": {
+"best": 21.692388155425117,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"449": {
+"best": 21.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"450": {
+"best": 21.731003200365787,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"451": {
+"best": 21.754917718447267,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"452": {
+"best": 21.764758414679008,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"453": {
+"best": 21.787018634989966,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"454": {
+"best": 21.798165582003513,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"455": {
+"best": 21.82506149632126,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"456": {
+"best": 21.8470392917281,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"457": {
+"best": 21.86089384254896,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"458": {
+"best": 21.877799456879185,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"459": {
+"best": 21.899016658643042,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"460": {
+"best": 21.921252855790847,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"461": {
+"best": 21.932206240917182,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"462": {
+"best": 21.948178236516767,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"463": {
+"best": 21.968137060991268,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"464": {
+"best": 21.985004387909854,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"465": {
+"best": 21.999896124645204,
+"source": "upper_bounds/verified: certificates/n465.cert"
+},
+"466": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"467": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"468": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"469": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"470": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"471": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"472": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"473": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"474": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"475": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"476": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"477": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"478": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"479": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"480": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"481": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"482": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"483": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"484": {
+"best": 22.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"485": {
+"best": 22.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"486": {
+"best": 22.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"487": {
+"best": 22.564699255484133,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"488": {
+"best": 22.591045847226123,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"489": {
+"best": 22.606601717798213,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"490": {
+"best": 22.645875746297982,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"491": {
+"best": 22.690612031583953,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"492": {
+"best": 22.701687830575004,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"493": {
+"best": 22.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"494": {
+"best": 22.736096174556653,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"495": {
+"best": 22.7606023044065,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"496": {
+"best": 22.764758414729165,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"497": {
+"best": 22.789768630980767,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"498": {
+"best": 22.799033591363806,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"499": {
+"best": 22.82929506729275,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"500": {
+"best": 22.847041168076597,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"501": {
+"best": 22.860161231870197,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"502": {
+"best": 22.877799456903833,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"503": {
+"best": 22.898785275084506,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"504": {
+"best": 22.91718147782788,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"505": {
+"best": 22.931815798085356,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"506": {
+"best": 22.94817174057898,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"507": {
+"best": 22.97118929752522,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"508": {
+"best": 22.980004403676478,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"509": {
+"best": 22.992979497953936,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"510": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"511": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"512": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"513": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"514": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"515": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"516": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"517": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"518": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"519": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"520": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"521": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"522": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"523": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"524": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"525": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"526": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"527": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"528": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"529": {
+"best": 23.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"530": {
+"best": 23.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"531": {
+"best": 23.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"532": {
+"best": 23.56244958987673,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"533": {
+"best": 23.583782190152025,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"534": {
+"best": 23.600801734834356,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"535": {
+"best": 23.645802047038913,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"536": {
+"best": 23.656635355527325,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"537": {
+"best": 23.69238815542601,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"538": {
+"best": 23.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"539": {
+"best": 23.73109778885338,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"540": {
+"best": 23.75315930113766,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"541": {
+"best": 23.761536784965465,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"542": {
+"best": 23.782241041045864,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"543": {
+"best": 23.789768631030764,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"544": {
+"best": 23.799033591413785,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"545": {
+"best": 23.833063497850784,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"546": {
+"best": 23.85245648361436,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"547": {
+"best": 23.86458868731294,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"548": {
+"best": 23.877799471758927,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"549": {
+"best": 23.894075252016044,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"550": {
+"best": 23.910917934753694,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"551": {
+"best": 23.927317857666676,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"552": {
+"best": 23.94665226377943,
+"source": "upper_bounds/verified: certificates/n552.cert"
+},
+"553": {
+"best": 23.965901330534862,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"554": {
+"best": 23.975568226927255,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"555": {
+"best": 23.987230294077623,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"556": {
+"best": 23.99970391334788,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"557": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"558": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"559": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"560": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"561": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"562": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"563": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"564": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"565": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"566": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"567": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"568": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"569": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"570": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"571": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"572": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"573": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"574": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"575": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"576": {
+"best": 24.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"577": {
+"best": 24.535533905932738,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"578": {
+"best": 24.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"579": {
+"best": 24.56244958987673,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"580": {
+"best": 24.583779701698855,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"581": {
+"best": 24.600801734834356,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"582": {
+"best": 24.645802047038913,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"583": {
+"best": 24.647667608152165,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"584": {
+"best": 24.677669529663827,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"585": {
+"best": 24.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"586": {
+"best": 24.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"587": {
+"best": 24.746141050965587,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"588": {
+"best": 24.75394568872861,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"589": {
+"best": 24.764758414828286,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"590": {
+"best": 24.781136531158854,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"591": {
+"best": 24.79530459189938,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"592": {
+"best": 24.799033591463772,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"593": {
+"best": 24.832217984140375,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"594": {
+"best": 24.84896555633471,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"595": {
+"best": 24.869405963327655,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"596": {
+"best": 24.877952451677935,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"597": {
+"best": 24.895778137124655,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"598": {
+"best": 24.903247376859728,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"599": {
+"best": 24.925314729417728,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"600": {
+"best": 24.94098239519008,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"601": {
+"best": 24.958433459442684,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"602": {
+"best": 24.97660883141958,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"603": {
+"best": 24.98815711854525,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"604": {
+"best": 24.99333048288239,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"605": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"606": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"607": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"608": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"609": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"610": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"611": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"612": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"613": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"614": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"615": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"616": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"617": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"618": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"619": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"620": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"621": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"622": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"623": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"624": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"625": {
+"best": 25.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"626": {
+"best": 25.52081528017131,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"627": {
+"best": 25.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"628": {
+"best": 25.535533905932876,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"629": {
+"best": 25.566006354994233,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"630": {
+"best": 25.591378145527344,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"631": {
+"best": 25.627416997969654,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"632": {
+"best": 25.64594502195752,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"633": {
+"best": 25.656854249492753,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"634": {
+"best": 25.696341897956827,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"635": {
+"best": 25.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"636": {
+"best": 25.727922061357855,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"637": {
+"best": 25.748889864087406,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"638": {
+"best": 25.759695027898932,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"639": {
+"best": 25.770231552494447,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"640": {
+"best": 25.787274449016557,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"641": {
+"best": 25.795685369957795,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"642": {
+"best": 25.825851769458584,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"643": {
+"best": 25.832862675217797,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"644": {
+"best": 25.844984105897517,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"645": {
+"best": 25.868937237880242,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"646": {
+"best": 25.88133674150747,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"647": {
+"best": 25.895505896043836,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"648": {
+"best": 25.90722049437372,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"649": {
+"best": 25.917985850153784,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"650": {
+"best": 25.939851708489826,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"651": {
+"best": 25.95643765917435,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"652": {
+"best": 25.975365928082873,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"653": {
+"best": 25.982579854847923,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"654": {
+"best": 25.992919517870376,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"655": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"656": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"657": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"658": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"659": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"660": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"661": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"662": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"663": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"664": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"665": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"666": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"667": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"668": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"669": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"670": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"671": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"672": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"673": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"674": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"675": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"676": {
+"best": 26.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"677": {
+"best": 26.52081528017131,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"678": {
+"best": 26.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"679": {
+"best": 26.535533905932876,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"680": {
+"best": 26.56566946195408,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"681": {
+"best": 26.591378145498258,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"682": {
+"best": 26.62112807018412,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"683": {
+"best": 26.64587574632362,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"684": {
+"best": 26.65561769696675,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"685": {
+"best": 26.692300711734223,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"686": {
+"best": 26.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"687": {
+"best": 26.723037482694476,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"688": {
+"best": 26.727922061357855,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"689": {
+"best": 26.744716436594803,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"690": {
+"best": 26.761536785115474,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"691": {
+"best": 26.776099667107378,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"692": {
+"best": 26.792004560704758,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"693": {
+"best": 26.7956853700078,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"694": {
+"best": 26.8272541213041,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"695": {
+"best": 26.841381188597996,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"696": {
+"best": 26.845287803342337,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"697": {
+"best": 26.85974442235619,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"698": {
+"best": 26.880837173723414,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"699": {
+"best": 26.895996502985966,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"700": {
+"best": 26.906050069298853,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"701": {
+"best": 26.916150198728882,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"702": {
+"best": 26.932818096495744,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"703": {
+"best": 26.952747340056405,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"704": {
+"best": 26.9652444212648,
+"source": "upper_bounds/verified: certificates/n704.cert"
+},
+"705": {
+"best": 26.982266096187022,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"706": {
+"best": 26.990502937350726,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"707": {
+"best": 26.997445339221915,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"708": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"709": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"710": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"711": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"712": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"713": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"714": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"715": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"716": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"717": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"718": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"719": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"720": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"721": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"722": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"723": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"724": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"725": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"726": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"727": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"728": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"729": {
+"best": 27.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"730": {
+"best": 27.52081528017131,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"731": {
+"best": 27.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"732": {
+"best": 27.535533905932876,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"733": {
+"best": 27.56566946195408,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"734": {
+"best": 27.591378145497924,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"735": {
+"best": 27.60080173483837,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"736": {
+"best": 27.642135627664217,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"737": {
+"best": 27.64708754296956,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"738": {
+"best": 27.690441984462836,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"739": {
+"best": 27.690868168148143,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"740": {
+"best": 27.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"741": {
+"best": 27.727922061357855,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"742": {
+"best": 27.732207699966715,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"743": {
+"best": 27.75362166654207,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"744": {
+"best": 27.75881432680801,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"745": {
+"best": 27.776099667157332,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"746": {
+"best": 27.790492197325026,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"747": {
+"best": 27.79613087971182,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"748": {
+"best": 27.828894987441277,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"749": {
+"best": 27.840326943545474,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"750": {
+"best": 27.84763036853597,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"751": {
+"best": 27.860400739172817,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"752": {
+"best": 27.881199001304633,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"753": {
+"best": 27.897738808770832,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"754": {
+"best": 27.905568516805364,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"755": {
+"best": 27.917462898767752,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"756": {
+"best": 27.92458641846013,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"757": {
+"best": 27.940085110527278,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"758": {
+"best": 27.95830503684901,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"759": {
+"best": 27.971097901793232,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"760": {
+"best": 27.99292319163547,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"761": {
+"best": 27.996575893963666,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"762": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"763": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"764": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"765": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"766": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"767": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"768": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"769": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"770": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"771": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"772": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"773": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"774": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"775": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"776": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"777": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"778": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"779": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"780": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"781": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"782": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"783": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"784": {
+"best": 28.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"785": {
+"best": 28.52081528017131,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"786": {
+"best": 28.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"787": {
+"best": 28.535533905932876,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"788": {
+"best": 28.56325256674962,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"789": {
+"best": 28.590016439260992,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"790": {
+"best": 28.59870986933066,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"791": {
+"best": 28.642135623731164,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"792": {
+"best": 28.646001925758455,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"793": {
+"best": 28.67657075712077,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"794": {
+"best": 28.69086816783006,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"795": {
+"best": 28.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"796": {
+"best": 28.724215160628646,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"797": {
+"best": 28.731669955850563,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"798": {
+"best": 28.74888986409041,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"799": {
+"best": 28.755189917174146,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"800": {
+"best": 28.770032959309695,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"801": {
+"best": 28.78013288277671,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"802": {
+"best": 28.793082751876177,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"803": {
+"best": 28.796130878771965,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"804": {
+"best": 28.833028969032135,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"805": {
+"best": 28.845112977098953,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"806": {
+"best": 28.85310974314322,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"807": {
+"best": 28.860400743253674,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"808": {
+"best": 28.871396382558203,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"809": {
+"best": 28.894159515843505,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"810": {
+"best": 28.905568632081504,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"811": {
+"best": 28.914377979927117,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"812": {
+"best": 28.925227963433603,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"813": {
+"best": 28.931473427267207,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"814": {
+"best": 28.956125400896365,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"815": {
+"best": 28.968759350589053,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"816": {
+"best": 28.98252251000995,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"817": {
+"best": 28.994282410526512,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"818": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"819": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"820": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"821": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"822": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"823": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"824": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"825": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"826": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"827": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"828": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"829": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"830": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"831": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"832": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"833": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"834": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"835": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"836": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"837": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"838": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"839": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"840": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"841": {
+"best": 29.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"842": {
+"best": 29.52081528017131,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"843": {
+"best": 29.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"844": {
+"best": 29.535533905932876,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"845": {
+"best": 29.56315034350398,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"846": {
+"best": 29.583782190152057,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"847": {
+"best": 29.596043116664575,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"848": {
+"best": 29.64213562373095,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"849": {
+"best": 29.64213562373095,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"850": {
+"best": 29.656854249492643,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"851": {
+"best": 29.681332968686856,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"852": {
+"best": 29.699130406963015,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"853": {
+"best": 29.707106781186546,
+"source": "upper_bounds/verified: https://kingbird.myphotos.cc/packing/squares_in_squares__G%C"
+},
+"854": {
+"best": 29.727922061359397,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"855": {
+"best": 29.734997016229745,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"856": {
+"best": 29.753439269477024,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"857": {
+"best": 29.764663413275073,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"858": {
+"best": 29.770270602192465,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"859": {
+"best": 29.78741711267975,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"860": {
+"best": 29.794663845137887,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"861": {
+"best": 29.796130878821966,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"862": {
+"best": 29.83379554046799,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"863": {
+"best": 29.846413929940557,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"864": {
+"best": 29.85343554650293,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"865": {
+"best": 29.860737727465022,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"866": {
+"best": 29.87842749910894,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"867": {
+"best": 29.89293426579032,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"868": {
+"best": 29.90138541499797,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"869": {
+"best": 29.912328799255135,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"870": {
+"best": 29.924792714658043,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"871": {
+"best": 29.932818096523643,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"872": {
+"best": 29.940230189154285,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"873": {
+"best": 29.963251979786854,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"874": {
+"best": 29.97962553155547,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"875": {
+"best": 29.993696413496846,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"876": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"877": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"878": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"879": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"880": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"881": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"882": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"883": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"884": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"885": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"886": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"887": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"888": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"889": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"890": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"891": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"892": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"893": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"894": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"895": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"896": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"897": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"898": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"899": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"900": {
+"best": 30.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"901": {
+"best": 30.52081528017131,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"902": {
+"best": 30.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"903": {
+"best": 30.535533905932876,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"904": {
+"best": 30.56315034350398,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"905": {
+"best": 30.566822490626755,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"906": {
+"best": 30.59137814549869,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"907": {
+"best": 30.604188040776744,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"908": {
+"best": 30.64213562373095,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"909": {
+"best": 30.64688281491357,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"910": {
+"best": 30.67657075714545,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"911": {
+"best": 30.689068113930436,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"912": {
+"best": 30.70482117512179,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"913": {
+"best": 30.72118266586453,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"914": {
+"best": 30.731669955852563,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"915": {
+"best": 30.740789956608953,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"916": {
+"best": 30.756095435212313,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"917": {
+"best": 30.764663413325007,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"918": {
+"best": 30.77873644323669,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"919": {
+"best": 30.787417112729784,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"920": {
+"best": 30.79484810985821,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"921": {
+"best": 30.822870777327413,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"922": {
+"best": 30.833795540448154,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"923": {
+"best": 30.846413929990568,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"924": {
+"best": 30.857504771642237,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"925": {
+"best": 30.86632205701575,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"926": {
+"best": 30.874331085330354,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"927": {
+"best": 30.889013463196132,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"928": {
+"best": 30.901385415047965,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"929": {
+"best": 30.911240026070196,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"930": {
+"best": 30.91534269044202,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"931": {
+"best": 30.932818096524645,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"932": {
+"best": 30.940885413163972,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"933": {
+"best": 30.95456560094693,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"934": {
+"best": 30.973310425745517,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"935": {
+"best": 30.991302094672072,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"936": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"937": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"938": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"939": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"940": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"941": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"942": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"943": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"944": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"945": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"946": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"947": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"948": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"949": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"950": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"951": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"952": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"953": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"954": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"955": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"956": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"957": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"958": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"959": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"960": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"961": {
+"best": 31.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"962": {
+"best": 31.52081528017131,
+"source": "upper_bounds/verified: https://github.com/jlevy/squares/blob/c593e2bfd0a5da50d0d69a"
+},
+"963": {
+"best": 31.535533905932738,
+"source": "upper_bounds/verified: certificates/best/n291.cert"
+},
+"964": {
+"best": 31.535533905932876,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"965": {
+"best": 31.56210943868912,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"966": {
+"best": 31.566425172597548,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"967": {
+"best": 31.591378145497938,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"968": {
+"best": 31.604188040776744,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"969": {
+"best": 31.621645473385552,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"970": {
+"best": 31.646048314407818,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"971": {
+"best": 31.664333969967537,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"972": {
+"best": 31.682685692468556,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"973": {
+"best": 31.6928390827525,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"974": {
+"best": 31.705903742550603,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"975": {
+"best": 31.722146421666462,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"976": {
+"best": 31.73220769997071,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"977": {
+"best": 31.746006828293073,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"978": {
+"best": 31.755916329674417,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"979": {
+"best": 31.764663413375036,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"980": {
+"best": 31.7787364432872,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"981": {
+"best": 31.792927817813137,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"982": {
+"best": 31.79484810990199,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"983": {
+"best": 31.821397055257435,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"984": {
+"best": 31.83655341105619,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"985": {
+"best": 31.846413930140574,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"986": {
+"best": 31.848743742712546,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"987": {
+"best": 31.86718074187391,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"988": {
+"best": 31.87843621004303,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"989": {
+"best": 31.887546779563305,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"990": {
+"best": 31.89737718010914,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"991": {
+"best": 31.911242830734444,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"992": {
+"best": 31.91995744106078,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"993": {
+"best": 31.92531506258362,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"994": {
+"best": 31.939306901220522,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"995": {
+"best": 31.95456560095893,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"996": {
+"best": 31.960000006193056,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"997": {
+"best": 31.98300081656686,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"998": {
+"best": 31.99685557800492,
+"source": "upper_bounds/reported: https://www.kaggle.com/code/inversion/squares-in-squares-per"
+},
+"999": {
+"best": 32.0,
+"source": "upper_bounds/verified: integer square grid"
+},
+"1000": {
+"best": 32.0,
+"source": "upper_bounds/verified: integer square grid"
+}
+}

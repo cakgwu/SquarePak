@@ -1,0 +1,191 @@
+"""V2.15 GPU engine for search-basin (TensorFlow 2.10, float32 by default).
+
+Relaxes a batch of B perturbed copies at once: Adam on the batched SAT
+penalty from basin_core (the same code as the tested NumPy path, run through
+TFOps). The lowest-energy copies then go to the CPU for float64 polish and
+exact validation, so float32 precision never decides feasibility.
+
+Imported only when --backend gpu is used.
+"""
+from __future__ import annotations
+
+import math
+import time
+
+import numpy as np
+import tensorflow as tf
+
+from squarepak.optimizers.basin_core import batched_energy, padded_pairs, NumpyOps
+
+
+def setup_gpu() -> list:
+    """Let TensorFlow grow GPU memory as needed instead of taking all 24 GB at once."""
+    gpus = tf.config.list_physical_devices('GPU')
+    for g in gpus:
+        try:
+            tf.config.experimental.set_memory_growth(g, True)
+        except Exception:
+            pass                            # already initialised; harmless
+    return gpus
+
+
+class TFOps:
+    cos = staticmethod(tf.cos)
+    sin = staticmethod(tf.sin)
+    abs = staticmethod(tf.abs)
+
+    @staticmethod
+    def gather(x, idx):
+        return tf.gather(x, idx, batch_dims=1)
+
+    @staticmethod
+    def min_of(terms):
+        return tf.reduce_min(tf.stack(terms, axis=0), axis=0)
+
+    @staticmethod
+    def relu(x):
+        return tf.nn.relu(x)
+
+    @staticmethod
+    def sum_last(x):
+        return tf.reduce_sum(x, axis=-1)
+
+
+_STEP_CACHE: dict = {}
+
+
+def _step_fn(h0: float, dtype):
+    """One compiled Adam step: (Z, m, v) -> (Z, m, v, E). Traced once per (h0, dtype)."""
+    key = (round(h0, 15), dtype)
+    if key in _STEP_CACHE:
+        return _STEP_CACHE[key]
+    spec = [tf.TensorSpec([None, None, 3], dtype),      # Z
+            tf.TensorSpec([None, None, 3], dtype),      # m
+            tf.TensorSpec([None, None, 3], dtype),      # v
+            tf.TensorSpec([None, None], tf.int32),      # pi
+            tf.TensorSpec([None, None], tf.int32),      # pj
+            tf.TensorSpec([None, None], dtype),         # mask
+            tf.TensorSpec([None], dtype),               # L
+            tf.TensorSpec([], dtype),                   # lr
+            tf.TensorSpec([], dtype)]                   # t (1-based step)
+    b1, b2, eps = 0.9, 0.999, 1e-12
+
+    @tf.function(input_signature=spec)
+    def step(Z, m, v, pi, pj, mask, L, lr, t):
+        with tf.GradientTape() as tape:
+            tape.watch(Z)
+            E = batched_energy(TFOps, Z, pi, pj, mask, L, h0)
+            loss = tf.reduce_sum(E)
+        g = tape.gradient(loss, Z)
+        m = b1 * m + (1.0 - b1) * g
+        v = b2 * v + (1.0 - b2) * g * g
+        mhat = m / (1.0 - tf.pow(tf.constant(b1, dtype), t))
+        vhat = v / (1.0 - tf.pow(tf.constant(b2, dtype), t))
+        Z = Z - lr * mhat / (tf.sqrt(vhat) + eps)
+        return Z, m, v, E
+
+    _STEP_CACHE[key] = step
+    return step
+
+
+def energy_tf(Zs: np.ndarray, L: float, h0: float, dtype=tf.float64):
+    """Batched energy and gradient on TensorFlow (used by the self-test)."""
+    pi, pj, mask, _ = padded_pairs(Zs)
+    Z = tf.constant(Zs, dtype)
+    with tf.GradientTape() as tape:
+        tape.watch(Z)
+        E = batched_energy(TFOps, Z, tf.constant(pi), tf.constant(pj), tf.constant(mask, dtype),
+                           tf.constant(np.full(len(Zs), L), dtype), h0)
+        loss = tf.reduce_sum(E)
+    g = tape.gradient(loss, Z)
+    return E.numpy(), g.numpy(), (pi, pj, mask)
+
+
+class Relaxer:
+    """Relax B copies of one packing at a fixed side L on the GPU."""
+
+    def __init__(self, dtype=tf.float32):
+        self.dtype = dtype
+        self.np_dtype = np.float32 if dtype == tf.float32 else np.float64
+
+    def relax(self, Zs: np.ndarray, L: float, h0: float, steps: int = 1500,
+              lr0: float = 0.02, lr_min: float = 2e-5, refresh: int = 250):
+        step = _step_fn(h0, self.dtype)
+        B = len(Zs)
+        Z = tf.constant(Zs, self.dtype)
+        m = tf.zeros_like(Z)
+        v = tf.zeros_like(Z)
+        Lt = tf.constant(np.full(B, L), self.dtype)
+        pi, pj, mask, width = padded_pairs(Zs)
+        pit, pjt, mt = tf.constant(pi), tf.constant(pj), tf.constant(mask, self.dtype)
+        E = None
+        for k in range(steps):
+            if k and k % refresh == 0:
+                pi, pj, mask, width = padded_pairs(Z.numpy().astype(float), size=width)
+                pit, pjt, mt = tf.constant(pi), tf.constant(pj), tf.constant(mask, self.dtype)
+            lr = lr_min + 0.5 * (lr0 - lr_min) * (1 + math.cos(math.pi * k / steps))
+            Z, m, v, E = step(Z, m, v, pit, pjt, mt, Lt,
+                              tf.constant(lr, self.dtype), tf.constant(k + 1, self.dtype))
+        # Final energies on the final positions (E above is from before the last move).
+        pi, pj, mask, _ = padded_pairs(Z.numpy().astype(float), size=width)
+        Ef = batched_energy(TFOps, Z, tf.constant(pi), tf.constant(pj), tf.constant(mask, self.dtype), Lt, h0)
+        return Z.numpy().astype(np.float64), Ef.numpy().astype(np.float64)
+
+
+def self_test() -> bool:
+    """Run on the user's machine: GPU visible, TF energy/gradient == NumPy, relax works."""
+    from squarepak.optimizers.squeeze import energy_grad, solve_at, to_arrays, _fit_into
+    from squarepak.packing.grid import grid
+    ok = True
+    print(f'TensorFlow {tf.__version__}')
+    gpus = setup_gpu()
+    print(f'GPUs visible: {[g.name for g in gpus] or "NONE (TensorFlow will run on the CPU)"}')
+    if not gpus:
+        ok = False
+
+    # 1. Energy and gradient, float64, against the tested NumPy code.
+    rng = np.random.default_rng(1)
+    B, n, L, h0 = 3, 15, 3.6, 0.5
+    Zs = np.stack([np.column_stack([rng.uniform(.3, 3.3, n), rng.uniform(.3, 3.3, n),
+                                    rng.uniform(-1, 1, n)]) for _ in range(B)])
+    E, G, (pi, pj, mask) = energy_tf(Zs, L, h0)
+    E_np = batched_energy(NumpyOps, Zs, pi, pj, mask, np.full(B, L), h0)
+    rel = float(np.max(np.abs(E - E_np) / np.maximum(np.abs(E_np), 1e-12)))
+    gerr = 0.0
+    for b in range(B):
+        sel = mask[b] > 0
+        pairs = np.column_stack([pi[b][sel], pj[b][sel]]).astype(np.int64)
+        _, g = energy_grad(Zs[b].T.ravel(), n, L, pairs, h0)
+        gerr = max(gerr, float(np.max(np.abs(G[b] - g.reshape(3, n).T))))
+    e_ok, g_ok = rel < 1e-9, gerr < 1e-7
+    print(f'1. energy vs NumPy: max rel error {rel:.2e}  {"PASS" if e_ok else "FAIL"}')
+    print(f'   gradient vs analytic: max abs error {gerr:.2e}  {"PASS" if g_ok else "FAIL"}')
+    ok &= e_ok and g_ok
+
+    # 2. Relax 16 jittered, compressed copies of the 4x4 grid back to feasibility at L = 4.
+    base = to_arrays(grid(16))
+    Ls = 4.0 + 1e-4
+    Zs = np.stack([_fit_into(base + np.column_stack([rng.normal(0, .08, (16, 2)), rng.normal(0, .08, 16)]), 3.7)
+                   for _ in range(16)])
+    t0 = time.time()
+    Zr, Er = Relaxer().relax(Zs, Ls, 0.5 * (1 + 2e-7), steps=1200)
+    best = int(np.argmin(Er))
+    sol = solve_at(Zr[best], Ls)
+    r_ok = sol is not None
+    print(f'2. relax 16 copies (n=16): min energy {Er.min():.2e} in {time.time() - t0:.1f}s; '
+          f'CPU polish feasible: {"PASS" if r_ok else "FAIL"}')
+    ok &= r_ok
+
+    # 3. Throughput at a realistic size.
+    n, B = 335, 256
+    Zs = np.stack([np.column_stack([rng.uniform(.5, 18, n), rng.uniform(.5, 18, n), rng.uniform(-.8, .8, n)])
+                   for _ in range(B)])
+    rl = Relaxer()
+    rl.relax(Zs[:4], 18.8, 0.5, steps=5)               # compile
+    t0 = time.time()
+    rl.relax(Zs, 18.8, 0.5, steps=200, refresh=10**9)
+    dt = time.time() - t0
+    print(f'3. throughput n=335, batch 256: {200 / dt:.0f} Adam steps/s '
+          f'({200 * B / dt:.0f} copy-steps/s)')
+    print('SELF-TEST ' + ('PASSED' if ok else 'FAILED'))
+    return ok
