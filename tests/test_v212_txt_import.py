@@ -53,3 +53,22 @@ def test_cert_count_mismatch(tmp_path):
     f.write_text('3 2\n1/2 1/2 0\n3/2 1/2 0\n', encoding='utf-8')
     with pytest.raises(ValueError):
         parse_cert(f)
+
+
+def test_import_yaml_corners_and_center(tmp_path):
+    from squarepak.importers.txt_import import import_yaml
+    s = 2 + math.sqrt(2) / 2
+    h = math.sqrt(2) / 2
+    c = s / 2
+    def sq(x, y):
+        return {'corners': [[str(x), str(y)], [str(x + 1), str(y)], [str(x + 1), str(y + 1)], [str(x), str(y + 1)]]}
+    import yaml
+    doc = {'witness': {'n': 5, 'side': repr(s), 'square_size': '1', 'representation': 'mixed',
+                       'coordinates': {'angle_unit': 'radians'},
+                       'squares': [sq(0, 0), sq(s - 1, 0), sq(0, s - 1), sq(s - 1, s - 1),
+                                   {'center': [repr(c), repr(c)], 'angle': repr(math.pi / 4)}]}}
+    f = tmp_path / 'n-005.yaml'
+    f.write_text(yaml.safe_dump(doc), encoding='utf-8')
+    n, pk, msg = import_yaml(f)
+    v = validate(pk, tolerance=0.)
+    assert n == 5 and msg == 'ok' and v.valid and abs(v.side - s) < 1e-7

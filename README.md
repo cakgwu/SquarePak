@@ -1,15 +1,16 @@
-# SquarePak V2.13
+# SquarePak V2.14
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
-**Current score: 22.8098651034 on Kaggle**, matching the local `certify` total exactly, with 0 puzzles rejected.
+**Current score: 22.3463188667 on Kaggle**, matching the local `certify` total exactly, with 0 puzzles rejected.
 
-Packings come from SquarePak's own search and construction code, plus public research sources: David Ellsworth's Squares-in-Squares catalog (V2.10) and Francisco Couzo's square-packing records and certificate catalogue (V2.12–V2.13). No competitors' submissions are imported.
+Packings come from SquarePak's own search and construction code, plus public research sources: David Ellsworth's Squares-in-Squares catalog (V2.10) and Francisco Couzo's square-packing records and certificate catalogue (V2.12–V2.13), and the jlevy/squares witness archive (V2.14). No competitors' submissions are imported.
 
 ## Current commands
 
 | Command | Version | What it does |
 |---|---|---|
+| `import-yaml` | V2.14 | Imports jlevy/squares `Witness/v2` files (`n-NNN.yaml`, corner or centre form; needs PyYAML). Dry run by default. |
 | `import-cert` | V2.13 | Imports exact rational `n<N>.cert` witnesses (`x y tan(θ/2)`), e.g. Couzo's `certificates/best/`. Dry run by default. |
 | `import-txt` | V2.12 | Imports Couzo square-packing `n<N>.txt` files. Dry run by default; `--recursive` searches subfolders. |
 | `search-extend` | V2.11 | Grows record packings to large n with grid strips (L-extension). See [README_V211.md](README_V211.md). |
@@ -49,7 +50,8 @@ Upload `submission_certified.csv`.
 | V2.10 | Import the Ellsworth catalog (`import-svg`) | 22.958 Kaggle |
 | V2.11 | L-extension of record packings (`search-extend`) | **22.810 Kaggle** |
 | V2.12 | Import Couzo square-packing records (`import-txt`) | |
-| V2.13 | Import exact rational certificates (`import-cert`) | |
+| V2.13 | Import exact rational certificates (`import-cert`) | **22.346 Kaggle** |
+| V2.14 | Import jlevy/squares witnesses (`import-yaml`) | |
 
 Notes:
 
@@ -61,4 +63,5 @@ Notes:
 * **Ellsworth catalog** (V2.10): https://kingbird.myphotos.cc/packing/squares.html. It is public and free to all participants, which competition rule B.6 permits. Each SVG credits the packing's discoverers. Keep the SVG folder with the project as the record of where those packings came from.
 * **Couzo square-packing records** (V2.12, `import-txt`): https://github.com/franciscouzo/square-packing. Record packings credited to Francisco Couzo, as `n<N>.txt` files (`# n`, `# s`, then `x y theta` per square, theta in radians). The repository also holds a bound catalogue for n up to 10000 and certificate files. Its README says counts above 324 are not published while the Kaggle competition runs. The repository states no license, so record its URL as the source.
   * `certificates/best/` (V2.13, `import-cert`): 1089 exact rational witnesses covering n=1–10000 (720 with n ≤ 1000). Each `n<N>.cert` has a header `n side` and rows `x y t` with t = tan(θ/2). The catalogue's `manifest.json` and `README.md` give the source, construction and certificate credits for each packing. Many witnesses come from other authors (for example Kearney and Shiu, PingYou Ltd), so cite the manifest rather than Couzo alone. Keep `best/` (with `SHA256SUMS`) alongside the project as the record of where they came from.
+* **jlevy/squares witnesses** (V2.14, `import-yaml`): https://github.com/jlevy/squares, folder `packing/witnesses/known-best/`. Best-known packings for n = 1–324 in the `packing.squares:Witness/v2` YAML format, each citing its source in the file. The Squares Project website (https://squaremath.org/) credits each result. Rational and decimal witnesses are supported; algebraic-number witnesses are reported as failed.
 * **Official metric** (`metric/kaggle_metric.py`): from https://www.kaggle.com/code/metric/squares-in-squares.

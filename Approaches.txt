@@ -1,0 +1,48 @@
+Are there other approaches that are similar to fault-line constructions in combinatorial geometry?
+
+Yes, there are several. A caveat first: I haven’t read that notebook, so I’m inferring from the name that “fault-line gadget DP” means building packings from pre-solved pieces (“gadgets”) joined along a line where the pattern shifts, then using dynamic programming to choose the best combination. Related approaches fall into five groups.
+
+1. Composition of pre-solved blocks. This is the closest relative.
+
+Guillotine and rectangle composition. Cut the box into rectangles and fill each with the best packing known for a rectangle of that size. I tried a version of this earlier with square records only, and it gained nothing. The difference here is the building blocks: rectangle records of size a × (k + δ) can hold squares that square records waste, so the method needs a library of rectangle packings. Nagamochi’s work on packing unit squares in rectangles is the standard reference.
+L-extension and removal. Your search-extend is the simplest member of this family. Fault-line DP probably generalizes it, with more than two kinds of piece and a search over which pieces join best.
+
+2. Shear bands and slanted stacks. These use the fractional slack δ in a side of k + δ by tilting a band slightly.
+
+Erdős–Graham-type tilted stacks. The classic result is that tilting stacks of squares slightly beats the trivial grid. A 2026 paper by McClenagan shows a large square of sidelength x can be packed by unit squares in a manner so that the wasted space W (x) = O(x3/5), starting from packing S(x) trivially except for two rectangles of width h. Another recent construction uses only almost-axis-aligned unit squares, that is, each unit square can be rotated by an angle of o(1) to become perfectly axis-aligned.
+arxiv
+arxiv
+Limitation: as I found earlier, at side ≤ 32 the wasted triangles at the ends of the tilted bands usually cost more than the extra squares gain. These ideas pay off asymptotically, mostly beyond your range. A single short fault band combined with record blocks is the variant that could work here.
+
+3. Number-theoretic families. These are closed-form constructions for special n.
+
+n = k(k−1) and similar. The same team lists Arslanov et al. 2021 (n(n−1) squares) among its references. Families like this give exact good packings for whole sequences of n.
+github
+Kearney–Shiu constructions (Efficient Packing of Unit Squares in a Square, 2002) give explicit families for certain n.
+crossref
+
+These are cheap to implement and check, but they likely duplicate what’s already in the catalogues you imported.
+
+4. Contact graphs and fixed-angle linear programs. The jlevy project describes this structure: “with angles fixed, one cell is one linear program”.
+github
+
+Choose angles plus a separating-axis order for every pair of squares, and the smallest box becomes an exact LP.
+Enumerating contact structures, which jlevy calls “contact-scaffold enumeration”, then solving the LP gives exact packings with no float tolerance.
+
+This is a precise local polisher that can sometimes do better than your L-BFGS squeeze, because it optimizes the box size directly instead of an overlap penalty. Your codebase already has a refine-lp command, which is a starting point.
+
+5. Stochastic search over structure. These are the methods behind most new records since August, according to jlevy’s tutorial on how record packings are found: geometric construction, physics-inspired search, annealing, surgery, local refinement, and upper-bound certification.
+github
+
+“Surgery”: cut a region out of a record packing and replace it with a better local arrangement, then repair.
+Annealing with structural moves (swap blocks, flip bands), rather than just jiggling positions. jlevy’s report on annealing argues the move set, not the cooling schedule, is what limits it.
+
+This is the GPU option. It has the highest ceiling and the most uncertainty.
+
+For your range (n ≤ 1000), most promising first:
+
+Composition with rectangle gadgets (fault-line DP). It has demonstrated value and it’s construction work, so it’s your own.
+Exact fixed-angle LP polish of imported packings. Cheap, with small but reliable gains.
+Surgery plus annealing on the puzzles furthest from the area bound. That’s research.
+
+The gap check from my last message comes first either way. It will show which n still have headroom and how big it is, so we build the method that matches the gaps.

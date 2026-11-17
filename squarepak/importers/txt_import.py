@@ -167,3 +167,74 @@ def _to_packing(rows, gap: float, source: str) -> Packing:
     x0 = min(x - e for (x, _, _), e in zip(sq, ext))
     y0 = min(y - e for (_, y, _), e in zip(sq, ext))
     return Packing.from_squares((Square(x - x0, y - y0, a) for x, y, a in sq), source)
+
+
+# --------------------------------------------------------------------------- Witness/v2 YAML (jlevy/squares)
+
+def _num(v) -> float:
+    """Exact rational or decimal string (or number) to float. Algebraic strings fail."""
+    from fractions import Fraction
+    if isinstance(v, (int, float)):
+        return float(v)
+    return float(Fraction(str(v).strip()))
+
+
+def parse_yaml_witness(path: str | Path) -> tuple[int, float | None, list[tuple[float, float, float]]]:
+    """jlevy/squares packing.squares:Witness/v2 file.
+
+    Supported square forms: 'corners' (4 points), or a centre ('center'/'centre')
+    with an 'angle' (unit from coordinates.angle_unit, radians by default) or a
+    'basis' / 'direction' vector. Scalars must be rational or decimal strings.
+    """
+    import yaml
+    doc = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
+    w = doc.get('witness', doc)
+    n = int(w['n'])
+    try:
+        side = _num(w.get('side')) if w.get('side') is not None else None
+    except Exception:
+        side = None
+    if str(w.get('square_size', '1')).strip() not in ('1', '1.0', '1/1'):
+        raise ValueError(f"square_size {w.get('square_size')} is not 1")
+    unit = str((w.get('coordinates') or {}).get('angle_unit', 'radians')).lower()
+    rows = []
+    for sq in w['squares']:
+        if 'corners' in sq:
+            pts = [(_num(p[0]), _num(p[1])) for p in sq['corners']]
+            if len(pts) != 4:
+                raise ValueError('square without 4 corners')
+            cx = sum(p[0] for p in pts) / 4
+            cy = sum(p[1] for p in pts) / 4
+            ang = math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0])
+            edge = math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1])
+            if abs(edge - 1) > 1e-6:
+                raise ValueError(f'corner edge length {edge}, not 1')
+        else:
+            c = sq.get('center', sq.get('centre'))
+            if c is None:
+                raise ValueError(f'unsupported square fields: {sorted(sq)}')
+            cx, cy = _num(c[0]), _num(c[1])
+            if 'angle' in sq:
+                ang = _num(sq['angle'])
+                if unit.startswith('deg'):
+                    ang = math.radians(ang)
+            elif 'basis' in sq or 'direction' in sq:
+                b = sq.get('basis', sq.get('direction'))
+                v = b[0] if isinstance(b[0], (list, tuple)) else b
+                ang = math.atan2(_num(v[1]), _num(v[0]))
+            else:
+                raise ValueError(f'unsupported square fields: {sorted(sq)}')
+        rows.append((cx, cy, ang))
+    return n, side, rows
+
+
+def import_yaml(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | None, str]:
+    n, _, rows = parse_yaml_witness(path)
+    if len(rows) != n:
+        return n, None, f'found {len(rows)} squares, witness says {n}'
+    return n, _to_packing(rows, gap, f'jlevy-yaml|{Path(path).name}'), 'ok'
+
+
+def run_yaml(args) -> None:
+    """CLI: import-yaml. Dry run unless --apply; only strict improvements are saved."""
+    _run(args, 'n-*.yaml', import_yaml)

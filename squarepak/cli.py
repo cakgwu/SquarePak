@@ -273,7 +273,18 @@ def main():
     icert.add_argument("--verbose",action="store_true")
     icert.add_argument("--apply",action="store_true")
     icert.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    iyaml = sub.add_parser("import-yaml", help="Import jlevy/squares Witness/v2 n-NNN.yaml files; dry run by default")
+    iyaml.add_argument("--input-dir",required=True)
+    iyaml.add_argument("--recursive",action="store_true",help="also search subfolders")
+    iyaml.add_argument("--gap",type=float,default=1e-9,help="relative dilation so contacts become certifiable")
+    iyaml.add_argument("--verbose",action="store_true")
+    iyaml.add_argument("--apply",action="store_true")
+    iyaml.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     args = parser.parse_args()
+    if args.cmd == "import-yaml":
+        from squarepak.importers.txt_import import run_yaml
+        run_yaml(args)
+        return
     if args.cmd == "import-cert":
         from squarepak.importers.txt_import import run_cert
         run_cert(args)
