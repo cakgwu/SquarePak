@@ -54,3 +54,11 @@ def test_search_one_cpu_runs(tmp_path):
                                  apply=False, portfolio=str(tmp_path))
     first, best = search_one(5, grid(5), args, Pool(), None, np.random.default_rng(1), w, log=lambda s: None)
     assert best <= first
+
+
+def test_square_violation_grid_is_clean():
+    from squarepak.optimizers.basin_core import square_violation
+    a = to_arrays(grid(9))
+    assert square_violation(a, 3.0).max() < 1e-9
+    a[0, :2] = a[1, :2] + 0.3
+    assert square_violation(a, 3.0).max() > 0.1

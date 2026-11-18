@@ -1,0 +1,80 @@
+"""V2.15.1 live view for search-basin --watch (matplotlib window, updated each round).
+
+Left: the current best packing (saved side).  Right: this round's best trial copy
+after the GPU relax, squeezed into the smaller target box; squares that still
+overlap a neighbour or the wall are shaded by overlap depth.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from squarepak.optimizers.basin_core import square_violation
+
+H = 0.5
+
+
+def _corners(a: np.ndarray) -> np.ndarray:
+    c, s = np.cos(a[:, 2]), np.sin(a[:, 2])
+    d = np.array([(-H, -H), (H, -H), (H, H), (-H, H)])
+    xs = a[:, None, 0] + d[None, :, 0] * c[:, None] - d[None, :, 1] * s[:, None]
+    ys = a[:, None, 1] + d[None, :, 0] * s[:, None] + d[None, :, 1] * c[:, None]
+    return np.stack([xs, ys], axis=-1)
+
+
+class LiveView:
+    def __init__(self, every: int = 1, save_dir: str | None = None):
+        import matplotlib.pyplot as plt
+        from matplotlib.collections import PolyCollection
+        self.plt, self.PC = plt, PolyCollection
+        self.every, self.save_dir, self.frame = max(1, every), save_dir, 0
+        plt.ion()
+        self.fig, self.ax = plt.subplots(1, 2, figsize=(13, 6.8))
+        self.fig.canvas.manager.set_window_title('SquarePak search-basin')
+        self.history: list[float] = []
+
+    def _panel(self, ax, a, L, title, colour_overlap):
+        ax.clear()
+        a = np.asarray(a, float)
+        polys = _corners(a)
+        if colour_overlap:
+            v = square_violation(a, L)
+            scale = max(v.max(), 1e-9)
+            faces = [(0.89, 0.29, 0.29, 0.25 + 0.75 * min(1.0, vi / scale)) if vi > 1e-7
+                     else (0.42, 0.65, 0.85, 0.85) for vi in v]
+            bad = int((v > 1e-7).sum())
+            title += f'\n{bad} of {len(a)} squares still overlapping (max depth {v.max():.2e})'
+        else:
+            faces = [(0.11, 0.62, 0.46, 0.8)] * len(a)
+        ax.add_collection(self.PC(polys, facecolors=faces, edgecolors='#19324d', linewidths=0.4))
+        ax.add_patch(self.plt.Rectangle((0, 0), L, L, fill=False, edgecolor='black', linewidth=1.4))
+        pad = 0.03 * L + 0.3
+        ax.set_xlim(-pad, L + pad); ax.set_ylim(-pad, L + pad)
+        ax.set_aspect('equal'); ax.axis('off')
+        ax.set_title(title, fontsize=10)
+
+    def update(self, n, rnd, best_a, best_L, trial_a, L_try, move, delta, improved=False):
+        if rnd % self.every and not improved:
+            return
+        b = np.asarray(best_a, float).copy()
+        ext = H * (np.abs(np.cos(b[:, 2])) + np.abs(np.sin(b[:, 2])))
+        b[:, 0] -= (b[:, 0] - ext).min(); b[:, 1] -= (b[:, 1] - ext).min()
+        self._panel(self.ax[0], b, best_L,
+                    f'n={n}  best side {best_L:.9f}  (score term {best_L / math.sqrt(n) - 1:.6f})', False)
+        if trial_a is not None:
+            self._panel(self.ax[1], trial_a, L_try,
+                        f'round {rnd}: trial at side {L_try:.6f} (best - {delta})\nmoves: {move}', True)
+        self.fig.suptitle('Improved!' if improved else 'Searching...  (left: saved best, right: current trial)',
+                          color='green' if improved else 'black')
+        self.fig.canvas.draw_idle()
+        self.plt.pause(0.001)
+        if self.save_dir:
+            from pathlib import Path
+            Path(self.save_dir).mkdir(parents=True, exist_ok=True)
+            self.fig.savefig(f'{self.save_dir}/n{n}_{self.frame:05d}.png', dpi=90)
+            self.frame += 1
+
+    def hold(self):
+        self.plt.ioff()
+        self.plt.show()

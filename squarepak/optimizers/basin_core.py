@@ -188,3 +188,27 @@ def polish_worker(args):
         return solve_at(np.asarray(a, dtype=float), L, eps=eps, max_chunks=20)
     except Exception:
         return None
+
+
+def square_violation(a: np.ndarray, L: float, h0: float = 0.5) -> np.ndarray:
+    """Per-square overlap depth (pairs plus walls) for one packing, for display."""
+    a = np.asarray(a, dtype=float)
+    n = len(a)
+    pi, pj, mask, _ = padded_pairs(a[None])
+    x, y, t = a[:, 0], a[:, 1], a[:, 2]
+    i, j = pi[0], pj[0]
+    terms = []
+    for ia, ib in ((i, j), (j, i)):
+        for off in (0.0, HALF_PI):
+            phi = t[ia] + off
+            d = (x[ib] - x[ia]) * np.cos(phi) + (y[ib] - y[ia]) * np.sin(phi)
+            alpha = t[ib] - phi
+            r = h0 * (np.abs(np.cos(alpha)) + np.abs(np.sin(alpha)))
+            terms.append(h0 + r - np.abs(d))
+    p = np.maximum(np.minimum.reduce(terms), 0.0) * mask[0]
+    v = np.zeros(n)
+    np.maximum.at(v, i, p)
+    np.maximum.at(v, j, p)
+    ext = h0 * (np.abs(np.cos(t)) + np.abs(np.sin(t)))
+    wall = np.maximum.reduce([ext - x, x + ext - L, ext - y, y + ext - L, np.zeros(n)])
+    return np.maximum(v, wall)

@@ -63,7 +63,7 @@ def _valid_side(sol: np.ndarray, source: str):
     return (p, v.side) if v.valid else (None, math.inf)
 
 
-def search_one(n: int, start, args, pool, relaxer, rng, writer, log=print) -> tuple[float, float]:
+def search_one(n: int, start, args, pool, relaxer, rng, writer, log=print, viewer=None) -> tuple[float, float]:
     best_p = start
     best_a = to_arrays(start)
     best_L = enclosing_side(start)
@@ -86,6 +86,8 @@ def search_one(n: int, start, args, pool, relaxer, rng, writer, log=print) -> tu
         else:
             Zs, names = make_batch(best_a, L_try, args.polish, rng)
             cands = list(zip(Zs, names))
+        if viewer is not None and cands:
+            viewer.update(n, rounds, best_a, best_L, cands[0][0], L_try, cands[0][1], d)
         tried += len(cands)
         sols = list(pool.map(polish_worker, [(c, L_try, EPS) for c, _ in cands]))
         found = None
@@ -111,6 +113,8 @@ def search_one(n: int, start, args, pool, relaxer, rng, writer, log=print) -> tu
             writer.writerow([n, f'{best_L:.12f}', f'{side:.12f}', f'{gain:.12f}', nm, d, rounds,
                              f'{time.time() - (t_end - args.minutes * 60):.0f}'])
             best_p, best_a, best_L = p, to_arrays(p), side
+            if viewer is not None:
+                viewer.update(n, rounds, best_a, best_L, None, L_try, nm, d, improved=True)
         elif rounds % 10 == 0:
             left = max(0, t_end - time.time())
             log(f'  n={n} round {rounds}: no gain yet; best {best_L:.9f}; '
@@ -149,6 +153,10 @@ def run(args) -> None:
           f'{args.workers} CPU workers; {"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
 
     rng = np.random.default_rng(args.seed)
+    viewer = None
+    if getattr(args, 'watch', False):
+        from squarepak.visualization.live import LiveView
+        viewer = LiveView(every=args.watch_every, save_dir=args.watch_frames)
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     total = 0.0
@@ -159,10 +167,13 @@ def run(args) -> None:
         for n in targets:
             start = port.get(n, grid(n))
             first, best = search_one(n, start, args, pool, relaxer, rng, w,
-                                     log=lambda s: print(s, flush=True))
+                                     log=lambda s: print(s, flush=True), viewer=viewer)
             fh.flush()
             total += (first - best) / math.sqrt(n)
     print(f'search-basin done: total gain {total:.6f}; report {out}'
           + ('' if args.apply else ' (dry run: nothing saved)'), flush=True)
     if total > 0 and args.apply:
         print('Next: python -m squarepak search-extend --apply, then export and certify.', flush=True)
+    if viewer is not None:
+        print('Close the plot window to exit.', flush=True)
+        viewer.hold()

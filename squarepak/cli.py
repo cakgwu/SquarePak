@@ -294,6 +294,9 @@ def main():
     basin.add_argument("--apply",action="store_true")
     basin.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     basin.add_argument("--output",default="outputs/reports/basin.csv")
+    basin.add_argument("--watch",action="store_true",help="open a live window showing the best packing and the current trial")
+    basin.add_argument("--watch-every",type=int,default=1,help="redraw every K rounds (improvements always redraw)")
+    basin.add_argument("--watch-frames",default=None,help="also save each drawn frame as a PNG in this folder")
     args = parser.parse_args()
     if args.cmd == "search-basin":
         from squarepak.optimizers.basin import run as run_basin
