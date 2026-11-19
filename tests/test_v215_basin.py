@@ -62,3 +62,17 @@ def test_square_violation_grid_is_clean():
     assert square_violation(a, 3.0).max() < 1e-9
     a[0, :2] = a[1, :2] + 0.3
     assert square_violation(a, 3.0).max() > 0.1
+
+
+def test_seed_gain_counts_extensions():
+    from squarepak.optimizers.seeds import seed_gain, current_sides
+    from squarepak.packing.lextend import count_for
+    sides = current_sides({}, 200)                    # all grid sides
+    gain, imp = seed_gain(5, 2.708, sides, 200)       # n=5 record side, vs grid 3
+    assert 5 in imp and count_for(5, 2.708, 1) in imp and gain > 0
+
+
+def test_rank_seeds_skips_records_by_default():
+    from squarepak.optimizers.seeds import rank_seeds
+    ref = {n: {'best': float(math.ceil(math.sqrt(n)))} for n in range(1, 61)}
+    assert rank_seeds({}, ref, seed_max_n=60, max_n=60) == []

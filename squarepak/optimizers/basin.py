@@ -130,12 +130,23 @@ def run(args) -> None:
         from squarepak.optimizers.basin_tf import self_test
         raise SystemExit(0 if self_test() else 1)
     port = load_portfolio(args.portfolio)
-    if args.top_gaps:
+    if getattr(args, 'seeds', 0):
+        from squarepak.optimizers.seeds import rank_seeds, print_table
+        rows = rank_seeds(port, load_reference(), probe=args.seed_probe,
+                          include_records=args.include_records)
+        print_table(rows, args.seeds, args.seed_probe)
+        if args.list:
+            raise SystemExit(0)
+        targets = [r['n'] for r in rows[:args.seeds]]
+    elif args.top_gaps:
         targets = top_gaps(port, args.top_gaps)
+        if args.list:
+            print('Top gaps:', targets)
+            raise SystemExit(0)
     elif args.n:
         targets = [int(x) for x in str(args.n).split(',') if x.strip()]
     else:
-        raise SystemExit('Give --n (e.g. 335 or 335,644) or --top-gaps K')
+        raise SystemExit('Give --n (e.g. 335 or 335,644), --top-gaps K or --seeds K')
     targets = [n for n in targets if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
     if not targets:
         raise SystemExit('No puzzles to search (perfect squares are skipped)')

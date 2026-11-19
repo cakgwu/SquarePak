@@ -1,4 +1,4 @@
-# SquarePak V2.15.1
+# SquarePak V2.16
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
@@ -52,6 +52,7 @@ Command notes:
 * `search-extend` places a non-integer packing P (side s0) in the corner of a box of side s0 + m and fills the L-shaped border with grid squares, giving n0 + m·⌊s0⌋ + m·⌊s0+m⌋ squares. It runs in seconds over all n.
 * `certify` runs each puzzle through Kaggle's own metric (needs `pip install mpmath`); `--fix` retries rejected puzzles with dilation 1e-9 to 1e-5.
 * `search-basin` targets single puzzles. `--n 335` or `--n 335,644,696` picks them; `--top-gaps K` picks the K furthest behind the best-known side in `squarepak/data/best_known.json`. `--minutes` is the time budget per puzzle. Each round lowers the side by a step from 0.0005 to 0.016, makes `--batch` perturbed copies (jitter, region shake, swap, block rotation, remove-and-reinsert), relaxes them with Adam on the GPU for `--steps` steps, and sends the `--polish` lowest-energy copies to the CPU workers. Those are solved again in float64, proven with the inflated-square test and checked by the exact validator, so GPU float32 rounding never decides feasibility. A success is squeezed further and saved at once with `--apply`. Run `search-extend` after a gain, since a better mid-size packing can improve larger n through L-extension.
+* `search-basin --seeds K` picks targets by total payoff instead of single-puzzle gap. For every puzzle behind the best-known side it adds the puzzle's own gain to the gain on every larger puzzle that `search-extend` could grow from it (L-extension plus monotone fill), then searches the top K. `--list` prints the ranking (or the `--top-gaps` list) and exits without searching. Puzzles already at the best-known side are skipped, because improving them means beating a published record; `--include-records` ranks them too, assuming a side gain of `--seed-probe` (default 0.005). Run `search-extend --apply` after any gain so it reaches the larger puzzles.
 * `search-basin --watch` opens a live window. The left panel shows the saved best packing for the current n. The right panel shows each round's best trial copy, after the GPU relax, inside the smaller target box: blue squares fit, red squares still overlap a neighbour or the wall (darker red means deeper overlap). The title turns green when an improvement is found. `--watch-every K` redraws every K rounds; `--watch-frames DIR` also saves each frame as a PNG. `python -m squarepak plot --n 335` draws a saved packing to `outputs/packing.png`.
 * `search-basin --self-test` checks that TensorFlow sees the GPU, that the GPU energy and gradient match the CPU code, that a small relax produces a feasible packing, and reports throughput. Run it first. `--backend cpu` runs without TensorFlow (perturb, then CPU polish only).
 * GPU setup: TensorFlow 2.10 is the last release with native Windows GPU support. It needs CUDA 11.2 and cuDNN 8.1 (for example `conda install -c conda-forge cudatoolkit=11.2 cudnn=8.1.0`) and NumPy below 2. TensorFlow is imported only by `search-basin` with the GPU backend; every other command runs without it.
@@ -84,6 +85,7 @@ Command notes:
 | V2.14 | Import jlevy/squares witnesses (`import-yaml`) | **22.336 Kaggle** |
 | V2.15 | GPU basin hopping (`search-basin`), best-known reference for `--top-gaps` | **22.3359 Kaggle** |
 | V2.15.1 | Live view for `search-basin` (`--watch`) | — |
+| V2.16 | `search-basin --seeds` ranking by propagated gain, `--list` | — |
 
 Notes:
 
