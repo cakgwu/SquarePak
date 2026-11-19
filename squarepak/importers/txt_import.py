@@ -81,7 +81,7 @@ def _run(args, pattern: str, importer) -> None:
     from squarepak.validation.checks import validate
     root = Path(args.input_dir)
     files = sorted(root.rglob(pattern)) if args.recursive else sorted(root.glob(pattern))
-    files = [f for f in files if (m := re.match(r'n-?(\d+)', f.name)) and int(m.group(1)) <= 1000]
+    files = [f for f in files if (m := re.search(r'(?:^|[^A-Za-z0-9])n-?(\d+)', f.name)) and int(m.group(1)) <= 1000]
     if not files:
         raise SystemExit(f'No {pattern} files for n <= 1000 in {args.input_dir}')
     port = load_portfolio(args.portfolio)
@@ -237,4 +237,4 @@ def import_yaml(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | Non
 
 def run_yaml(args) -> None:
     """CLI: import-yaml. Dry run unless --apply; only strict improvements are saved."""
-    _run(args, 'n-*.yaml', import_yaml)
+    _run(args, '*.yaml', import_yaml)          # n-NNN.yaml (jlevy) and pingyou-nNNN-rational.yaml (BuddenPing)

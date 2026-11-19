@@ -1,0 +1,197 @@
+"""V2.17 search-band: try new blueprints (tilted bands, V shapes) on chosen puzzles.
+
+For each puzzle n, within --minutes, repeat:
+  1. draw --candidates random blueprints (shape, band angle, square tilt,
+     width, offset, stagger; V vertex and lift; double-band spacing),
+  2. build each one at a comfortable side L_build = best + margin
+     (CPU workers): upright corner blocks around an empty strip, then tilted
+     squares swept into the strip; small overlaps (--tol) are allowed,
+  3. optionally relax all of them together on the GPU (--backend gpu),
+  4. send the --polish least-overlapping layouts to the CPU workers: float64
+     solve at L_build, exact validation, then a squeeze (bisection on the side)
+     for --squeeze-seconds,
+  5. keep the smallest valid side; save it at once with --apply if it beats
+     the portfolio.
+Unlike search-basin, which perturbs your current packing, every candidate here
+is a fresh layout, so it can land in a different arrangement altogether.
+"""
+from __future__ import annotations
+
+import csv
+import math
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from squarepak.geometry.core import enclosing_side
+from squarepak.optimizers.band import SHAPES, construct, mutate, random_blueprint
+from squarepak.optimizers.basin import EPS, load_reference, top_gaps
+from squarepak.optimizers.squeeze import from_arrays, solve_at, squeeze, to_arrays
+from squarepak.packing.grid import grid
+from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.validation.checks import validate
+
+MARGINS = (0.02, 0.04, 0.06, 0.10, 0.15, 0.25)
+
+
+def build_worker(args):
+    bp, L, n, tol = args
+    try:
+        a, m = construct(bp, L, n, tol)
+    except Exception:
+        return None, 0, bp
+    return a, m, bp
+
+
+def finish_worker(args):
+    """Polish a layout at L, validate exactly, then squeeze. Returns (side, array) or None."""
+    a, L, seconds, seed = args
+    sol = solve_at(a, L, eps=EPS, max_chunks=25)
+    if sol is None:
+        return None
+    p = from_arrays(sol, 'band')
+    if not validate(p, tolerance=0.0).valid:
+        return None
+    side = enclosing_side(p)
+    if seconds > 1:
+        r = squeeze(p, time_limit=seconds, seed=seed)
+        if r.packing is not None and r.best_side < side and validate(r.packing, 0.0).valid:
+            p, side = r.packing, r.best_side
+    return side, to_arrays(p)
+
+
+def _energy(a, L):
+    from squarepak.optimizers.basin_core import square_violation
+    return float(np.sum(square_violation(a, L) ** 2))
+
+
+def search_one(n, start, args, pool, relaxer, rng, writer, viewer=None, log=print):
+    best_p = start
+    best_L = enclosing_side(start)
+    first_L = best_L
+    best_a = to_arrays(start)
+    t0 = time.time()
+    t_end = t0 + args.minutes * 60
+    shapes = tuple(s for s in args.shapes.split(',') if s in SHAPES) or SHAPES
+    rounds = built = finished = 0
+    top_found = math.inf
+    archive: list[tuple[float, int, object]] = []      # (score, tiebreak, blueprint): best layouts so far
+    log(f'n={n}: start {best_L:.9f}; {args.minutes:g} min; shapes {",".join(shapes)}; '
+        f'{args.candidates} blueprints and {args.polish} polishes per round')
+    while time.time() < t_end - 5:
+        rounds += 1
+        margin = float(rng.choice(MARGINS))
+        L = best_L + margin
+        bps = []
+        for _ in range(args.candidates):
+            if archive and rng.random() < 0.6:          # exploit: mutate one of the best so far
+                bps.append(mutate(archive[int(rng.integers(len(archive)))][2], rng))
+            else:
+                bps.append(random_blueprint(rng, shapes))
+        out = list(pool.map(build_worker, [(bp, L, n, args.tol) for bp in bps]))
+        for a, m, bp in out:                            # archive by squares held (more is better)
+            if m:
+                archive.append((-(m - n), rounds * 1000 + len(archive), bp))
+        archive.sort(key=lambda x: x[:2])
+        del archive[12:]
+        made = [r for r in out if r[0] is not None]
+        built += len(made)
+        if not made:
+            log(f'  n={n} round {rounds}: no blueprint held {n} squares at side {L:.4f}')
+            continue
+        layouts = np.stack([m[0] for m in made])
+        if relaxer is not None:
+            layouts, _ = relaxer.relax(layouts, L, 0.5 * (1 + EPS), steps=args.steps)
+        energies = [_energy(a, L) for a in layouts]
+        order = np.argsort(energies)[:args.polish]
+        if viewer is not None:
+            k = int(order[0])
+            viewer.update(n, rounds, best_a, best_L, layouts[k], L, made[k][2].label(), -margin,
+                          note=f'round {rounds}: new layout at side {L:.4f} (best + {margin})\n{made[k][2].label()}')
+        left = t_end - time.time()
+        secs = max(0.0, min(args.squeeze_seconds, left - 5))
+        jobs = [(layouts[k], L, secs, int(rng.integers(1 << 30))) for k in order]
+        res = list(pool.map(finish_worker, jobs))
+        finished += sum(r is not None for r in res)
+        for r, k in zip(res, order):
+            if r is None:
+                continue
+            side, arr = r
+            top_found = min(top_found, side)
+            archive.insert(0, (-1e9 + side, rounds, made[k][2]))   # valid layouts lead the archive
+            if side < best_L - 1e-9:
+                p = from_arrays(arr, f'band-{n}|{made[k][2].label()}')
+                if not validate(p, 0.0).valid:
+                    continue
+                gain = (best_L - side) / math.sqrt(n)
+                saved = bool(save_best(p, args.portfolio)) if args.apply else False
+                log(f'  n={n} round {rounds}: {best_L:.9f} -> {side:.9f} (+{gain:.6f}) via '
+                    f'{made[k][2].label()}{" saved" if saved else ""}')
+                writer.writerow([n, f'{best_L:.12f}', f'{side:.12f}', f'{gain:.12f}', made[k][2].label(),
+                                 margin, rounds, f'{time.time() - t0:.0f}'])
+                best_p, best_L, best_a = p, side, arr
+                if viewer is not None:
+                    viewer.update(n, rounds, best_a, best_L, None, L, '', 0, improved=True)
+        log(f'  n={n} round {rounds}: {len(made)}/{len(bps)} blueprints held {n} squares at {L:.4f}; '
+            f'{sum(r is not None for r in res)}/{len(jobs)} became valid; best of this run so far '
+            f'{top_found:.6f} vs saved {best_L:.6f}; {max(0, t_end - time.time()) / 60:.1f} min left')
+    total = (first_L - best_L) / math.sqrt(n)
+    log(f'n={n}: done after {rounds} rounds ({built} layouts, {finished} valid); '
+        f'{first_L:.9f} -> {best_L:.9f} (+{total:.6f}); best new-layout side {top_found:.6f}')
+    return first_L, best_L
+
+
+def run(args) -> None:
+    port = load_portfolio(args.portfolio)
+    if args.seeds:
+        from squarepak.optimizers.seeds import rank_seeds, print_table
+        rows = rank_seeds(port, load_reference())
+        print_table(rows, args.seeds, 0.005)
+        targets = [r['n'] for r in rows[:args.seeds]]
+    elif args.top_gaps:
+        targets = top_gaps(port, args.top_gaps)
+    elif args.n:
+        targets = [int(x) for x in str(args.n).split(',') if x.strip()]
+    else:
+        raise SystemExit('Give --n (e.g. 335 or 335,592), --top-gaps K or --seeds K')
+    targets = [n for n in targets if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
+    if not targets:
+        raise SystemExit('No puzzles to search (perfect squares are skipped)')
+    if args.list:
+        print('Targets:', targets)
+        return
+    relaxer = None
+    if args.backend == 'gpu':
+        from squarepak.optimizers.basin_tf import Relaxer, setup_gpu
+        if not setup_gpu():
+            print('WARNING: TensorFlow sees no GPU; relaxing on the CPU (slow). Use --backend cpu.', flush=True)
+        relaxer = Relaxer()
+    viewer = None
+    if args.watch:
+        from squarepak.visualization.live import LiveView
+        viewer = LiveView(every=1, save_dir=args.watch_frames)
+    print(f'search-band: {len(targets)} puzzle(s) {targets[:12]}{" ..." if len(targets) > 12 else ""}; '
+          f'{args.minutes:g} min each; backend {args.backend}; {args.workers} CPU workers; '
+          f'{"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
+    rng = np.random.default_rng(args.seed)
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    total = 0.0
+    with out.open('w', newline='', encoding='utf-8') as fh, \
+            ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        w = csv.writer(fh)
+        w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'blueprint', 'margin', 'round', 'seconds'])
+        for n in targets:
+            first, best = search_one(n, port.get(n, grid(n)), args, pool, relaxer, rng, w, viewer,
+                                     log=lambda s: print(s, flush=True))
+            fh.flush()
+            total += (first - best) / math.sqrt(n)
+    print(f'search-band done: total gain {total:.6f}; report {out}'
+          + ('' if args.apply else ' (dry run: nothing saved)'), flush=True)
+    if total > 0 and args.apply:
+        print('Next: python -m squarepak search-extend --apply, then export and certify.', flush=True)
+    if viewer is not None:
+        print('Close the plot window to exit.', flush=True)
+        viewer.hold()

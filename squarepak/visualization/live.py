@@ -54,7 +54,7 @@ class LiveView:
         ax.set_aspect('equal'); ax.axis('off')
         ax.set_title(title, fontsize=10)
 
-    def update(self, n, rnd, best_a, best_L, trial_a, L_try, move, delta, improved=False):
+    def update(self, n, rnd, best_a, best_L, trial_a, L_try, move, delta, improved=False, note=None):
         if rnd % self.every and not improved:
             return
         b = np.asarray(best_a, float).copy()
@@ -64,7 +64,7 @@ class LiveView:
                     f'n={n}  best side {best_L:.9f}  (score term {best_L / math.sqrt(n) - 1:.6f})', False)
         if trial_a is not None:
             self._panel(self.ax[1], trial_a, L_try,
-                        f'round {rnd}: trial at side {L_try:.6f} (best - {delta})\nmoves: {move}', True)
+                        note or f'round {rnd}: trial at side {L_try:.6f} (best - {delta})\nmoves: {move}', True)
         self.fig.suptitle('Improved!' if improved else 'Searching...  (left: saved best, right: current trial)',
                           color='green' if improved else 'black')
         self.fig.canvas.draw_idle()
