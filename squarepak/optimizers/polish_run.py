@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import csv
 import math
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from collections import deque
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +22,30 @@ from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.validation.checks import validate
 
 
+def parse_n(spec: str) -> list[int]:
+    """'335', '335,592' or ranges like '330-1000' (and mixtures)."""
+    out = []
+    for part in str(spec).split(','):
+        part = part.strip()
+        if not part:
+            continue
+        if '-' in part:
+            a, b = part.split('-', 1)
+            out += list(range(int(a), int(b) + 1))
+        else:
+            out.append(int(part))
+    return out
+
+
+def _single(job):
+    """Run one puzzle in its own one-worker pool; returns (result, crashed)."""
+    try:
+        with ProcessPoolExecutor(max_workers=1) as pool:
+            return pool.submit(polish_worker, job).result(), False
+    except BrokenProcessPool:
+        return None, True
+
+
 def run(args) -> None:
     port = load_portfolio(args.portfolio)
     if args.seeds:
@@ -30,37 +56,79 @@ def run(args) -> None:
     elif args.all:
         targets = [n for n in range(2, 1001) if n in port and math.isqrt(n) ** 2 != n]
     elif args.n:
-        targets = [int(x) for x in str(args.n).split(',') if x.strip()]
+        targets = parse_n(args.n)
     else:
-        raise SystemExit('Give --n, --top-gaps K, --seeds K or --all')
+        raise SystemExit('Give --n (e.g. 335, 335,592 or 330-1000), --top-gaps K, --seeds K or --all')
     targets = [n for n in targets if n in port and math.isqrt(n) ** 2 != n]
     print(f'polish-angles: {len(targets)} puzzle(s); {args.minutes:g} min each; {args.workers} workers; '
           f'{"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
-    total = 0.0
-    with out.open('w', newline='', encoding='utf-8') as fh, ProcessPoolExecutor(max(1, args.workers)) as pool:
+    totals = {'gain': 0.0, 'done': 0}
+    skipped = []
+    with out.open('w', newline='', encoding='utf-8') as fh:
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'saved'])
-        futs = {pool.submit(polish_worker, (n, to_arrays(port[n]), args.minutes * 60, args.seed + n)): n
-                for n in targets}
-        for f in as_completed(futs):
-            n = futs[f]
-            try:
-                _, arr, L, lines = f.result()
-            except Exception as e:
-                print(f'n={n}: failed ({e})', flush=True)
-                continue
+
+        def job(n):
+            return (n, to_arrays(port[n]), args.minutes * 60, args.seed + n)
+
+        def handle(n, result):
+            totals['done'] += 1
+            _, arr, L, lines = result
             old = enclosing_side(port[n])
             p = from_arrays(arr, port[n].source.split('|')[0] + '|lp')
             v = validate(p, tolerance=0.0)
+            prefix = f'[{totals["done"]}/{len(targets)}] '
             if v.valid and v.side < old - 1e-12:
                 gain = (old - v.side) / math.sqrt(n)
                 saved = bool(save_best(p, args.portfolio)) if args.apply else False
-                total += gain
-                print(f'n={n}: {old:.12f} -> {v.side:.12f} (+{gain:.3e}){" saved" if saved else ""}', flush=True)
+                totals['gain'] += gain
+                print(f'{prefix}n={n}: {old:.12f} -> {v.side:.12f} (+{gain:.3e}){" saved" if saved else ""}', flush=True)
                 w.writerow([n, f'{old:.12f}', f'{v.side:.12f}', f'{gain:.3e}', saved])
             else:
-                print(f'n={n}: no gain ({old:.12f}; LP {L:.12f}{"" if v.valid else ", invalid"})', flush=True)
+                print(f'{prefix}n={n}: no gain ({old:.12f}; LP {L:.12f}{"" if v.valid else ", invalid"})', flush=True)
             fh.flush()
-    print(f'polish-angles done: total gain {total:.3e}; report {out}', flush=True)
+
+        pending = deque(targets)
+        while pending:
+            # Keep at most `workers` puzzles in flight, so if a worker dies we know which
+            # puzzles were running: they are retried one at a time, the rest carry on.
+            suspects = []
+            pool = ProcessPoolExecutor(max_workers=max(1, args.workers))
+            running = {}
+            try:
+                while pending or running:
+                    while pending and len(running) < max(1, args.workers):
+                        n = pending.popleft()
+                        running[pool.submit(polish_worker, job(n))] = n
+                    finished, _ = wait(running, return_when=FIRST_COMPLETED)
+                    for f in finished:
+                        n = running[f]
+                        try:
+                            result = f.result()          # BrokenProcessPool leaves n in `running`
+                        except BrokenProcessPool:
+                            raise
+                        except Exception as e:
+                            running.pop(f)
+                            totals['done'] += 1
+                            print(f'n={n}: failed ({e})', flush=True)
+                            continue
+                        running.pop(f)
+                        handle(n, result)
+            except BrokenProcessPool:
+                suspects = sorted(running.values())
+                print(f'A worker process died while puzzles {suspects} were running; '
+                      f'restarting the workers and retrying those one at a time.', flush=True)
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
+            for n in suspects:
+                result, crashed = _single(job(n))
+                if crashed:
+                    totals['done'] += 1
+                    skipped.append(n)
+                    print(f'n={n}: worker died again on this puzzle; skipped (saved packing unchanged)', flush=True)
+                elif result is not None:
+                    handle(n, result)
+    print(f'polish-angles done: total gain {totals["gain"]:.3e}; report {out}'
+          + (f'; skipped after repeated crashes: {skipped}' if skipped else ''), flush=True)

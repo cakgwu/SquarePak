@@ -90,7 +90,8 @@ def lp_step(P, T, trust=0.25, radius_extra=0.15):
     hi = np.concatenate([P[:, 0] + trust, P[:, 1] + trust, [None]])
     bounds = [(a, None if bb is None else float(bb)) for a, bb in zip(lo, hi)]
     res = linprog(c, A_ub=A, b_ub=b, bounds=bounds, method='highs',
-                  options={'primal_feasibility_tolerance': 1e-10, 'dual_feasibility_tolerance': 1e-10})
+                  options={'primal_feasibility_tolerance': 1e-10, 'dual_feasibility_tolerance': 1e-10,
+                           'time_limit': 60.0})
     if res.status != 0:
         return None
     z = res.x
@@ -167,6 +168,9 @@ def polish(a, seconds=120.0, rng=None, log=None, deltas=(2e-3, 5e-4, 1e-4, 2e-5)
 def polish_worker(args):
     """Process-pool entry: (n, array, seconds, seed) -> (n, array, side, log lines)."""
     n, a, seconds, seed = args
+    import os
+    if os.environ.get('SQUAREPAK_TEST_CRASH_N') == str(n):    # test hook: simulate a dying worker
+        os._exit(1)
     lines = []
     out, L = polish(np.asarray(a, float), seconds=seconds, rng=np.random.default_rng(seed),
                     log=lines.append)

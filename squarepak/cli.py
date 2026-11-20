@@ -323,7 +323,7 @@ def main():
     band.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     band.add_argument("--output",default="outputs/reports/band.csv")
     pol = sub.add_parser("polish-angles", help="V2.19 exact fixed-angle LP plus angle-class trials on saved packings; dry run unless --apply")
-    pol.add_argument("--n",help="puzzle or comma list")
+    pol.add_argument("--n",help="puzzle, comma list or range, e.g. 335, 335,592 or 330-1000")
     pol.add_argument("--top-gaps",type=int,default=0)
     pol.add_argument("--seeds",type=int,default=0)
     pol.add_argument("--all",action="store_true",help="every saved non-square puzzle")
