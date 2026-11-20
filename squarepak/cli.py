@@ -33,7 +33,12 @@ def main():
     rotate = sub.add_parser("refine-rotation"); rotate.add_argument("--n",type=int,required=True); rotate.add_argument("--maxiter",type=int,default=120); rotate.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     batch = sub.add_parser("refine-batch"); batch.add_argument("--start-n",type=int,default=2); batch.add_argument("--end-n",type=int,default=20); batch.add_argument("--method",choices=["lp","rotation"],default="lp"); batch.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     report = sub.add_parser("report"); report.add_argument("--max-n",type=int,default=1000); report.add_argument("--portfolio",default=DEFAULT_PORTFOLIO); report.add_argument("--output",default="outputs/reports/portfolio.csv")
-    importer = sub.add_parser("import-csv"); importer.add_argument("--input",required=True); importer.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    importer = sub.add_parser("import-csv", help="Import competition-format submission CSVs (one file or a folder); dry run by default")
+    importer.add_argument("--input",required=True,help="a submission .csv file, or a folder of them")
+    importer.add_argument("--apply",action="store_true")
+    importer.add_argument("--gap",type=float,default=1e-9,help="relative dilation applied on import, as for the other importers")
+    importer.add_argument("--verbose",action="store_true")
+    importer.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     plot = sub.add_parser("plot"); plot.add_argument("--n",type=int,required=True); plot.add_argument("--portfolio",default=DEFAULT_PORTFOLIO); plot.add_argument("--output",default="outputs/packing.png")
     export = sub.add_parser("export"); export.add_argument("--portfolio",default=DEFAULT_PORTFOLIO); export.add_argument("--output",default="outputs/submissions/submission.csv"); export.add_argument("--all",action="store_true"); export.add_argument("--safety-gap",type=float,default=1e-10,help="relative dilation before writing")
     audit = sub.add_parser("audit"); audit.add_argument("--input",required=True)
@@ -936,8 +941,8 @@ def main():
         final_score=total_score(load_portfolio(args.portfolio))
         print(f"V2.0 sweep complete: score={final_score:.9f}; improvement={initial_score-final_score:.9f}; report={report_path}")
     elif args.cmd == "import-csv":
-        count,improved=import_csv(args.input,args.portfolio)
-        print(f"Imported {count} puzzles; improved {improved} portfolio entries")
+        from squarepak.importers.csv_import import run_csv
+        run_csv(args)
     elif args.cmd == "plot":
         ps=load_portfolio(args.portfolio); p=ps.get(args.n,grid(args.n))
         Path(args.output).parent.mkdir(parents=True,exist_ok=True)
