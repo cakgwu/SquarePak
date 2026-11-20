@@ -17,11 +17,17 @@ def test_penetration_signs():
 
 def test_shapes_have_axes():
     rng = np.random.default_rng(0)
+    want = {'straight': 1, 'herringbone': 1, 'corner': 1, 'double': 2, 'v': 2, 'composition': 2,
+            'patch': 0, 'redesign': 0}
     for s in SHAPES:
         bp = random_blueprint(rng, (s,))
-        assert bp.shape == s and len(band_axes(bp, 12.0)) == (2 if s in ('double', 'v') else 1)
+        n_axes = len(band_axes(bp, 12.0))
+        if s in ('stacks', 'lframe'):
+            assert n_axes == (2 if bp.wh else 1)
+        else:
+            assert bp.shape == s and n_axes == want[s]
         m = mutate(bp, rng)
-        assert m.shape == s and 1 <= m.width <= 5
+        assert m.shape == s and 1 <= m.width <= 8
 
 
 def test_construct_counts_and_shape():
@@ -45,9 +51,43 @@ def test_search_one_cpu_smoke(tmp_path):
         def map(self, f, xs):
             return map(f, xs)
     rows = []
-    args = types.SimpleNamespace(minutes=0.15, shapes='straight', candidates=2, polish=1,
+    args = types.SimpleNamespace(minutes=0.15, shapes='straight,redesign', candidates=2, polish=1,
                                  squeeze_seconds=2, tol=0.05, steps=10, apply=False,
                                  portfolio=str(tmp_path))
     first, best = search_one(27, grid(27), args, Pool(), None, np.random.default_rng(2),
                              types.SimpleNamespace(writerow=rows.append), log=lambda s: None)
     assert best <= first
+
+
+def test_new_shapes_build():
+    from squarepak.optimizers.squeeze import to_arrays
+    base = to_arrays(grid(60))
+    for s in ('corner', 'herringbone', 'patch', 'composition', 'redesign'):
+        bp = random_blueprint(np.random.default_rng(5), (s,))
+        a, m = construct(bp, 8.9, 1, tol=0.05, base=base)
+        assert m > 40, (s, m)
+        assert a is not None and np.isfinite(a).all()
+
+
+def test_herringbone_has_both_tilts():
+    bp = Blueprint('herringbone', 45, 25, 2, 0.0, 0.3)
+    _, m = construct(bp, 10.6, 1, tol=0.05)
+    a, _ = construct(bp, 10.6, m, tol=0.05)
+    t = np.degrees(a[:, 2])
+    assert (t > 1).any() and (t < -1).any()
+
+
+def test_redesign_keeps_upright_region():
+    from squarepak.optimizers.band import construct as c
+    from squarepak.optimizers.squeeze import to_arrays
+    base = to_arrays(grid(49))                    # 7x7 grid, side 7
+    bp = Blueprint('redesign', 45, 25, 1, 0.0, 0.8, cx=0.8, cy=0.2, r=1.6)
+    a, m = c(bp, 7.0, 49, tol=0.05, base=base)
+    assert m == 49
+
+
+def test_margin_cap_below_integer():
+    import math
+    best = 18.8228757
+    cap = math.floor(best) + 1 - 1e-3
+    assert cap < 19 and min(best + 0.15, cap) == best + 0.15 and min(best + 0.25, cap) == cap

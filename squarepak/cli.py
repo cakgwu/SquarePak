@@ -307,7 +307,7 @@ def main():
     band.add_argument("--seeds",type=int,default=0,help="the K puzzles with the largest propagated gain (as search-basin --seeds)")
     band.add_argument("--list",action="store_true",help="print the targets and exit")
     band.add_argument("--minutes",type=float,default=15.,help="time budget per puzzle")
-    band.add_argument("--shapes",default="straight,double,v",help="blueprint shapes to draw from: straight, double, v")
+    band.add_argument("--shapes",default="straight,double,corner,herringbone,patch,composition,redesign",help="comma list from: stacks, lframe, straight, double, v, corner, herringbone, patch, composition, redesign")
     band.add_argument("--candidates",type=int,default=30,help="blueprints built per round")
     band.add_argument("--polish",type=int,default=15,help="least-overlapping layouts polished and squeezed per round")
     band.add_argument("--squeeze-seconds",type=float,default=60.,help="squeeze time for each valid layout")
@@ -318,10 +318,26 @@ def main():
     band.add_argument("--seed",type=int,default=0)
     band.add_argument("--watch",action="store_true",help="live window: saved best (left) and the newest layout (right)")
     band.add_argument("--watch-frames",default=None,help="also save each frame as a PNG in this folder")
+    band.add_argument("--lp-seconds",type=float,default=0.,help="angle-class LP polish per valid layout (0 = translation LP only)")
     band.add_argument("--apply",action="store_true")
     band.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     band.add_argument("--output",default="outputs/reports/band.csv")
+    pol = sub.add_parser("polish-angles", help="V2.19 exact fixed-angle LP plus angle-class trials on saved packings; dry run unless --apply")
+    pol.add_argument("--n",help="puzzle or comma list")
+    pol.add_argument("--top-gaps",type=int,default=0)
+    pol.add_argument("--seeds",type=int,default=0)
+    pol.add_argument("--all",action="store_true",help="every saved non-square puzzle")
+    pol.add_argument("--minutes",type=float,default=5.)
+    pol.add_argument("--workers",type=int,default=15)
+    pol.add_argument("--seed",type=int,default=0)
+    pol.add_argument("--apply",action="store_true")
+    pol.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    pol.add_argument("--output",default="outputs/reports/polish_angles.csv")
     args = parser.parse_args()
+    if args.cmd == "polish-angles":
+        from squarepak.optimizers.polish_run import run as run_polish
+        run_polish(args)
+        return
     if args.cmd == "search-band":
         from squarepak.optimizers.band_run import run as run_band
         run_band(args)
@@ -869,14 +885,12 @@ def main():
               f'projected_gain={projected:.9f}, applied={args.apply}, report={report_path}')
         print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "portfolio-report":
-        from squarepak.analysis import write_report
         score_value, rows = write_report(load_portfolio(args.portfolio),args.output,args.max_n)
         print(f"Portfolio report: {args.output}; puzzles={len(rows)}; estimated score={score_value:.9f}")
         for row in sorted(rows,key=lambda r:r["improvement"],reverse=True)[:10]:
             if row["improvement"] > 1e-10:
                 print(f"n={row['n']}: side={row['side']:.9f}, grid saving={row['improvement']:.9f}, source={row['source']}")
     elif args.cmd == "search-portfolio":
-        from squarepak.analysis import write_report
         from squarepak.scoring import contribution,grid_contribution
         import csv, math, time
         if not 1 <= args.start_n <= args.end_n <= 1000: raise ValueError("Invalid puzzle range")

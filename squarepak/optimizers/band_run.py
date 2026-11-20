@@ -1,11 +1,12 @@
 """V2.17 search-band: try new blueprints (tilted bands, V shapes) on chosen puzzles.
 
 For each puzzle n, within --minutes, repeat:
-  1. draw --candidates random blueprints (shape, band angle, square tilt,
-     width, offset, stagger; V vertex and lift; double-band spacing),
-  2. build each one at a comfortable side L_build = best + margin
-     (CPU workers): upright corner blocks around an empty strip, then tilted
-     squares swept into the strip; small overlaps (--tol) are allowed,
+  1. pick one shape from --shapes and draw --candidates blueprints of it
+     (60% mutations of that shape's best so far, the rest fresh),
+  2. build each one at side L_build = best + that shape's current margin,
+     capped just below the next whole number (CPU workers): upright corner
+     blocks per region, then tilted squares swept into the tilted zones;
+     small overlaps (--tol) are allowed,
   3. optionally relax all of them together on the GPU (--backend gpu),
   4. send the --polish least-overlapping layouts to the CPU workers: float64
      solve at L_build, exact validation, then a squeeze (bisection on the side)
@@ -26,28 +27,33 @@ from pathlib import Path
 import numpy as np
 
 from squarepak.geometry.core import enclosing_side
-from squarepak.optimizers.band import SHAPES, construct, mutate, random_blueprint
+from squarepak.optimizers.band import DEFAULT_SHAPES, SHAPES, construct, mutate, random_blueprint
 from squarepak.optimizers.basin import EPS, load_reference, top_gaps
 from squarepak.optimizers.squeeze import from_arrays, solve_at, squeeze, to_arrays
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.validation.checks import validate
 
-MARGINS = (0.02, 0.04, 0.06, 0.10, 0.15, 0.25)
+# Side margins tried when building a layout. Each shape keeps its own position on
+# this ladder: up one step when no layout held n squares, down one when some
+# became valid. The build side is always capped just below the next whole number:
+# at or above it a plain grid already fits, so the layout could never beat it.
+MARGINS = (0.0, 0.005, 0.01, 0.02, 0.04, 0.06, 0.10, 0.15)
+START = {'redesign': 1}             # other shapes start at index 3 (0.02)
 
 
 def build_worker(args):
-    bp, L, n, tol = args
+    bp, L, n, tol, base = args
     try:
-        a, m = construct(bp, L, n, tol)
+        a, m = construct(bp, L, n, tol, base=base)
     except Exception:
         return None, 0, bp
     return a, m, bp
 
 
 def finish_worker(args):
-    """Polish a layout at L, validate exactly, then squeeze. Returns (side, array) or None."""
-    a, L, seconds, seed = args
+    """Polish a layout at L, validate exactly, squeeze, then LP-polish. Returns (side, array) or None."""
+    a, L, seconds, seed, lp_seconds = (tuple(args) + (0.0,))[:5]
     sol = solve_at(a, L, eps=EPS, max_chunks=25)
     if sol is None:
         return None
@@ -59,7 +65,22 @@ def finish_worker(args):
         r = squeeze(p, time_limit=seconds, seed=seed)
         if r.packing is not None and r.best_side < side and validate(r.packing, 0.0).valid:
             p, side = r.packing, r.best_side
-    return side, to_arrays(p)
+    arr = to_arrays(p)
+    try:                                           # V2.19: exact fixed-angle LP finish
+        from squarepak.optimizers.lp_polish import lp_solve, polish
+        if lp_seconds > 0:
+            cand, Lc = polish(arr, seconds=lp_seconds, rng=np.random.default_rng(seed))
+        else:
+            out = lp_solve(arr[:, :2], arr[:, 2])
+            cand, Lc = (np.column_stack([out[0], arr[:, 2]]), out[1]) if out else (arr, math.inf)
+        if Lc < side - 1e-12:
+            q = from_arrays(cand, 'band')
+            v = validate(q, tolerance=0.0)
+            if v.valid and v.side < side:
+                p, side, arr = q, v.side, cand
+    except Exception:
+        pass
+    return side, arr
 
 
 def _energy(a, L):
@@ -74,32 +95,40 @@ def search_one(n, start, args, pool, relaxer, rng, writer, viewer=None, log=prin
     best_a = to_arrays(start)
     t0 = time.time()
     t_end = t0 + args.minutes * 60
-    shapes = tuple(s for s in args.shapes.split(',') if s in SHAPES) or SHAPES
+    shapes = tuple(s for s in args.shapes.split(',') if s in SHAPES) or DEFAULT_SHAPES
     rounds = built = finished = 0
     top_found = math.inf
-    archive: list[tuple[float, int, object]] = []      # (score, tiebreak, blueprint): best layouts so far
+    archive: dict[str, list] = {s: [] for s in shapes}      # per shape: (score, tiebreak, blueprint)
+    step = {s: START.get(s, 3) for s in shapes}
+    shape_best = {s: math.inf for s in shapes}
+    cap = math.floor(best_L) + 1 - 1e-3
     log(f'n={n}: start {best_L:.9f}; {args.minutes:g} min; shapes {",".join(shapes)}; '
         f'{args.candidates} blueprints and {args.polish} polishes per round')
     while time.time() < t_end - 5:
         rounds += 1
-        margin = float(rng.choice(MARGINS))
-        L = best_L + margin
+        shape = str(rng.choice(shapes))
+        margin = MARGINS[step[shape]]
+        L = min(best_L + margin, cap)
+        arch = archive[shape]
         bps = []
         for _ in range(args.candidates):
-            if archive and rng.random() < 0.6:          # exploit: mutate one of the best so far
-                bps.append(mutate(archive[int(rng.integers(len(archive)))][2], rng))
+            if arch and rng.random() < 0.6:              # exploit: mutate one of the best so far
+                bps.append(mutate(arch[int(rng.integers(len(arch)))][2], rng))
             else:
-                bps.append(random_blueprint(rng, shapes))
-        out = list(pool.map(build_worker, [(bp, L, n, args.tol) for bp in bps]))
+                bps.append(random_blueprint(rng, (shape,)))
+        base = best_a if shape == 'redesign' else None
+        out = list(pool.map(build_worker, [(bp, L, n, args.tol, base) for bp in bps]))
         for a, m, bp in out:                            # archive by squares held (more is better)
             if m:
-                archive.append((-(m - n), rounds * 1000 + len(archive), bp))
-        archive.sort(key=lambda x: x[:2])
-        del archive[12:]
+                arch.append((-(m - n), rounds * 1000 + len(arch), bp))
+        arch.sort(key=lambda x: x[:2])
+        del arch[12:]
         made = [r for r in out if r[0] is not None]
         built += len(made)
         if not made:
-            log(f'  n={n} round {rounds}: no blueprint held {n} squares at side {L:.4f}')
+            step[shape] = min(step[shape] + 1, len(MARGINS) - 1)
+            log(f'  n={n} round {rounds} [{shape}]: no blueprint held {n} squares at side {L:.4f} '
+                f'(best + {L - best_L:.3f}); next {shape} round tries + {MARGINS[step[shape]]}')
             continue
         layouts = np.stack([m[0] for m in made])
         if relaxer is not None:
@@ -109,18 +138,22 @@ def search_one(n, start, args, pool, relaxer, rng, writer, viewer=None, log=prin
         if viewer is not None:
             k = int(order[0])
             viewer.update(n, rounds, best_a, best_L, layouts[k], L, made[k][2].label(), -margin,
-                          note=f'round {rounds}: new layout at side {L:.4f} (best + {margin})\n{made[k][2].label()}')
+                          note=f'round {rounds}: new layout at side {L:.4f} (best + {L - best_L:.3f})\n{made[k][2].label()}')
         left = t_end - time.time()
         secs = max(0.0, min(args.squeeze_seconds, left - 5))
-        jobs = [(layouts[k], L, secs, int(rng.integers(1 << 30))) for k in order]
+        jobs = [(layouts[k], L, secs, int(rng.integers(1 << 30)), getattr(args, 'lp_seconds', 0.0)) for k in order]
         res = list(pool.map(finish_worker, jobs))
-        finished += sum(r is not None for r in res)
+        valid = sum(r is not None for r in res)
+        finished += valid
+        if valid:
+            step[shape] = max(step[shape] - 1, 0)
         for r, k in zip(res, order):
             if r is None:
                 continue
             side, arr = r
             top_found = min(top_found, side)
-            archive.insert(0, (-1e9 + side, rounds, made[k][2]))   # valid layouts lead the archive
+            shape_best[shape] = min(shape_best[shape], side)
+            arch.insert(0, (-1e9 + side, rounds, made[k][2]))      # valid layouts lead the archive
             if side < best_L - 1e-9:
                 p = from_arrays(arr, f'band-{n}|{made[k][2].label()}')
                 if not validate(p, 0.0).valid:
@@ -130,16 +163,19 @@ def search_one(n, start, args, pool, relaxer, rng, writer, viewer=None, log=prin
                 log(f'  n={n} round {rounds}: {best_L:.9f} -> {side:.9f} (+{gain:.6f}) via '
                     f'{made[k][2].label()}{" saved" if saved else ""}')
                 writer.writerow([n, f'{best_L:.12f}', f'{side:.12f}', f'{gain:.12f}', made[k][2].label(),
-                                 margin, rounds, f'{time.time() - t0:.0f}'])
+                                 f'{L - best_L:.4f}', rounds, f'{time.time() - t0:.0f}'])
                 best_p, best_L, best_a = p, side, arr
+                cap = math.floor(best_L) + 1 - 1e-3
                 if viewer is not None:
                     viewer.update(n, rounds, best_a, best_L, None, L, '', 0, improved=True)
-        log(f'  n={n} round {rounds}: {len(made)}/{len(bps)} blueprints held {n} squares at {L:.4f}; '
+        log(f'  n={n} round {rounds} [{shape}]: {len(made)}/{len(bps)} blueprints held {n} squares at {L:.4f}; '
             f'{sum(r is not None for r in res)}/{len(jobs)} became valid; best of this run so far '
             f'{top_found:.6f} vs saved {best_L:.6f}; {max(0, t_end - time.time()) / 60:.1f} min left')
     total = (first_L - best_L) / math.sqrt(n)
     log(f'n={n}: done after {rounds} rounds ({built} layouts, {finished} valid); '
         f'{first_L:.9f} -> {best_L:.9f} (+{total:.6f}); best new-layout side {top_found:.6f}')
+    log('  best side by shape: ' + ', '.join(f'{s} {v:.6f}' if v < math.inf else f'{s} none valid'
+                                            for s, v in sorted(shape_best.items(), key=lambda kv: kv[1])))
     return first_L, best_L
 
 
