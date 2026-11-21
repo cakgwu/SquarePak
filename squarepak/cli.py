@@ -313,6 +313,27 @@ def main():
     basin.add_argument("--watch",action="store_true",help="open a live window showing the best packing and the current trial")
     basin.add_argument("--watch-every",type=int,default=1,help="redraw every K rounds (improvements always redraw)")
     basin.add_argument("--watch-frames",default=None,help="also save each drawn frame as a PNG in this folder")
+    ins = sub.add_parser("search-insert", help="V2.20 add one square at a time to the best packing of each band, at a side just under the grid; dry run unless --apply")
+    ins.add_argument("--bands",default=None,help="box sides m to work on, e.g. 30 or 25-31 or 20,25,30 (default 32 down to 13)")
+    ins.add_argument("--n",default=None,help="instead of bands: these puzzles, each built from the saved n-1 (e.g. 876 or 876-880)")
+    ins.add_argument("--list",action="store_true",help="print each band's frontier and next target, then exit")
+    ins.add_argument("--gap",type=float,default=1e-3,help="target side = current side of n minus this")
+    ins.add_argument("--minutes",type=float,default=10.,help="time allowed to fit each new square")
+    ins.add_argument("--max-adds",type=int,default=100,help="most squares added per band")
+    ins.add_argument("--backend",choices=["gpu","cpu"],default="gpu")
+    ins.add_argument("--batch",type=int,default=128,help="copies relaxed together on the GPU")
+    ins.add_argument("--polish",type=int,default=15,help="lowest-energy copies polished on the CPU each round")
+    ins.add_argument("--steps",type=int,default=2000,help="Adam steps per GPU relax")
+    ins.add_argument("--squeeze-seconds",type=float,default=30.,help="side squeeze after each successful insert")
+    ins.add_argument("--workers",type=int,default=15)
+    ins.add_argument("--seed",type=int,default=0)
+    ins.add_argument("--log-every",type=int,default=5,help="print a progress line every K rounds")
+    ins.add_argument("--apply",action="store_true")
+    ins.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    ins.add_argument("--output",default="outputs/reports/insert.csv")
+    ins.add_argument("--watch",action="store_true",help="live window: the parent, and the copy closest to fitting with the new square in orange")
+    ins.add_argument("--watch-steps",type=int,default=100,help="with --watch, redraw every K Adam steps")
+    ins.add_argument("--watch-frames",default=None,help="also save each drawn frame as a PNG in this folder")
     band = sub.add_parser("search-band", help="V2.17 new layouts from tilted-band and V-shaped blueprints; dry run unless --apply")
     band.add_argument("--n",help="puzzle or comma list, e.g. 335 or 335,592")
     band.add_argument("--top-gaps",type=int,default=0,help="the K puzzles furthest behind the best known")
@@ -359,6 +380,10 @@ def main():
     if args.cmd == "search-band":
         from squarepak.optimizers.band_run import run as run_band
         run_band(args)
+        return
+    if args.cmd == "search-insert":
+        from squarepak.optimizers.insert import run as run_insert
+        run_insert(args)
         return
     if args.cmd == "search-basin":
         from squarepak.optimizers.basin import run as run_basin

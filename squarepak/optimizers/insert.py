@@ -1,0 +1,382 @@
+"""V2.20 search-insert: grow a packing by one square at a fixed side.
+
+Every other search in SquarePak starts from a packing of n and shrinks its side.
+For the puzzles still at the plain grid (side m = ceil(sqrt(n))) there is nothing
+to shrink. search-insert works the other way round, band by band:
+
+  1. In the band of side m (n from (m-1)^2 + 1 to m^2 - 1), the frontier N is the
+     largest n whose saved side is below m. Its packing is the parent.
+  2. Target n = N + 1 at a fixed side L_t = (current side of n) - --gap, just under m.
+     Skip n if the Karakus (2026) lower bound
+         s(n) >= 1/2 + sqrt(n - floor(sqrt n) + 1/4)
+     says side L_t is impossible.
+  3. Make a batch of copies of the parent in an L_t box (either spread evenly or
+     left in its corner) with one extra square dropped into one of the emptiest
+     spots, some with the neighbours of that spot shaken loose.
+  4. Relax the batch at side L_t (GPU Adam, or the CPU only with --backend cpu),
+     then polish the lowest-energy copies in float64 on the CPU workers
+     (squeeze.solve_at, inflated squares) and check them with the exact validator.
+  5. If a copy fits: n is now below the grid. Squeeze its side down for a while,
+     save it (--apply), make it the parent and try N + 2, and so on up the band.
+
+--watch shows the parent on the left and, on the right, the copy currently
+closest to fitting, with the new square in orange, while the relax runs.
+"""
+from __future__ import annotations
+
+import csv
+import math
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from squarepak.geometry.core import enclosing_side
+from squarepak.optimizers.basin_core import perturb, polish_worker
+from squarepak.optimizers.squeeze import (PAIR_RADIUS, _bbox, _fit_into, _pairs, energy_grad, from_arrays,
+                                          squeeze, to_arrays)
+from squarepak.packing.grid import grid
+from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.validation.checks import validate
+
+EPS = 2e-7
+QUARTER = math.pi / 4
+
+
+# --------------------------------------------------------------------------- bounds and targets
+
+def karakus_bound(n: int) -> float:
+    """Lower bound on s(n) for non-square n >= 8 (Karakus 2026); sqrt(n) otherwise."""
+    r = math.isqrt(n)
+    if r * r == n or n < 8:
+        return math.sqrt(n)
+    return 0.5 + math.sqrt(n - r + 0.25)
+
+
+def side_of(port, n: int) -> float:
+    return enclosing_side(port[n]) if n in port else float(math.ceil(math.sqrt(n)))
+
+
+def frontier(port, m: int) -> int:
+    """Largest n in the band of side m whose saved side is below m (or (m-1)^2)."""
+    lo, hi = (m - 1) ** 2, m * m - 1
+    best = lo
+    for n in range(lo + 1, hi + 1):
+        if n in port and side_of(port, n) < m - 1e-9:
+            best = n
+    return best
+
+
+def band_rows(port, bands, gap: float):
+    """One row per band: frontier, parent side, next n and its room under the Karakus bound."""
+    rows = []
+    for m in bands:
+        N = frontier(port, m)
+        n = N + 1
+        if n >= m * m or n > 1000:
+            continue
+        cur = side_of(port, n)
+        Lt = cur - gap
+        rows.append(dict(m=m, frontier=N, parent_side=side_of(port, N) if N > 1 else 1.0, n=n,
+                         current=cur, target=Lt, room=Lt - karakus_bound(n),
+                         free=Lt * Lt - n))
+    return rows
+
+
+def print_bands(rows) -> None:
+    print(' band m | frontier N | parent side   | next n | target side   | room (Karakus) | free area')
+    for r in rows:
+        print(f'   {r["m"]:4d} | {r["frontier"]:10d} | {r["parent_side"]:13.9f} | {r["n"]:6d} | '
+              f'{r["target"]:13.9f} | {r["room"]:14.4f} | {r["free"]:9.2f}')
+
+
+def parse_bands(text: str) -> list[int]:
+    out = []
+    for part in str(text).split(','):
+        part = part.strip()
+        if not part:
+            continue
+        if '-' in part:
+            a, b = part.split('-', 1)
+            out.extend(range(int(a), int(b) + 1))
+        else:
+            out.append(int(part))
+    return out
+
+
+# --------------------------------------------------------------------------- building trial copies
+
+def empty_spots(a: np.ndarray, L: float, count: int, res: float = 0.1) -> list[tuple[np.ndarray, float]]:
+    """The `count` emptiest points of the [0, L]^2 box (far from every centre), at least 1 apart."""
+    g = np.arange(0.5, L - 0.5 + 1e-9, res)
+    if len(g) == 0:
+        g = np.array([L / 2])
+    gx, gy = np.meshgrid(g, g)
+    pts = np.column_stack([gx.ravel(), gy.ravel()])
+    dist, _ = cKDTree(a[:, :2]).query(pts)
+    out: list[tuple[np.ndarray, float]] = []
+    for k in np.argsort(-dist):
+        q = pts[k]
+        if all(np.hypot(*(q - o)) >= 1.0 for o, _ in out):
+            out.append((q, float(dist[k])))
+        if len(out) >= count:
+            break
+    return out
+
+
+def _placed(parent: np.ndarray, L: float, mode: str) -> np.ndarray:
+    """The parent inside an L box: spread evenly (scaled about the centre) or left in its corner."""
+    if mode == 'spread':
+        return _fit_into(parent, L)
+    b = parent.copy()
+    xmin, ymin, _, _ = _bbox(b)
+    b[:, 0] -= xmin
+    b[:, 1] -= ymin
+    return b
+
+
+def make_insert_batch(parent: np.ndarray, L: float, B: int, rng) -> tuple[np.ndarray, list[str]]:
+    """B copies of parent + 1 square at side L. The new square is always the last row."""
+    n1 = len(parent) + 1
+    bases = {m: _placed(parent, L, m) for m in ('spread', 'corner')}
+    spots = {m: empty_spots(bases[m], L, max(8, B // 2)) for m in bases}
+    Zs = np.empty((B, n1, 3))
+    names = []
+    for k in range(B):
+        mode = 'spread' if rng.random() < 0.6 else 'corner'
+        base, sp = bases[mode], spots[mode]
+        # Prefer the emptiest spots, but keep some variety.
+        w = np.array([d for _, d in sp]) ** 4
+        q, _ = sp[int(rng.choice(len(sp), p=w / w.sum()))]
+        q = q + rng.normal(0, 0.05, 2)
+        near = cKDTree(base[:, :2]).query(q)[1]
+        r = rng.random()
+        ang = 0.0 if r < 0.35 else (QUARTER if r < 0.5 else
+                                   (base[near, 2] if r < 0.75 else rng.uniform(-QUARTER, QUARTER)))
+        a = np.vstack([base, [q[0], q[1], ang]])
+        tag = [mode]
+        if rng.random() < 0.5:
+            # Shake the neighbours of the spot loose so the relax can reorganise them.
+            d = np.hypot(a[:-1, 0] - q[0], a[:-1, 1] - q[1])
+            idx = np.nonzero(d < rng.uniform(1.5, 3.5))[0]
+            a[idx, :2] += rng.normal(0, 0.08, (len(idx), 2))
+            a[idx, 2] += rng.normal(0, 0.08, len(idx))
+            tag.append('shake')
+        if rng.random() < 0.2:
+            body, mv = perturb(a[:-1], rng, moves=('jitter', 'region', 'rotate_block'))
+            a[:-1] = body
+            tag.append(mv)
+        a[:, 0] = np.clip(a[:, 0], 0.5, L - 0.5)
+        a[:, 1] = np.clip(a[:, 1], 0.5, L - 0.5)
+        Zs[k] = a
+        names.append('+'.join(tag))
+    return Zs, names
+
+
+# --------------------------------------------------------------------------- CPU relax (worker processes)
+
+def cpu_relax_worker(args):
+    """The same relax as the GPU one (Adam, cosine learning rate, penalty energy) on one copy,
+    in float64 on a CPU worker. args = (array, L, h0, steps[, lr0, lr_min, refresh])."""
+    a, L, h0, steps = args[:4]
+    lr0, lr_min, refresh = (tuple(args[4:7]) + (0.02, 2e-5, 250)[len(args[4:7]):])
+    a = np.asarray(a, float)
+    n = len(a)
+    z = a.T.ravel().copy()
+    m = np.zeros_like(z)
+    v = np.zeros_like(z)
+    b1, b2 = 0.9, 0.999
+    pairs = _pairs(a, PAIR_RADIUS)
+    e = math.inf
+    for k in range(steps):
+        if k and k % refresh == 0:
+            pairs = _pairs(z.reshape(3, n).T, PAIR_RADIUS)
+        e, g = energy_grad(z, n, L, pairs, h0)
+        if e < 1e-20:
+            break
+        lr = lr_min + 0.5 * (lr0 - lr_min) * (1 + math.cos(math.pi * k / steps))
+        m = b1 * m + (1 - b1) * g
+        v = b2 * v + (1 - b2) * g * g
+        mh = m / (1 - b1 ** (k + 1))
+        vh = v / (1 - b2 ** (k + 1))
+        z = z - lr * mh / (np.sqrt(vh) + 1e-12)
+    a = z.reshape(3, n).T.copy()
+    e, _ = energy_grad(z, n, L, _pairs(a, PAIR_RADIUS), h0)
+    return a, e
+
+
+# --------------------------------------------------------------------------- one target
+
+def _valid(sol: np.ndarray, source: str):
+    p = from_arrays(sol, source)
+    v = validate(p, tolerance=0.0)
+    return (p, v.side) if v.valid else (None, math.inf)
+
+
+def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng, log=print,
+               viewer=None, header: str = ''):
+    """Search for a packing of n = len(parent) + 1 squares at side L_t within --minutes.
+
+    Returns (packing, side, move, rounds) or (None, inf, '', rounds)."""
+    t_end = time.time() + args.minutes * 60
+    rounds = tried = 0
+    best_E = math.inf
+    parent_side = max(_bbox(parent)[2] - _bbox(parent)[0], _bbox(parent)[3] - _bbox(parent)[1])
+    left_title = f'parent: n={n - 1}, side {parent_side:.9f}'
+    while time.time() < t_end:
+        rounds += 1
+        if relaxer is not None:
+            Zs, names = make_insert_batch(parent, L_t, args.batch, rng)
+            cb = None
+            if viewer is not None:
+                def cb(step, Z, E, _r=rounds):
+                    k = int(np.argmin(E))
+                    viewer.update(n, _r, parent, parent_side, Z[k], L_t, names[k], 0.0, force=True,
+                                  highlight=[n - 1], left_title=left_title,
+                                  heading=f'{header}adding square {n} at side {L_t:.6f}  '
+                                          f'(round {_r}, Adam step {step}, best copy energy {E[k]:.2e})',
+                                  note=f'closest copy, moves: {names[k]}\n'
+                                       f'orange: the new square; red: still overlapping')
+            Z, E = relaxer.relax(Zs, L_t, 0.5 * (1 + EPS), steps=args.steps, callback=cb,
+                                 every=args.watch_steps)
+            order = [k for k in np.argsort(E)[:args.polish] if np.isfinite(E[k])]
+            cands = [(Z[k], names[k]) for k in order]
+            best_E = min(best_E, float(E[order[0]])) if order else best_E
+        else:
+            Zs, names = make_insert_batch(parent, L_t, args.batch, rng)
+            res = list(pool.map(cpu_relax_worker, [(z, L_t, 0.5 * (1 + EPS), args.steps) for z in Zs]))
+            E = np.array([e for _, e in res])
+            order = [k for k in np.argsort(E)[:args.polish] if np.isfinite(E[k])]
+            cands = [(res[k][0], names[k]) for k in order]
+            best_E = min(best_E, float(E[order[0]])) if order else best_E
+        if viewer is not None and cands:
+            viewer.update(n, rounds, parent, parent_side, cands[0][0], L_t, cands[0][1], 0.0, force=True,
+                          highlight=[n - 1], left_title=left_title,
+                          heading=f'{header}adding square {n}: round {rounds}, float64 polish of '
+                                  f'{len(cands)} copies',
+                          note=f'lowest-energy copy after the relax, moves: {cands[0][1]}\norange: the new square; red: still overlapping')
+        tried += len(cands)
+        sols = list(pool.map(polish_worker, [(c, L_t, EPS) for c, _ in cands]))
+        for sol, (_, nm) in zip(sols, cands):
+            if sol is None:
+                continue
+            p, side = _valid(sol, f'insert-{n}|{nm}')
+            if p is not None and side <= L_t + 1e-12:
+                if viewer is not None:
+                    viewer.update(n, rounds, parent, parent_side, to_arrays(p), side, nm, 0.0,
+                                  improved=True, highlight=[n - 1], left_title=left_title,
+                                  heading=f'{header}square {n} fits! side {side:.9f}',
+                                  note=f'valid packing of {n} squares, side {side:.9f}')
+                return p, side, nm, rounds
+        if rounds % args.log_every == 0:
+            left = max(0.0, t_end - time.time())
+            log(f'  n={n}: round {rounds}: no fit yet; {tried} copies polished; '
+                f'lowest relaxed energy {best_E:.2e}; {left / 60:.1f} min left')
+    return None, math.inf, '', rounds
+
+
+# --------------------------------------------------------------------------- driver
+
+def run(args) -> None:
+    port = load_portfolio(args.portfolio)
+    if args.n:
+        targets = [('n', int(x)) for x in parse_bands(args.n)]
+    else:
+        bands = parse_bands(args.bands) if args.bands else list(range(32, 12, -1))
+        rows = band_rows(port, bands, args.gap)
+        if args.list:
+            print_bands(rows)
+            raise SystemExit(0)
+        targets = [('band', r['m']) for r in rows]
+    if not targets:
+        raise SystemExit('Nothing to search: give --bands (e.g. 25-31) or --n')
+
+    relaxer = None
+    if args.backend == 'gpu':
+        from squarepak.optimizers.basin_tf import Relaxer, setup_gpu
+        if not setup_gpu():
+            print('WARNING: TensorFlow sees no GPU; the gpu backend will run on the CPU (slow). '
+                  'Use --backend cpu, or check search-basin --self-test.', flush=True)
+        relaxer = Relaxer()
+    print(f'search-insert: {len(targets)} target(s); gap {args.gap:g}; {args.minutes:g} min per square; '
+          f'backend {args.backend}; batch {args.batch}; {args.workers} CPU workers; '
+          f'{"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
+
+    viewer = None
+    if args.watch:
+        from squarepak.visualization.live import LiveView
+        viewer = LiveView(every=1, save_dir=args.watch_frames, title='SquarePak search-insert')
+    rng = np.random.default_rng(args.seed)
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    total = 0.0
+    added = 0
+    with out.open('w', newline='', encoding='utf-8') as fh, \
+            ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        w = csv.writer(fh)
+        w.writerow(['n', 'band', 'parent_n', 'parent_side', 'old_side', 'new_side', 'score_gain',
+                    'move', 'rounds', 'seconds'])
+        for kind, val in targets:
+            if kind == 'band':
+                m = val
+                n = frontier(port, m) + 1
+                last = min(m * m - 1, 1000)
+            else:
+                n = val
+                m = math.isqrt(n - 1) + 1
+                last = n
+            adds = 0
+            while n <= last and adds < args.max_adds:
+                if math.isqrt(n) ** 2 == n:
+                    break
+                cur = side_of(port, n)
+                L_t = cur - args.gap
+                bound = karakus_bound(n)
+                if L_t <= bound:
+                    print(f'n={n}: side {L_t:.6f} is below the Karakus bound {bound:.6f}; '
+                          f'stopping band {m}', flush=True)
+                    break
+                pn = n - 1
+                parent_p = port.get(pn, grid(pn))
+                parent_side = enclosing_side(parent_p)
+                if parent_side >= L_t - 1e-9:
+                    print(f'n={n}: parent n={pn} has side {parent_side:.9f}, not below the target '
+                          f'{L_t:.9f}; nothing to add into', flush=True)
+                    break
+                header = f'band {m}: ' if kind == 'band' else ''
+                print(f'n={n} (band {m}): adding one square to n={pn} (side {parent_side:.9f}) '
+                      f'at side {L_t:.9f}; current side {cur:.9f}', flush=True)
+                t0 = time.time()
+                p, side, nm, rounds = try_insert(n, to_arrays(parent_p), L_t, args, pool, relaxer, rng,
+                                                 log=lambda s: print(s, flush=True), viewer=viewer,
+                                                 header=header)
+                if p is None:
+                    print(f'n={n}: no fit in {args.minutes:g} min ({rounds} rounds); '
+                          + ('next band' if kind == 'band' else 'done'), flush=True)
+                    break
+                if args.squeeze_seconds > 0:
+                    r = squeeze(p, time_limit=args.squeeze_seconds, seed=int(rng.integers(1 << 30)))
+                    if r.packing is not None and r.best_side < side - 1e-12 and validate(r.packing, 0.0).valid:
+                        p, side = r.packing, r.best_side
+                gain = (cur - side) / math.sqrt(n)
+                saved = bool(save_best(p, args.portfolio)) if args.apply else False
+                port[n] = p
+                total += gain
+                added += 1
+                adds += 1
+                print(f'  n={n}: {cur:.9f} -> {side:.9f} (+{gain:.6f}) after {rounds} round(s), '
+                      f'{time.time() - t0:.0f}s, via {nm}{"; saved" if saved else ""}', flush=True)
+                w.writerow([n, m, pn, f'{parent_side:.12f}', f'{cur:.12f}', f'{side:.12f}',
+                            f'{gain:.12f}', nm, rounds, f'{time.time() - t0:.0f}'])
+                fh.flush()
+                n += 1
+    print(f'search-insert done: {added} square(s) added; total gain {total:.6f}; report {out}'
+          + ('' if args.apply else ' (dry run: nothing saved)'), flush=True)
+    if added and args.apply:
+        print('Next: python -m squarepak polish-angles --n <the new n> --apply, then search-extend --apply, '
+              'export and certify --fix.', flush=True)
+    if viewer is not None:
+        print('Close the plot window to exit.', flush=True)
+        viewer.hold()

@@ -24,17 +24,17 @@ def _corners(a: np.ndarray) -> np.ndarray:
 
 
 class LiveView:
-    def __init__(self, every: int = 1, save_dir: str | None = None):
+    def __init__(self, every: int = 1, save_dir: str | None = None, title: str = 'SquarePak search-basin'):
         import matplotlib.pyplot as plt
         from matplotlib.collections import PolyCollection
         self.plt, self.PC = plt, PolyCollection
         self.every, self.save_dir, self.frame = max(1, every), save_dir, 0
         plt.ion()
         self.fig, self.ax = plt.subplots(1, 2, figsize=(13, 6.8))
-        self.fig.canvas.manager.set_window_title('SquarePak search-basin')
+        self.fig.canvas.manager.set_window_title(title)
         self.history: list[float] = []
 
-    def _panel(self, ax, a, L, title, colour_overlap):
+    def _panel(self, ax, a, L, title, colour_overlap, highlight=None):
         ax.clear()
         a = np.asarray(a, float)
         polys = _corners(a)
@@ -47,25 +47,36 @@ class LiveView:
             title += f'\n{bad} of {len(a)} squares still overlapping (max depth {v.max():.2e})'
         else:
             faces = [(0.11, 0.62, 0.46, 0.8)] * len(a)
+        if highlight is not None:
+            faces = list(faces)
+            for i in np.atleast_1d(highlight):
+                faces[int(i)] = (1.0, 0.6, 0.0, 0.95)          # the square being worked in: orange
         ax.add_collection(self.PC(polys, facecolors=faces, edgecolors='#19324d', linewidths=0.4))
+        if highlight is not None:
+            hp = polys[np.atleast_1d(highlight).astype(int)]
+            ax.add_collection(self.PC(hp, facecolors='none', edgecolors='black', linewidths=1.8))
         ax.add_patch(self.plt.Rectangle((0, 0), L, L, fill=False, edgecolor='black', linewidth=1.4))
         pad = 0.03 * L + 0.3
         ax.set_xlim(-pad, L + pad); ax.set_ylim(-pad, L + pad)
         ax.set_aspect('equal'); ax.axis('off')
         ax.set_title(title, fontsize=10)
 
-    def update(self, n, rnd, best_a, best_L, trial_a, L_try, move, delta, improved=False, note=None):
-        if rnd % self.every and not improved:
+    def update(self, n, rnd, best_a, best_L, trial_a, L_try, move, delta, improved=False, note=None,
+               highlight=None, left_title=None, heading=None, force=False):
+        if rnd % self.every and not improved and not force:
             return
         b = np.asarray(best_a, float).copy()
         ext = H * (np.abs(np.cos(b[:, 2])) + np.abs(np.sin(b[:, 2])))
         b[:, 0] -= (b[:, 0] - ext).min(); b[:, 1] -= (b[:, 1] - ext).min()
         self._panel(self.ax[0], b, best_L,
-                    f'n={n}  best side {best_L:.9f}  (score term {best_L / math.sqrt(n) - 1:.6f})', False)
+                    left_title or f'n={n}  best side {best_L:.9f}  (score term {best_L / math.sqrt(n) - 1:.6f})',
+                    False)
         if trial_a is not None:
             self._panel(self.ax[1], trial_a, L_try,
-                        note or f'round {rnd}: trial at side {L_try:.6f} (best - {delta})\nmoves: {move}', True)
-        self.fig.suptitle('Improved!' if improved else 'Searching...  (left: saved best, right: current trial)',
+                        note or f'round {rnd}: trial at side {L_try:.6f} (best - {delta})\nmoves: {move}', True,
+                        highlight=highlight)
+        self.fig.suptitle(heading or ('Improved!' if improved else
+                                      'Searching...  (left: saved best, right: current trial)'),
                           color='green' if improved else 'black')
         self.fig.canvas.draw_idle()
         self.plt.pause(0.001)

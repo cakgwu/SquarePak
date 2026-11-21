@@ -109,7 +109,10 @@ class Relaxer:
         self.np_dtype = np.float32 if dtype == tf.float32 else np.float64
 
     def relax(self, Zs: np.ndarray, L: float, h0: float, steps: int = 1500,
-              lr0: float = 0.02, lr_min: float = 2e-5, refresh: int = 250):
+              lr0: float = 0.02, lr_min: float = 2e-5, refresh: int = 250,
+              callback=None, every: int = 100):
+        """callback(step, Z, E), if given, is called every `every` steps with NumPy copies
+        of the positions and the per-copy energies (used by search-insert --watch)."""
         step = _step_fn(h0, self.dtype)
         B = len(Zs)
         Z = tf.constant(Zs, self.dtype)
@@ -126,6 +129,8 @@ class Relaxer:
             lr = lr_min + 0.5 * (lr0 - lr_min) * (1 + math.cos(math.pi * k / steps))
             Z, m, v, E = step(Z, m, v, pit, pjt, mt, Lt,
                               tf.constant(lr, self.dtype), tf.constant(k + 1, self.dtype))
+            if callback is not None and k % max(1, every) == 0:
+                callback(k, Z.numpy().astype(np.float64), E.numpy().astype(np.float64))
         # Final energies on the final positions (E above is from before the last move).
         pi, pj, mask, _ = padded_pairs(Z.numpy().astype(float), size=width)
         Ef = batched_energy(TFOps, Z, tf.constant(pi), tf.constant(pj), tf.constant(mask, self.dtype), Lt, h0)

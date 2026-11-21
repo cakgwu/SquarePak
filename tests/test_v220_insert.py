@@ -1,0 +1,107 @@
+import math
+import sys
+import types
+
+import numpy as np
+
+from squarepak.geometry.core import enclosing_side
+from squarepak.optimizers import insert as ins
+from squarepak.optimizers.basin_core import NumpyOps, batched_energy, padded_pairs
+from squarepak.packing.grid import grid
+from squarepak.portfolio.store import load_portfolio, save_best
+
+
+def _args(tmp_path, **kw):
+    a = dict(n=None, bands=None, list=False, gap=1e-3, minutes=0.5, max_adds=3, backend='cpu', batch=8,
+             polish=8, steps=600, squeeze_seconds=2, workers=2, seed=1, log_every=1, apply=True,
+             portfolio=str(tmp_path / 'port'), output=str(tmp_path / 'o.csv'), watch=False,
+             watch_steps=50, watch_frames=None)
+    a.update(kw)
+    return types.SimpleNamespace(**a)
+
+
+def test_karakus_bound():
+    assert ins.karakus_bound(16) == 4.0
+    assert abs(ins.karakus_bound(899) - (0.5 + math.sqrt(899 - 29 + 0.25))) < 1e-12
+    for k in range(4, 32):                       # s(k^2 - 1) = k: the bound is k there
+        assert abs(ins.karakus_bound(k * k - 1) - k) < 1e-12
+
+
+def test_frontier_and_bands(tmp_path):
+    for n in (4, 9):
+        save_best(grid(n), str(tmp_path / 'port'))
+    port = load_portfolio(str(tmp_path / 'port'))
+    assert ins.frontier(port, 4) == 9            # nothing below side 4 yet: frontier is 3^2
+    rows = ins.band_rows(port, [4], 0.01)
+    assert rows[0]['n'] == 10 and abs(rows[0]['target'] - 3.99) < 1e-12 and rows[0]['room'] > 0
+
+
+def test_insert_batch_shape():
+    rng = np.random.default_rng(0)
+    from squarepak.optimizers.squeeze import to_arrays
+    parent = to_arrays(grid(9))
+    Z, names = ins.make_insert_batch(parent, 3.9, 6, rng)
+    assert Z.shape == (6, 10, 3) and len(names) == 6
+    assert (Z[:, :, :2] >= 0.5 - 1e-12).all() and (Z[:, :, :2] <= 3.4 + 1e-12).all()
+
+
+def test_cpu_relax_reduces_energy():
+    from squarepak.optimizers.squeeze import to_arrays
+    rng = np.random.default_rng(0)
+    Z, _ = ins.make_insert_batch(to_arrays(grid(4)), 2.75, 1, rng)
+    h0 = 0.5
+    pi, pj, m, _ = padded_pairs(Z)
+    e0 = float(batched_energy(NumpyOps, Z, pi, pj, m, np.array([2.75]), h0)[0])
+    a, e1 = ins.cpu_relax_worker((Z[0], 2.75, h0, 800))
+    assert e1 < e0
+
+
+def test_insert_rediscovers_n5(tmp_path, capsys):
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25))
+    out = capsys.readouterr().out
+    assert 'n=5: 3.000000000 ->' in out and 'saved' in out
+    p = load_portfolio(str(tmp_path / 'port'))[5]
+    assert enclosing_side(p) < 2.75
+
+
+def test_karakus_stops_band(tmp_path, capsys):
+    save_best(grid(4), str(tmp_path / 'port'))
+    # side 2.0 for n = 5 is below the bound (no packing exists); nothing is tried
+    ins.run(_args(tmp_path, n='5', gap=1.0))
+    assert 'below the Karakus bound' in capsys.readouterr().out
+
+
+def test_watch_with_gpu_interface(tmp_path, monkeypatch, capsys):
+    """The GPU path and --watch, with a stand-in for the TensorFlow relaxer."""
+    calls = []
+
+    class Relaxer:
+        def relax(self, Zs, L, h0, steps=10, callback=None, every=100, **kw):
+            out = np.stack([ins.cpu_relax_worker((z, L, h0, steps))[0] for z in Zs])
+            pi, pj, m, _ = padded_pairs(out)
+            E = batched_energy(NumpyOps, out, pi, pj, m, np.full(len(out), L), h0)
+            for k in range(0, steps, every):
+                if callback:
+                    callback(k, out, E)
+            return out, E
+
+    fake = types.ModuleType('squarepak.optimizers.basin_tf')
+    fake.Relaxer, fake.setup_gpu = Relaxer, (lambda: ['fake'])
+    monkeypatch.setitem(sys.modules, 'squarepak.optimizers.basin_tf', fake)
+    import matplotlib
+    matplotlib.use('Agg')
+    from squarepak.visualization import live
+    monkeypatch.setattr(live.LiveView, 'hold', lambda self: None)
+    orig = live.LiveView.update
+
+    def spy(self, *a, **k):
+        calls.append(k.get('highlight'))
+        return orig(self, *a, **k)
+    monkeypatch.setattr(live.LiveView, 'update', spy)
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25, backend='gpu', steps=400, watch=True, watch_steps=100,
+                  watch_frames=str(tmp_path / 'frames')))
+    assert 'n=5: 3.000000000 ->' in capsys.readouterr().out
+    assert calls and all(h == [4] for h in calls)          # the new square (index n - 1) is highlighted
+    assert list((tmp_path / 'frames').glob('n5_*.png'))
