@@ -8,7 +8,9 @@ from __future__ import annotations
 import csv
 import math
 from collections import deque
+import time
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures import TimeoutError as FuturesTimeout
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
@@ -37,13 +39,32 @@ def parse_n(spec: str) -> list[int]:
     return out
 
 
-def _single(job):
-    """Run one puzzle in its own one-worker pool; returns (result, crashed)."""
+class _Hung(Exception):
+    """Raised inside the run loop when a puzzle runs past the hang limit."""
+
+
+def _kill(pool):
+    """Stop every worker process of a pool at once (a hung LP does not stop by itself)."""
+    for proc in list(getattr(pool, '_processes', {}).values()):
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _single(job, limit):
+    """Run one puzzle in its own one-worker pool; returns (result, what) with what in ok/crashed/hung."""
+    pool = ProcessPoolExecutor(max_workers=1)
     try:
-        with ProcessPoolExecutor(max_workers=1) as pool:
-            return pool.submit(polish_worker, job).result(), False
+        return pool.submit(polish_worker, job).result(timeout=limit), 'ok'
     except BrokenProcessPool:
-        return None, True
+        return None, 'crashed'
+    except FuturesTimeout:
+        _kill(pool)
+        return None, 'hung'
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 def run(args) -> None:
@@ -78,6 +99,8 @@ def run(args) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     totals = {'gain': 0.0, 'done': 0}
     skipped = []
+    # A puzzle still running this long after it started is treated as hung, stopped and skipped.
+    limit = 60.0 * (args.hang_limit if getattr(args, 'hang_limit', None) else 2 * args.minutes + 2)
     with out.open('w', newline='', encoding='utf-8') as fh:
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'saved'])
@@ -104,17 +127,19 @@ def run(args) -> None:
 
         pending = deque(targets)
         while pending:
-            # Keep at most `workers` puzzles in flight, so if a worker dies we know which
-            # puzzles were running: they are retried one at a time, the rest carry on.
+            # Keep at most `workers` puzzles in flight, so if a worker dies or hangs we know which
+            # puzzles were running: a dead worker's puzzles are retried one at a time, a hung
+            # puzzle is stopped and skipped, and the rest carry on.
             suspects = []
             pool = ProcessPoolExecutor(max_workers=max(1, args.workers))
-            running = {}
+            running, started = {}, {}
             try:
                 while pending or running:
                     while pending and len(running) < max(1, args.workers):
                         n = pending.popleft()
-                        running[pool.submit(polish_worker, job(n))] = n
-                    finished, _ = wait(running, return_when=FIRST_COMPLETED)
+                        f = pool.submit(polish_worker, job(n))
+                        running[f], started[f] = n, time.time()
+                    finished, _ = wait(running, timeout=10, return_when=FIRST_COMPLETED)
                     for f in finished:
                         n = running[f]
                         try:
@@ -128,19 +153,36 @@ def run(args) -> None:
                             continue
                         running.pop(f)
                         handle(n, result)
+                    now = time.time()
+                    hung = [f for f in running if now - started[f] > limit]
+                    if hung:
+                        raise _Hung([running[f] for f in hung])
             except BrokenProcessPool:
                 suspects = sorted(running.values())
                 print(f'A worker process died while puzzles {suspects} were running; '
                       f'restarting the workers and retrying those one at a time.', flush=True)
+                _kill(pool)
+            except _Hung as h:
+                hung_ns = sorted(h.args[0])
+                others = sorted(n for n in running.values() if n not in hung_ns)
+                _kill(pool)
+                for n in hung_ns:
+                    totals['done'] += 1
+                    skipped.append(n)
+                    print(f'n={n}: still running after {limit / 60:.1f} min; stopped and skipped '
+                          f'(saved packing unchanged)', flush=True)
+                pending.extendleft(reversed(others))     # interrupted puzzles go again first
             finally:
                 pool.shutdown(wait=False, cancel_futures=True)
             for n in suspects:
-                result, crashed = _single(job(n))
-                if crashed:
+                result, what = _single(job(n), limit)
+                if what == 'ok' and result is not None:
+                    handle(n, result)
+                else:
                     totals['done'] += 1
                     skipped.append(n)
-                    print(f'n={n}: worker died again on this puzzle; skipped (saved packing unchanged)', flush=True)
-                elif result is not None:
-                    handle(n, result)
+                    reason = 'worker died again on this puzzle' if what == 'crashed' else \
+                        f'still running after {limit / 60:.1f} min'
+                    print(f'n={n}: {reason}; skipped (saved packing unchanged)', flush=True)
     print(f'polish-angles done: total gain {totals["gain"]:.3e}; report {out}'
-          + (f'; skipped after repeated crashes: {skipped}' if skipped else ''), flush=True)
+          + (f'; skipped (crashed or hung): {sorted(skipped)}' if skipped else ''), flush=True)

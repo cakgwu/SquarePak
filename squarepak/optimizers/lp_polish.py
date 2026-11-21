@@ -189,6 +189,9 @@ def polish_worker(args):
     import os
     if os.environ.get('SQUAREPAK_TEST_CRASH_N') == str(n):    # test hook: simulate a dying worker
         os._exit(1)
+    if os.environ.get('SQUAREPAK_TEST_HANG_N') == str(n):     # test hook: simulate a hung LP
+        import time
+        time.sleep(10 ** 6)
     lines = []
     out, L = polish(np.asarray(a, float), seconds=seconds, rng=np.random.default_rng(seed),
                     log=lines.append, **opts)

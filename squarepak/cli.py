@@ -346,6 +346,7 @@ def main():
     pol.add_argument("--deltas",default=None,help="angle turns to try, radians, largest first, e.g. 1e-2,2e-3,5e-4,1e-4,2e-5")
     pol.add_argument("--bin-deg",type=float,default=None,help="angle-class bin size in degrees (default 0.5)")
     pol.add_argument("--trust",type=float,default=None,help="how far a square may move in one LP step (default 0.25)")
+    pol.add_argument("--hang-limit",type=float,default=None,help="minutes after which a puzzle still running is stopped and skipped (default 2 x --minutes + 2)")
     pol.add_argument("--single-upright",action="store_true",help="also turn upright squares next to tilted ones, one at a time")
     pol.add_argument("--apply",action="store_true")
     pol.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)

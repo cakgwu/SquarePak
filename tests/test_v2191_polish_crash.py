@@ -22,4 +22,20 @@ def test_run_survives_dying_worker(tmp_path, monkeypatch, capsys):
     assert 'n=7: worker died again on this puzzle; skipped' in out
     for n in (5, 6, 8, 10, 11):                    # every other puzzle still finished
         assert f'n={n}: ' in out
-    assert 'skipped after repeated crashes: [7]' in out
+    assert 'skipped (crashed or hung): [7]' in out
+
+
+def test_run_skips_hung_puzzle(tmp_path, monkeypatch, capsys):
+    port = tmp_path / 'port'
+    for n in (5, 6, 7, 8, 10, 11):
+        save_best(grid(n), str(port))
+    monkeypatch.setenv('SQUAREPAK_TEST_HANG_N', '8')
+    args = types.SimpleNamespace(seeds=0, top_gaps=0, all=False, n='5-11', minutes=0.02, workers=2,
+                                 seed=0, apply=False, portfolio=str(port), output=str(tmp_path / 'o.csv'),
+                                 hang_limit=0.1)
+    run(args)
+    out = capsys.readouterr().out
+    assert 'n=8: still running after' in out
+    for n in (5, 6, 7, 10, 11):
+        assert f'n={n}: ' in out
+    assert 'skipped (crashed or hung): [8]' in out
