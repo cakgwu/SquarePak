@@ -238,3 +238,37 @@ def import_yaml(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | Non
 def run_yaml(args) -> None:
     """CLI: import-yaml. Dry run unless --apply; only strict improvements are saved."""
     _run(args, '*.yaml', import_yaml)          # n-NNN.yaml (jlevy) and pingyou-nNNN-rational.yaml (BuddenPing)
+
+
+# --------------------------------------------------------------------------- Living Atlas .npz (V2.19.3)
+
+def parse_npz(path: str | Path) -> tuple[int, float, list[tuple[float, float, float]]]:
+    """malyshevdanil Living Atlas nNNN.npz: arrays xy (n, 2) centres, th (n,) radians, L (side).
+
+    Loaded with allow_pickle=False, so a file can only hold plain arrays."""
+    import numpy as np
+    with np.load(Path(path), allow_pickle=False) as d:
+        missing = {'xy', 'th'} - set(d.files)
+        if missing:
+            raise ValueError(f'missing arrays {sorted(missing)}')
+        xy = np.asarray(d['xy'], dtype=float)
+        th = np.asarray(d['th'], dtype=float).reshape(-1)
+        L = float(d['L']) if 'L' in d.files else math.nan
+    if xy.ndim != 2 or xy.shape[1] != 2 or len(th) != len(xy):
+        raise ValueError(f'shape mismatch: xy {xy.shape}, th {th.shape}')
+    if not (np.isfinite(xy).all() and np.isfinite(th).all()):
+        raise ValueError('non-finite values')
+    return len(xy), L, [(float(x), float(y), float(t)) for (x, y), t in zip(xy, th)]
+
+
+def import_npz(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | None, str]:
+    n, L, rows = parse_npz(path)
+    m = re.search(r'(?:^|[^A-Za-z0-9])n-?(\d+)', Path(path).name)
+    if m and int(m.group(1)) != n:
+        return n, None, f'file name says n={int(m.group(1))} but it holds {n} squares'
+    return n, _to_packing(rows, gap, f'living-atlas|{Path(path).name}'), 'ok'
+
+
+def run_npz(args) -> None:
+    """CLI: import-npz. Dry run unless --apply; only strict improvements are saved."""
+    _run(args, 'n*.npz', import_npz)

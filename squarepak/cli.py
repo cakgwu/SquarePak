@@ -285,6 +285,13 @@ def main():
     iyaml.add_argument("--verbose",action="store_true")
     iyaml.add_argument("--apply",action="store_true")
     iyaml.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    inpz = sub.add_parser("import-npz", help="Import Living Atlas nNNN.npz packings (arrays xy, th, L); dry run by default")
+    inpz.add_argument("--input-dir",required=True)
+    inpz.add_argument("--recursive",action="store_true",help="also search subfolders")
+    inpz.add_argument("--gap",type=float,default=1e-9,help="relative dilation so contacts become certifiable")
+    inpz.add_argument("--verbose",action="store_true")
+    inpz.add_argument("--apply",action="store_true")
+    inpz.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     basin = sub.add_parser("search-basin", help="V2.15 GPU/CPU basin hopping on chosen puzzles; dry run unless --apply")
     basin.add_argument("--n",help="puzzle or comma list, e.g. 335 or 335,644,696")
     basin.add_argument("--top-gaps",type=int,default=0,help="the K puzzles furthest behind the best known")
@@ -350,6 +357,10 @@ def main():
     if args.cmd == "search-basin":
         from squarepak.optimizers.basin import run as run_basin
         run_basin(args)
+        return
+    if args.cmd == "import-npz":
+        from squarepak.importers.txt_import import run_npz
+        run_npz(args)
         return
     if args.cmd == "import-yaml":
         from squarepak.importers.txt_import import run_yaml
