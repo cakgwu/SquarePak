@@ -139,7 +139,7 @@ Command notes:
 | V2.19.3 | `import-npz` for the Living Atlas per-puzzle `.npz` files | — |
 
 Notes:
-
+ 
 * The V2.9 gap between local (23.302) and Kaggle (23.337) came from puzzles Kaggle's interval check could not certify. Kaggle scores those as the plain grid. `certify` (V2.9.1) finds them before upload.
 * V2.8's `search-global` builds only axis-parallel layouts, which can never beat the grid. It is kept for compatibility.
 
