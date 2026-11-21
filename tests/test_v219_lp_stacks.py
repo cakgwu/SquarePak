@@ -54,3 +54,11 @@ def test_gap_fill_adds_square_in_hole():
     a = a[np.argsort(a[:, 0] + a[:, 1])][1:]       # remove the corner square
     b = gap_fill(a, 3.0, 0.05)
     assert len(b) == 9
+
+
+def test_polish_options_accepted():
+    a = to_arrays(grid(10))
+    a[:, :2] *= 1.02
+    for opts in ({'deltas': (1e-2, 1e-3)}, {'bin_deg': 2.0}, {'trust': 0.5}, {'single_upright': True}):
+        out, L = polish(a, seconds=2, **opts)
+        assert L <= 4.0 + 1e-6 and validate(from_arrays(out, 't'), 0.0).valid

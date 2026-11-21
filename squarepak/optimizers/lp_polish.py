@@ -98,7 +98,7 @@ def lp_step(P, T, trust=0.25, radius_extra=0.15):
     return np.column_stack([z[:n], z[n:2 * n]]), float(z[-1])
 
 
-def lp_solve(P, T, iters=8, trust=0.25, tol=1e-12):
+def lp_solve(P, T, iters=8, trust=0.25, tol=1e-12):  # noqa: D401
     """Repeat LP steps (re-choosing axes) until the side stops falling."""
     best = None
     for _ in range(iters):
@@ -124,14 +124,20 @@ def angle_classes(T, bin_deg=0.5):
     return [np.array(v) for _, v in sorted(out.items(), key=lambda kv: -len(kv[1]))]
 
 
-def polish(a, seconds=120.0, rng=None, log=None, deltas=(2e-3, 5e-4, 1e-4, 2e-5)):
+DELTAS = (2e-3, 5e-4, 1e-4, 2e-5)
+BIN_DEG = 0.5
+TRUST = 0.25
+
+
+def polish(a, seconds=120.0, rng=None, log=None, deltas=DELTAS, bin_deg=BIN_DEG, trust=TRUST,
+           single_upright=False):
     """Translation LP, then class-wise and single-square angle trials, within `seconds`.
 
     a: (n, 3) array of x, y, theta. Returns (best array, best side)."""
     rng = rng or np.random.default_rng(0)
     t_end = time.time() + seconds
     P, T = a[:, :2].copy(), a[:, 2].copy()
-    first = lp_solve(P, T)
+    first = lp_solve(P, T, trust=trust)
     if first is None:
         return a, math.inf
     P, L = first
@@ -143,17 +149,23 @@ def polish(a, seconds=120.0, rng=None, log=None, deltas=(2e-3, 5e-4, 1e-4, 2e-5)
             while improved and time.time() < t_end:
                 improved = False
                 if stage == 'classes':
-                    groups = angle_classes(T)
+                    groups = angle_classes(T, bin_deg)
                 else:
-                    tilted = np.where(np.abs((np.degrees(T) + 45) % 90 - 45) > 1e-4)[0]
-                    groups = [np.array([i]) for i in rng.permutation(tilted)]
+                    tilted = np.abs((np.degrees(T) + 45) % 90 - 45) > 1e-4
+                    pick = tilted.copy()
+                    if single_upright and tilted.any():
+                        # upright squares within 1.6 of a tilted one (the band's neighbours)
+                        tree = cKDTree(P[tilted])
+                        d, _ = tree.query(P, k=1)
+                        pick |= d < 1.6
+                    groups = [np.array([i]) for i in rng.permutation(np.where(pick)[0])]
                 for g in groups:
                     if time.time() >= t_end:
                         break
                     for sgn in (1, -1):
                         T2 = T.copy()
                         T2[g] += sgn * delta
-                        out = lp_solve(P, T2, iters=4)
+                        out = lp_solve(P, T2, iters=4, trust=trust)
                         if out is not None and out[1] < L - 1e-12:
                             P, L, T = out[0], out[1], T2
                             improved = True
@@ -166,15 +178,18 @@ def polish(a, seconds=120.0, rng=None, log=None, deltas=(2e-3, 5e-4, 1e-4, 2e-5)
 
 
 def polish_worker(args):
-    """Process-pool entry: (n, array, seconds, seed[, margin]) -> (n, array, side, log lines)."""
+    """Process-pool entry: (n, array, seconds, seed[, margin[, options]]) -> (n, array, side, log lines).
+
+    options: dict with any of deltas, bin_deg, trust, single_upright."""
     global MARGIN
     n, a, seconds, seed = args[:4]
     if len(args) > 4 and args[4] is not None:
         MARGIN = float(args[4])
+    opts = dict(args[5]) if len(args) > 5 and args[5] else {}
     import os
     if os.environ.get('SQUAREPAK_TEST_CRASH_N') == str(n):    # test hook: simulate a dying worker
         os._exit(1)
     lines = []
     out, L = polish(np.asarray(a, float), seconds=seconds, rng=np.random.default_rng(seed),
-                    log=lines.append)
+                    log=lines.append, **opts)
     return n, out, L, lines

@@ -63,6 +63,17 @@ def run(args) -> None:
     print(f'polish-angles: {len(targets)} puzzle(s); {args.minutes:g} min each; {args.workers} workers; '
           f'pair margin {getattr(args, "margin", None) or 1e-9:g}; '
           f'{"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
+    opts = {}
+    if getattr(args, 'deltas', None):
+        opts['deltas'] = tuple(float(x) for x in str(args.deltas).split(',') if x.strip())
+    if getattr(args, 'bin_deg', None):
+        opts['bin_deg'] = float(args.bin_deg)
+    if getattr(args, 'trust', None):
+        opts['trust'] = float(args.trust)
+    if getattr(args, 'single_upright', False):
+        opts['single_upright'] = True
+    if opts:
+        print(f'  options: {opts}', flush=True)
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     totals = {'gain': 0.0, 'done': 0}
@@ -72,7 +83,7 @@ def run(args) -> None:
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'saved'])
 
         def job(n):
-            return (n, to_arrays(port[n]), args.minutes * 60, args.seed + n, getattr(args, 'margin', None))
+            return (n, to_arrays(port[n]), args.minutes * 60, args.seed + n, getattr(args, 'margin', None), opts)
 
         def handle(n, result):
             totals['done'] += 1
