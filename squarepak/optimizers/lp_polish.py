@@ -28,7 +28,7 @@ from scipy.optimize import linprog
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
-MARGIN = 1e-9
+MARGIN = 1e-9           # minimum pair gap; polish-angles --margin overrides (2e-10 tested worse in V2.19.4)
 HALF = 0.5
 
 
@@ -166,8 +166,11 @@ def polish(a, seconds=120.0, rng=None, log=None, deltas=(2e-3, 5e-4, 1e-4, 2e-5)
 
 
 def polish_worker(args):
-    """Process-pool entry: (n, array, seconds, seed) -> (n, array, side, log lines)."""
-    n, a, seconds, seed = args
+    """Process-pool entry: (n, array, seconds, seed[, margin]) -> (n, array, side, log lines)."""
+    global MARGIN
+    n, a, seconds, seed = args[:4]
+    if len(args) > 4 and args[4] is not None:
+        MARGIN = float(args[4])
     import os
     if os.environ.get('SQUAREPAK_TEST_CRASH_N') == str(n):    # test hook: simulate a dying worker
         os._exit(1)

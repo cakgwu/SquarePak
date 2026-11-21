@@ -61,6 +61,7 @@ def run(args) -> None:
         raise SystemExit('Give --n (e.g. 335, 335,592 or 330-1000), --top-gaps K, --seeds K or --all')
     targets = [n for n in targets if n in port and math.isqrt(n) ** 2 != n]
     print(f'polish-angles: {len(targets)} puzzle(s); {args.minutes:g} min each; {args.workers} workers; '
+          f'pair margin {getattr(args, "margin", None) or 1e-9:g}; '
           f'{"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -71,7 +72,7 @@ def run(args) -> None:
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'saved'])
 
         def job(n):
-            return (n, to_arrays(port[n]), args.minutes * 60, args.seed + n)
+            return (n, to_arrays(port[n]), args.minutes * 60, args.seed + n, getattr(args, 'margin', None))
 
         def handle(n, result):
             totals['done'] += 1

@@ -342,6 +342,7 @@ def main():
     pol.add_argument("--minutes",type=float,default=5.)
     pol.add_argument("--workers",type=int,default=15)
     pol.add_argument("--seed",type=int,default=0)
+    pol.add_argument("--margin",type=float,default=1e-9,help="minimum gap the LP keeps between squares; below 1e-9 the solver tolerance (1e-10) makes more results invalid")
     pol.add_argument("--apply",action="store_true")
     pol.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     pol.add_argument("--output",default="outputs/reports/polish_angles.csv")
