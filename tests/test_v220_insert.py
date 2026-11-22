@@ -127,3 +127,39 @@ def test_v2201_run_with_settings(tmp_path, capsys):
     out = capsys.readouterr().out
     assert 'shake radius 2-5, strength 0.15, share 0.8; spread share 0.5' in out
     assert 'learning rate 0.03 -> 1e-06' in out and 'n=5: 3.000000000 ->' in out
+
+
+def test_v2202_lp_finish_removes_small_overlaps():
+    from squarepak.optimizers.squeeze import from_arrays
+    from squarepak.validation.checks import validate
+    s = 2 + math.sqrt(2) / 2
+    h, c = s - 0.5, s / 2
+    a = np.array([[0.5, 0.5, 0], [h, 0.5, 0], [0.5, h, 0], [h, h, 0], [c, c, math.pi / 4]])
+    b = a.copy()
+    b[:, :2] = c + (b[:, :2] - c) * 0.9999          # squares now overlap slightly
+    assert not validate(from_arrays(b, 't'), 0.0).valid
+    arr, side = ins.lp_finish_worker((b, 3.0))
+    assert arr is not None and side < 2.7072
+    assert validate(from_arrays(arr, 't'), 0.0).valid
+    arr, side = ins.lp_finish_worker((b, 2.7))           # not below the cap: rejected, side still reported
+    assert arr is None and 2.7071 < side < 2.7072
+
+
+def test_v2202_run_with_lp_finish(tmp_path, capsys):
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25, lp_finish=4))
+    out = capsys.readouterr().out
+    assert 'LP finish on the best 4 copies per round' in out and 'n=5: 3.000000000 ->' in out
+
+
+def test_v2203_log_shows_lp_side(tmp_path, capsys):
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25))                 # saves an n = 5 packing below side 3
+    capsys.readouterr()
+    # s(6) = 3 is proven, so n = 6 cannot fit below 3: the LP side must be reported, at 3 or more
+    ins.run(_args(tmp_path, n='6', gap=0.001, minutes=0.1, lp_finish=4, log_every=1))
+    out = capsys.readouterr().out
+    assert 'no fit in' in out and 'best LP side' in out
+    import re
+    sides = [float(x) for x in re.findall(r'best LP side ([0-9.]+)', out)]
+    assert sides and min(sides) >= 3.0 - 1e-9

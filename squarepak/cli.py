@@ -335,6 +335,7 @@ def main():
     ins.add_argument("--shake-strength",type=float,default=0.08,help="size of the shake (normal noise on positions and angles)")
     ins.add_argument("--shake-share",type=float,default=0.5,help="share of copies that get a shake (0-1)")
     ins.add_argument("--spread-share",type=float,default=0.6,help="share of copies with the parent spread over the box; the rest stay in a corner (0-1)")
+    ins.add_argument("--lp-finish",type=int,default=4,help="also run the exact fixed-angle LP (polish-angles) on the K lowest-energy copies each round; 0 = off")
     ins.add_argument("--lr-start",type=float,default=0.02,help="Adam learning rate at the start of each relax")
     ins.add_argument("--lr-end",type=float,default=2e-5,help="Adam learning rate at the end of each relax (cosine decay)")
     ins.add_argument("--watch",action="store_true",help="live window: the parent, and the copy closest to fitting with the new square in orange")

@@ -213,6 +213,33 @@ def cpu_relax_worker(args):
     return a, e
 
 
+# --------------------------------------------------------------------------- LP finish (V2.20.2)
+
+def lp_finish_worker(args):
+    """Fixed-angle LP (as in polish-angles) on a nearly fitting copy: with every angle fixed and one
+    separating axis per nearby pair, the smallest side over all centre positions is a linear program,
+    so a leftover overlap of 1e-5 is removed exactly instead of by a slowly converging penalty.
+    args = (array, cap). Returns (array or None, side): the array only if the LP side is below cap;
+    the side (inf if the LP failed) is returned either way so the log can show how close it came."""
+    a, cap = args
+    from squarepak.optimizers.lp_polish import lp_solve
+    a = np.asarray(a, float)
+    try:
+        out = lp_solve(a[:, :2].copy(), a[:, 2].copy(), iters=12)
+    except Exception:
+        return None, math.inf
+    if out is None:
+        return None, math.inf
+    P, L = out
+    if not (L < cap):
+        return None, float(L)
+    b = np.column_stack([P, a[:, 2]])
+    xmin, ymin, _, _ = _bbox(b)
+    b[:, 0] -= xmin
+    b[:, 1] -= ymin
+    return b, float(L)
+
+
 # --------------------------------------------------------------------------- tunable settings (V2.20.1)
 
 def batch_opts(args) -> dict:
@@ -241,10 +268,14 @@ def _valid(sol: np.ndarray, source: str):
 
 
 def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng, log=print,
-               viewer=None, header: str = ''):
+               viewer=None, header: str = '', accept_below: float | None = None):
     """Search for a packing of n = len(parent) + 1 squares at side L_t within --minutes.
 
-    Returns (packing, side, move, rounds) or (None, inf, '', rounds)."""
+    A copy counts as a fit if its exact side is below accept_below (the current side of n; L_t + 1e-12
+    if not given). Returns (packing, side, move, rounds) or (None, inf, '', rounds)."""
+    cap = (L_t + 1e-12) if accept_below is None else accept_below - 1e-9
+    lp_k = int(getattr(args, 'lp_finish', 0) or 0)
+    best_lp = math.inf
     t_end = time.time() + args.minutes * 60
     rounds = tried = 0
     best_E = math.inf
@@ -284,23 +315,37 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
                                   f'{len(cands)} copies',
                           note=f'lowest-energy copy after the relax, moves: {cands[0][1]}\norange: the new square; red: still overlapping')
         tried += len(cands)
-        sols = list(pool.map(polish_worker, [(c, L_t, EPS) for c, _ in cands]))
-        for sol, (_, nm) in zip(sols, cands):
-            if sol is None:
-                continue
+        jobs = [pool.submit(polish_worker, (c, L_t, EPS)) for c, _ in cands]
+        lp_jobs = [pool.submit(lp_finish_worker, (c, cap)) for c, _ in cands[:lp_k]]
+        found = []
+        for f, (_, nm) in zip(jobs, cands):
+            sol = f.result()
+            if sol is not None:
+                found.append((sol, nm))
+        round_lp = math.inf
+        for f, (_, nm) in zip(lp_jobs, cands):
+            arr, lside = f.result()
+            round_lp = min(round_lp, lside)
+            if arr is not None:
+                found.append((arr, nm + '+LP'))
+        best_lp = min(best_lp, round_lp)
+        for sol, nm in found:
             p, side = _valid(sol, f'insert-{n}|{nm}')
-            if p is not None and side <= L_t + 1e-12:
+            if p is not None and side < cap:
                 if viewer is not None:
                     viewer.update(n, rounds, parent, parent_side, to_arrays(p), side, nm, 0.0,
                                   improved=True, highlight=[n - 1], left_title=left_title,
                                   heading=f'{header}square {n} fits! side {side:.9f}',
                                   note=f'valid packing of {n} squares, side {side:.9f}')
-                return p, side, nm, rounds
+                return p, side, nm, rounds, best_lp
         if rounds % args.log_every == 0:
             left = max(0.0, t_end - time.time())
+            lp_txt = (f'; best LP side {best_lp:.9f} ({best_lp - (cap + 1e-9):+.2e} from the current side), '
+                      f'this round {round_lp:.9f}' if lp_k and math.isfinite(best_lp) else
+                      ('; LP found no side' if lp_k else ''))
             log(f'  n={n}: round {rounds}: no fit yet; {tried} copies polished; '
-                f'lowest relaxed energy {best_E:.2e}; {left / 60:.1f} min left')
-    return None, math.inf, '', rounds
+                f'lowest relaxed energy {best_E:.2e}{lp_txt}; {left / 60:.1f} min left')
+    return None, math.inf, '', rounds, best_lp
 
 
 # --------------------------------------------------------------------------- driver
@@ -332,7 +377,8 @@ def run(args) -> None:
     o = batch_opts(args)
     print(f'  settings: steps {args.steps}; learning rate {lr_start(args):g} -> {lr_end(args):g}; '
           f'shake radius {o["shake_radius"][0]:g}-{o["shake_radius"][1]:g}, strength {o["shake_strength"]:g}, '
-          f'share {o["shake_share"]:g}; spread share {o["spread_share"]:g}', flush=True)
+          f'share {o["shake_share"]:g}; spread share {o["spread_share"]:g}; '
+          f'LP finish on the best {int(getattr(args, "lp_finish", 0) or 0)} copies per round', flush=True)
 
     viewer = None
     if args.watch:
@@ -379,11 +425,13 @@ def run(args) -> None:
                 print(f'n={n} (band {m}): adding one square to n={pn} (side {parent_side:.9f}) '
                       f'at side {L_t:.9f}; current side {cur:.9f}', flush=True)
                 t0 = time.time()
-                p, side, nm, rounds = try_insert(n, to_arrays(parent_p), L_t, args, pool, relaxer, rng,
+                p, side, nm, rounds, best_lp = try_insert(n, to_arrays(parent_p), L_t, args, pool, relaxer, rng,
                                                  log=lambda s: print(s, flush=True), viewer=viewer,
-                                                 header=header)
+                                                 header=header, accept_below=cur)
                 if p is None:
-                    print(f'n={n}: no fit in {args.minutes:g} min ({rounds} rounds); '
+                    lp_note = (f'; best LP side {best_lp:.9f}, {best_lp - cur:+.2e} from the current side'
+                               if math.isfinite(best_lp) else '')
+                    print(f'n={n}: no fit in {args.minutes:g} min ({rounds} rounds){lp_note}; '
                           + ('next band' if kind == 'band' else 'done'), flush=True)
                     break
                 if args.squeeze_seconds > 0:
