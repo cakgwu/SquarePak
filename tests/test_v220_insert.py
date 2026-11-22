@@ -105,3 +105,25 @@ def test_watch_with_gpu_interface(tmp_path, monkeypatch, capsys):
     assert 'n=5: 3.000000000 ->' in capsys.readouterr().out
     assert calls and all(h == [4] for h in calls)          # the new square (index n - 1) is highlighted
     assert list((tmp_path / 'frames').glob('n5_*.png'))
+
+
+def test_v2201_batch_settings():
+    from squarepak.optimizers.squeeze import to_arrays
+    args = types.SimpleNamespace(shake_radius='6,3', shake_strength=0.2, shake_share=0.0, spread_share=1.0,
+                                 lr_start=0.05, lr_end=1e-6)
+    o = ins.batch_opts(args)
+    assert o == dict(shake_radius=(3.0, 6.0), shake_strength=0.2, shake_share=0.0, spread_share=1.0)
+    assert ins.lr_start(args) == 0.05 and ins.lr_end(args) == 1e-6
+    _, names = ins.make_insert_batch(to_arrays(grid(9)), 3.9, 20, np.random.default_rng(0), **o)
+    assert all(nm.startswith('spread') and 'shake' not in nm for nm in names)
+    defaults = ins.batch_opts(types.SimpleNamespace())
+    assert defaults == dict(shake_radius=(1.5, 3.5), shake_strength=0.08, shake_share=0.5, spread_share=0.6)
+
+
+def test_v2201_run_with_settings(tmp_path, capsys):
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25, shake_radius='2,5', shake_strength=0.15, shake_share=0.8,
+                  spread_share=0.5, lr_start=0.03, lr_end=1e-6))
+    out = capsys.readouterr().out
+    assert 'shake radius 2-5, strength 0.15, share 0.8; spread share 0.5' in out
+    assert 'learning rate 0.03 -> 1e-06' in out and 'n=5: 3.000000000 ->' in out

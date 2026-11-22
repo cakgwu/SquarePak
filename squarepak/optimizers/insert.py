@@ -137,15 +137,21 @@ def _placed(parent: np.ndarray, L: float, mode: str) -> np.ndarray:
     return b
 
 
-def make_insert_batch(parent: np.ndarray, L: float, B: int, rng) -> tuple[np.ndarray, list[str]]:
-    """B copies of parent + 1 square at side L. The new square is always the last row."""
+def make_insert_batch(parent: np.ndarray, L: float, B: int, rng, shake_radius=(1.5, 3.5),
+                      shake_strength: float = 0.08, shake_share: float = 0.5,
+                      spread_share: float = 0.6) -> tuple[np.ndarray, list[str]]:
+    """B copies of parent + 1 square at side L. The new square is always the last row.
+
+    spread_share: share of copies with the parent spread over the box (the rest stay in a corner);
+    shake_share: share of copies whose squares within shake_radius (min, max) of the new square are
+    moved by normal noise of size shake_strength (positions and angles)."""
     n1 = len(parent) + 1
     bases = {m: _placed(parent, L, m) for m in ('spread', 'corner')}
     spots = {m: empty_spots(bases[m], L, max(8, B // 2)) for m in bases}
     Zs = np.empty((B, n1, 3))
     names = []
     for k in range(B):
-        mode = 'spread' if rng.random() < 0.6 else 'corner'
+        mode = 'spread' if rng.random() < spread_share else 'corner'
         base, sp = bases[mode], spots[mode]
         # Prefer the emptiest spots, but keep some variety.
         w = np.array([d for _, d in sp]) ** 4
@@ -157,12 +163,12 @@ def make_insert_batch(parent: np.ndarray, L: float, B: int, rng) -> tuple[np.nda
                                    (base[near, 2] if r < 0.75 else rng.uniform(-QUARTER, QUARTER)))
         a = np.vstack([base, [q[0], q[1], ang]])
         tag = [mode]
-        if rng.random() < 0.5:
+        if rng.random() < shake_share:
             # Shake the neighbours of the spot loose so the relax can reorganise them.
             d = np.hypot(a[:-1, 0] - q[0], a[:-1, 1] - q[1])
-            idx = np.nonzero(d < rng.uniform(1.5, 3.5))[0]
-            a[idx, :2] += rng.normal(0, 0.08, (len(idx), 2))
-            a[idx, 2] += rng.normal(0, 0.08, len(idx))
+            idx = np.nonzero(d < rng.uniform(shake_radius[0], shake_radius[1]))[0]
+            a[idx, :2] += rng.normal(0, shake_strength, (len(idx), 2))
+            a[idx, 2] += rng.normal(0, shake_strength, len(idx))
             tag.append('shake')
         if rng.random() < 0.2:
             body, mv = perturb(a[:-1], rng, moves=('jitter', 'region', 'rotate_block'))
@@ -207,6 +213,25 @@ def cpu_relax_worker(args):
     return a, e
 
 
+# --------------------------------------------------------------------------- tunable settings (V2.20.1)
+
+def batch_opts(args) -> dict:
+    r = str(getattr(args, 'shake_radius', None) or '1.5,3.5').split(',')
+    lo, hi = float(r[0]), float(r[-1])
+    return dict(shake_radius=(min(lo, hi), max(lo, hi)),
+                shake_strength=float(0.08 if getattr(args, 'shake_strength', None) is None else args.shake_strength),
+                shake_share=float(0.5 if getattr(args, 'shake_share', None) is None else args.shake_share),
+                spread_share=float(0.6 if getattr(args, 'spread_share', None) is None else args.spread_share))
+
+
+def lr_start(args) -> float:
+    return float(getattr(args, 'lr_start', None) or 0.02)
+
+
+def lr_end(args) -> float:
+    return float(getattr(args, 'lr_end', None) or 2e-5)
+
+
 # --------------------------------------------------------------------------- one target
 
 def _valid(sol: np.ndarray, source: str):
@@ -228,7 +253,7 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
     while time.time() < t_end:
         rounds += 1
         if relaxer is not None:
-            Zs, names = make_insert_batch(parent, L_t, args.batch, rng)
+            Zs, names = make_insert_batch(parent, L_t, args.batch, rng, **batch_opts(args))
             cb = None
             if viewer is not None:
                 def cb(step, Z, E, _r=rounds):
@@ -240,13 +265,14 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
                                   note=f'closest copy, moves: {names[k]}\n'
                                        f'orange: the new square; red: still overlapping')
             Z, E = relaxer.relax(Zs, L_t, 0.5 * (1 + EPS), steps=args.steps, callback=cb,
-                                 every=args.watch_steps)
+                                 every=args.watch_steps, lr0=lr_start(args), lr_min=lr_end(args))
             order = [k for k in np.argsort(E)[:args.polish] if np.isfinite(E[k])]
             cands = [(Z[k], names[k]) for k in order]
             best_E = min(best_E, float(E[order[0]])) if order else best_E
         else:
-            Zs, names = make_insert_batch(parent, L_t, args.batch, rng)
-            res = list(pool.map(cpu_relax_worker, [(z, L_t, 0.5 * (1 + EPS), args.steps) for z in Zs]))
+            Zs, names = make_insert_batch(parent, L_t, args.batch, rng, **batch_opts(args))
+            res = list(pool.map(cpu_relax_worker, [(z, L_t, 0.5 * (1 + EPS), args.steps,
+                                                    lr_start(args), lr_end(args)) for z in Zs]))
             E = np.array([e for _, e in res])
             order = [k for k in np.argsort(E)[:args.polish] if np.isfinite(E[k])]
             cands = [(res[k][0], names[k]) for k in order]
@@ -303,6 +329,10 @@ def run(args) -> None:
     print(f'search-insert: {len(targets)} target(s); gap {args.gap:g}; {args.minutes:g} min per square; '
           f'backend {args.backend}; batch {args.batch}; {args.workers} CPU workers; '
           f'{"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
+    o = batch_opts(args)
+    print(f'  settings: steps {args.steps}; learning rate {lr_start(args):g} -> {lr_end(args):g}; '
+          f'shake radius {o["shake_radius"][0]:g}-{o["shake_radius"][1]:g}, strength {o["shake_strength"]:g}, '
+          f'share {o["shake_share"]:g}; spread share {o["spread_share"]:g}', flush=True)
 
     viewer = None
     if args.watch:
