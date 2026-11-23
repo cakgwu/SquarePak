@@ -15,7 +15,7 @@ def _args(tmp_path, **kw):
     a = dict(n=None, bands=None, list=False, gap=1e-3, minutes=0.5, max_adds=3, backend='cpu', batch=8,
              polish=8, steps=600, squeeze_seconds=2, workers=2, seed=1, log_every=1, apply=True,
              portfolio=str(tmp_path / 'port'), output=str(tmp_path / 'o.csv'), watch=False,
-             watch_steps=50, watch_frames=None)
+             watch_steps=50, watch_frames=None, near_dir=str(tmp_path / 'near'))
     a.update(kw)
     return types.SimpleNamespace(**a)
 
@@ -138,11 +138,11 @@ def test_v2202_lp_finish_removes_small_overlaps():
     b = a.copy()
     b[:, :2] = c + (b[:, :2] - c) * 0.9999          # squares now overlap slightly
     assert not validate(from_arrays(b, 't'), 0.0).valid
-    arr, side = ins.lp_finish_worker((b, 3.0))
+    arr, side, _ = ins.lp_finish_worker((b, 3.0))
     assert arr is not None and side < 2.7072
     assert validate(from_arrays(arr, 't'), 0.0).valid
-    arr, side = ins.lp_finish_worker((b, 2.7))           # not below the cap: rejected, side still reported
-    assert arr is None and 2.7071 < side < 2.7072
+    arr, side, full = ins.lp_finish_worker((b, 2.7))           # not below the cap: rejected, side still reported
+    assert arr is None and 2.7071 < side < 2.7072 and full is not None and full.shape == (5, 3)
 
 
 def test_v2202_run_with_lp_finish(tmp_path, capsys):
@@ -172,9 +172,9 @@ def test_v2204_angle_turns_close_gap_translation_lp_cannot():
     h, c = s - 0.5, s / 2
     a = np.array([[0.5, 0.5, 0], [h, 0.5, 0], [0.5, h, 0], [h, h, 0], [c, c, math.pi / 4 + 3e-3]])
     cap = s + 1e-6
-    arr, side = ins.lp_finish_worker((a, cap))
+    arr, side, _ = ins.lp_finish_worker((a, cap))
     assert arr is None and side > cap                       # positions alone: just too big
-    arr, side = ins.lp_turn_worker((a, cap, 5, 0))
+    arr, side, _ = ins.lp_turn_worker((a, cap, 5, 0))
     assert arr is not None and side < cap
     assert validate(from_arrays(arr, 't'), 0.0).valid
 
@@ -184,3 +184,37 @@ def test_v2204_settings_line(tmp_path, capsys):
     ins.run(_args(tmp_path, n='5', gap=0.25, lp_finish=4, lp_turn=2, lp_turn_seconds=5, lp_turn_within=1e-3))
     out = capsys.readouterr().out
     assert 'angle turns on up to 2 copies within 0.001 (5 s each)' in out and 'n=5: 3.000000000 ->' in out
+
+
+def test_v2205_line_block_proves_grid_floor():
+    from squarepak.optimizers.squeeze import to_arrays
+    d, k, _ = ins.line_block(to_arrays(grid(20)))          # 5 x 4 grid: rows of 5
+    assert k == 5
+    s = 2 + math.sqrt(2) / 2
+    h, c = s - 0.5, s / 2
+    rec5 = np.array([[0.5, 0.5, 0], [h, 0.5, 0], [0.5, h, 0], [h, h, 0], [c, c, math.pi / 4]])
+    assert ins.line_block(rec5)[1] == 2                       # no line of 3: side can be below 3
+
+
+def test_v2205_near_miss_saved_and_reused(tmp_path, capsys):
+    import csv as _csv
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25))                 # n = 5 below side 3
+    capsys.readouterr()
+    # n = 6 cannot fit below 3 (proven): the closest arrangement must be saved, with its line check
+    ins.run(_args(tmp_path, n='6', gap=0.001, minutes=0.1, lp_finish=4, lp_turn=1, lp_turn_seconds=2))
+    out = capsys.readouterr().out
+    near = ins.load_near(str(tmp_path / 'near'), 6)
+    assert near is not None and near[0].shape == (6, 3) and near[1] >= 3.0 - 1e-9
+    rows = list(_csv.DictReader((tmp_path / 'near' / 'near_miss.csv').open()))
+    assert rows and rows[0]['n'] == '6'
+    assert 'saved near-miss side' in out
+    # the next run starts from it
+    ins.run(_args(tmp_path, n='6', gap=0.001, minutes=0.05, lp_finish=4))
+    assert 'starting from the saved near-miss' in capsys.readouterr().out
+
+
+def test_v2205_near_batch():
+    from squarepak.optimizers.squeeze import to_arrays
+    Z, names = ins.near_batch(to_arrays(grid(9)), 2.99, 4, np.random.default_rng(0), 1e-3)
+    assert Z.shape == (4, 9, 3) and all(nm.startswith('near') for nm in names)

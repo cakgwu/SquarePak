@@ -219,48 +219,139 @@ def lp_finish_worker(args):
     """Fixed-angle LP (as in polish-angles) on a nearly fitting copy: with every angle fixed and one
     separating axis per nearby pair, the smallest side over all centre positions is a linear program,
     so a leftover overlap of 1e-5 is removed exactly instead of by a slowly converging penalty.
-    args = (array, cap). Returns (array or None, side): the array only if the LP side is below cap;
-    the side (inf if the LP failed) is returned either way so the log can show how close it came."""
+    args = (array, cap). Returns (array or None, side, full array or None): the first array only if
+    the LP side is below cap; the side (inf if the LP failed) and the LP's arrangement are returned
+    either way, so the log can show how close it came and the near-miss can be kept (V2.20.5)."""
     a, cap = args
     from squarepak.optimizers.lp_polish import lp_solve
     a = np.asarray(a, float)
     try:
         out = lp_solve(a[:, :2].copy(), a[:, 2].copy(), iters=12)
     except Exception:
-        return None, math.inf
+        return None, math.inf, None
     if out is None:
-        return None, math.inf
+        return None, math.inf, None
     P, L = out
-    if not (L < cap):
-        return None, float(L)
-    b = np.column_stack([P, a[:, 2]])
-    xmin, ymin, _, _ = _bbox(b)
-    b[:, 0] -= xmin
-    b[:, 1] -= ymin
-    return b, float(L)
+    b = _origin(np.column_stack([P, a[:, 2]]))
+    return (b if L < cap else None), float(L), b
 
 
 def lp_turn_worker(args):
     """LP finish with angle turns (V2.20.4): polish-angles' polish() on one near-fit copy, i.e. the
     translation LP, then turning whole angle classes and then single tilted squares by 2e-3 ... 2e-5 rad,
     keeping any turn that lowers the LP side. args = (array, cap, seconds, seed).
-    Returns (array or None, side) as lp_finish_worker does."""
+    Returns (array or None, side, full array or None) as lp_finish_worker does."""
     a, cap, seconds, seed = args
     from squarepak.optimizers.lp_polish import polish
     a = np.asarray(a, float)
     try:
         b, L = polish(a, seconds=seconds, rng=np.random.default_rng(seed))
     except Exception:
-        return None, math.inf
+        return None, math.inf, None
     if not math.isfinite(L):
-        return None, math.inf
-    if not (L < cap):
-        return None, float(L)
-    b = np.asarray(b, float).copy()
+        return None, math.inf, None
+    b = _origin(np.asarray(b, float).copy())
+    return (b if L < cap else None), float(L), b
+
+
+def _origin(b: np.ndarray) -> np.ndarray:
     xmin, ymin, _, _ = _bbox(b)
     b[:, 0] -= xmin
     b[:, 1] -= ymin
-    return b, float(L)
+    return b
+
+
+# --------------------------------------------------------------------------- near-misses (V2.20.5)
+
+def near_path(folder: str, n: int) -> Path:
+    return Path(folder) / f'n{n}.npz'
+
+
+def load_near(folder: str | None, n: int):
+    """The saved near-miss for n: (array, LP side) or None."""
+    if not folder:
+        return None
+    f = near_path(folder, n)
+    if not f.exists():
+        return None
+    try:
+        z = np.load(f, allow_pickle=False)
+        a = np.asarray(z['a'], float)
+        if a.shape != (n, 3):
+            return None
+        return a, float(z['side'])
+    except Exception:
+        return None
+
+
+def save_near(folder: str, n: int, a: np.ndarray, side: float, current: float, note: str = '') -> None:
+    """Keep the closest arrangement found so far for n (all n squares, LP side just above the current
+    side) and update the table near_miss.csv in the same folder."""
+    d = Path(folder)
+    d.mkdir(parents=True, exist_ok=True)
+    np.savez(near_path(folder, n), a=np.asarray(a, float), side=float(side), current=float(current))
+    table = d / 'near_miss.csv'
+    rows = {}
+    if table.exists():
+        with table.open(newline='', encoding='utf-8') as fh:
+            for r in csv.DictReader(fh):
+                rows[int(r['n'])] = r
+    lines = line_block(a)
+    rows[n] = dict(n=n, near_side=f'{side:.12f}', current_side=f'{current:.12f}',
+                   above_current=f'{side - current:.3e}',
+                   upright_line=f'{lines[1]} upright squares on one {lines[0]} line' if lines[1] else '',
+                   updated=time.strftime('%Y-%m-%d %H:%M:%S'), note=note)
+    with table.open('w', newline='', encoding='utf-8') as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[n].keys()))
+        w.writeheader()
+        for k in sorted(rows):
+            w.writerow({f: rows[k].get(f, '') for f in rows[n].keys()})
+
+
+def line_block(a: np.ndarray, tol_deg: float = 1e-3):
+    """Largest number of upright squares crossed by one horizontal or vertical line.
+
+    Upright squares crossed by the same horizontal line cannot overlap, so their widths add up: k of them
+    force a side of at least k whatever the other squares do. Returns (direction, k, line position)."""
+    a = np.asarray(a, float)
+    up = np.abs((np.degrees(a[:, 2]) + 45) % 90 - 45) < tol_deg
+    best = ('', 0, 0.0)
+    for name, col in (('horizontal', 1), ('vertical', 0)):
+        c = np.sort(a[up, col])
+        if len(c) == 0:
+            continue
+        # a line at y crosses every upright square with |y_i - y| < 0.5, so the centres in a window of
+        # width just under 1 that starts at a centre are all crossed by one line
+        cnt = np.searchsorted(c, c + 1.0 - 2e-9, side='left') - np.arange(len(c))
+        k = int(cnt.max())
+        if k > best[1]:
+            i = int(cnt.argmax())
+            best = (name, k, float(c[i] + 0.5))
+    return best
+
+
+def near_batch(near: np.ndarray, L: float, B: int, rng, jitter: float) -> tuple[np.ndarray, list[str]]:
+    """B copies of the saved near-miss, scaled into the L box (tiny overlaps) and jittered; half of them
+    also get a local shake around a random point."""
+    base = _fit_into(near, L)
+    Zs = np.repeat(base[None], B, axis=0)
+    names = []
+    for k in range(B):
+        a = Zs[k]
+        a[:, :2] += rng.normal(0, jitter, (len(a), 2))
+        a[:, 2] += rng.normal(0, jitter / 5, len(a))
+        tag = 'near'
+        if rng.random() < 0.5:
+            q = a[rng.integers(len(a)), :2]
+            d = np.hypot(a[:, 0] - q[0], a[:, 1] - q[1])
+            idx = np.nonzero(d < rng.uniform(1.5, 4.0))[0]
+            a[idx, :2] += rng.normal(0, 10 * jitter, (len(idx), 2))
+            a[idx, 2] += rng.normal(0, 2 * jitter, len(idx))
+            tag = 'near+shake'
+        a[:, 0] = np.clip(a[:, 0], 0.5, L - 0.5)
+        a[:, 1] = np.clip(a[:, 1], 0.5, L - 0.5)
+        names.append(tag)
+    return Zs, names
 
 
 # --------------------------------------------------------------------------- tunable settings (V2.20.1)
@@ -303,6 +394,26 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
     turn_s = float(getattr(args, 'lp_turn_seconds', 60.0) or 60.0)
     turn_within = float(getattr(args, 'lp_turn_within', 1e-4) or 1e-4)
     best_turn = math.inf
+    near_dir = getattr(args, 'near_dir', None)
+    use_near = bool(near_dir) and not getattr(args, 'no_near', False)
+    near_share = float(getattr(args, 'near_share', 0.5) if getattr(args, 'near_share', None) is not None else 0.5)
+    near_jitter = float(getattr(args, 'near_jitter', 1e-3) or 1e-3)
+    cur_side = (cap + 1e-9) if accept_below is not None else L_t
+    stored = load_near(near_dir, n)
+    near = stored if use_near else None
+    if near is not None:
+        log(f'  n={n}: starting from the saved near-miss, side {near[1]:.9f} '
+            f'({near[1] - cur_side:+.2e} from the current side); {near_share:.0%} of each batch built from it')
+
+    def keep_near(arr, side, how):
+        nonlocal near, stored
+        if not near_dir or arr is None or not math.isfinite(side) or side < cap:
+            return          # fits are saved as packings, not near-misses
+        if stored is None or side < stored[1] - 1e-13:
+            stored = (np.asarray(arr, float), float(side))
+            save_near(near_dir, n, arr, side, cur_side, how)
+            if use_near:
+                near = stored
     t_end = time.time() + args.minutes * 60
     rounds = tried = 0
     best_E = math.inf
@@ -312,6 +423,10 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
         rounds += 1
         if relaxer is not None:
             Zs, names = make_insert_batch(parent, L_t, args.batch, rng, **batch_opts(args))
+            if near is not None and near_share > 0:
+                k = int(round(args.batch * min(1.0, near_share)))
+                if k:
+                    Zs[:k], names[:k] = near_batch(near[0], L_t, k, rng, near_jitter)
             cb = None
             if viewer is not None:
                 def cb(step, Z, E, _r=rounds):
@@ -329,6 +444,10 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
             best_E = min(best_E, float(E[order[0]])) if order else best_E
         else:
             Zs, names = make_insert_batch(parent, L_t, args.batch, rng, **batch_opts(args))
+            if near is not None and near_share > 0:
+                k = int(round(args.batch * min(1.0, near_share)))
+                if k:
+                    Zs[:k], names[:k] = near_batch(near[0], L_t, k, rng, near_jitter)
             res = list(pool.map(cpu_relax_worker, [(z, L_t, 0.5 * (1 + EPS), args.steps,
                                                     lr_start(args), lr_end(args)) for z in Zs]))
             E = np.array([e for _, e in res])
@@ -350,22 +469,27 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
             if sol is not None:
                 found.append((sol, nm))
         round_lp = math.inf
-        near = []
+        near_c = []
         for f, (c, nm) in zip(lp_jobs, cands):
-            arr, lside = f.result()
+            arr, lside, full = f.result()
+            keep_near(full, lside, nm + '+LP')
             round_lp = min(round_lp, lside)
             if arr is not None:
                 found.append((arr, nm + '+LP'))
             elif lside < cap + 1e-9 + turn_within:
-                near.append((lside, c, nm))
+                near_c.append((lside, c, nm))
         best_lp = min(best_lp, round_lp)
-        if turn_k and near and not found:
-            # The closest copies get the angle turns of polish-angles.
-            near.sort(key=lambda x: x[0])
+        if turn_k and (near_c or near is not None) and not found:
+            # The closest copies get the angle turns of polish-angles; so does the saved near-miss itself.
+            near_c.sort(key=lambda x: x[0])
             tj = [(pool.submit(lp_turn_worker, (c, cap, turn_s, int(rng.integers(1 << 30)))), nm)
-                  for _, c, nm in near[:turn_k]]
+                  for _, c, nm in near_c[:turn_k]]
+            if near is not None:
+                tj.append((pool.submit(lp_turn_worker, (near[0], cap, turn_s, int(rng.integers(1 << 30)))),
+                           'saved near-miss'))
             for f, nm in tj:
-                arr, tside = f.result()
+                arr, tside, full = f.result()
+                keep_near(full, tside, nm + '+LP+turns')
                 best_turn = min(best_turn, tside)
                 if arr is not None:
                     found.append((arr, nm + '+LP+turns'))
@@ -387,6 +511,15 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
                       ('; LP found no side' if lp_k else ''))
             log(f'  n={n}: round {rounds}: no fit yet; {tried} copies polished; '
                 f'lowest relaxed energy {best_E:.2e}{lp_txt}; {left / 60:.1f} min left')
+    if stored is not None:
+        d, k, pos = line_block(stored[0])
+        msg = (f'  n={n}: saved near-miss side {stored[1]:.9f} ({stored[1] - cur_side:+.2e} from the current side)')
+        if k >= math.ceil(cur_side - 1e-9):
+            msg += (f'; it has {k} upright squares on one {d} line (at {pos:.4f}), which alone forces a side '
+                    f'of at least {k}: it cannot fit below {k} unless that line is broken up')
+        elif k:
+            msg += f'; longest line of upright squares: {k} ({d})'
+        log(msg)
     return None, math.inf, '', rounds, best_lp
 
 
