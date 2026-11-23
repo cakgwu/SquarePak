@@ -240,6 +240,29 @@ def lp_finish_worker(args):
     return b, float(L)
 
 
+def lp_turn_worker(args):
+    """LP finish with angle turns (V2.20.4): polish-angles' polish() on one near-fit copy, i.e. the
+    translation LP, then turning whole angle classes and then single tilted squares by 2e-3 ... 2e-5 rad,
+    keeping any turn that lowers the LP side. args = (array, cap, seconds, seed).
+    Returns (array or None, side) as lp_finish_worker does."""
+    a, cap, seconds, seed = args
+    from squarepak.optimizers.lp_polish import polish
+    a = np.asarray(a, float)
+    try:
+        b, L = polish(a, seconds=seconds, rng=np.random.default_rng(seed))
+    except Exception:
+        return None, math.inf
+    if not math.isfinite(L):
+        return None, math.inf
+    if not (L < cap):
+        return None, float(L)
+    b = np.asarray(b, float).copy()
+    xmin, ymin, _, _ = _bbox(b)
+    b[:, 0] -= xmin
+    b[:, 1] -= ymin
+    return b, float(L)
+
+
 # --------------------------------------------------------------------------- tunable settings (V2.20.1)
 
 def batch_opts(args) -> dict:
@@ -276,6 +299,10 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
     cap = (L_t + 1e-12) if accept_below is None else accept_below - 1e-9
     lp_k = int(getattr(args, 'lp_finish', 0) or 0)
     best_lp = math.inf
+    turn_k = int(getattr(args, 'lp_turn', 0) or 0)
+    turn_s = float(getattr(args, 'lp_turn_seconds', 60.0) or 60.0)
+    turn_within = float(getattr(args, 'lp_turn_within', 1e-4) or 1e-4)
+    best_turn = math.inf
     t_end = time.time() + args.minutes * 60
     rounds = tried = 0
     best_E = math.inf
@@ -323,12 +350,27 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
             if sol is not None:
                 found.append((sol, nm))
         round_lp = math.inf
-        for f, (_, nm) in zip(lp_jobs, cands):
+        near = []
+        for f, (c, nm) in zip(lp_jobs, cands):
             arr, lside = f.result()
             round_lp = min(round_lp, lside)
             if arr is not None:
                 found.append((arr, nm + '+LP'))
+            elif lside < cap + 1e-9 + turn_within:
+                near.append((lside, c, nm))
         best_lp = min(best_lp, round_lp)
+        if turn_k and near and not found:
+            # The closest copies get the angle turns of polish-angles.
+            near.sort(key=lambda x: x[0])
+            tj = [(pool.submit(lp_turn_worker, (c, cap, turn_s, int(rng.integers(1 << 30)))), nm)
+                  for _, c, nm in near[:turn_k]]
+            for f, nm in tj:
+                arr, tside = f.result()
+                best_turn = min(best_turn, tside)
+                if arr is not None:
+                    found.append((arr, nm + '+LP+turns'))
+            log(f'  n={n}: round {rounds}: angle turns on {len(tj)} copies within {turn_within:g}: '
+                f'best side {best_turn:.9f} ({best_turn - (cap + 1e-9):+.2e} from the current side)')
         for sol, nm in found:
             p, side = _valid(sol, f'insert-{n}|{nm}')
             if p is not None and side < cap:
@@ -378,7 +420,10 @@ def run(args) -> None:
     print(f'  settings: steps {args.steps}; learning rate {lr_start(args):g} -> {lr_end(args):g}; '
           f'shake radius {o["shake_radius"][0]:g}-{o["shake_radius"][1]:g}, strength {o["shake_strength"]:g}, '
           f'share {o["shake_share"]:g}; spread share {o["spread_share"]:g}; '
-          f'LP finish on the best {int(getattr(args, "lp_finish", 0) or 0)} copies per round', flush=True)
+          f'LP finish on the best {int(getattr(args, "lp_finish", 0) or 0)} copies per round; '
+          f'angle turns on up to {int(getattr(args, "lp_turn", 0) or 0)} copies within '
+          f'{float(getattr(args, "lp_turn_within", 1e-4) or 1e-4):g} '
+          f'({float(getattr(args, "lp_turn_seconds", 60.0) or 60.0):g} s each)', flush=True)
 
     viewer = None
     if args.watch:

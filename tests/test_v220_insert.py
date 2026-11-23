@@ -163,3 +163,24 @@ def test_v2203_log_shows_lp_side(tmp_path, capsys):
     import re
     sides = [float(x) for x in re.findall(r'best LP side ([0-9.]+)', out)]
     assert sides and min(sides) >= 3.0 - 1e-9
+
+
+def test_v2204_angle_turns_close_gap_translation_lp_cannot():
+    from squarepak.optimizers.squeeze import from_arrays
+    from squarepak.validation.checks import validate
+    s = 2 + math.sqrt(2) / 2
+    h, c = s - 0.5, s / 2
+    a = np.array([[0.5, 0.5, 0], [h, 0.5, 0], [0.5, h, 0], [h, h, 0], [c, c, math.pi / 4 + 3e-3]])
+    cap = s + 1e-6
+    arr, side = ins.lp_finish_worker((a, cap))
+    assert arr is None and side > cap                       # positions alone: just too big
+    arr, side = ins.lp_turn_worker((a, cap, 5, 0))
+    assert arr is not None and side < cap
+    assert validate(from_arrays(arr, 't'), 0.0).valid
+
+
+def test_v2204_settings_line(tmp_path, capsys):
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25, lp_finish=4, lp_turn=2, lp_turn_seconds=5, lp_turn_within=1e-3))
+    out = capsys.readouterr().out
+    assert 'angle turns on up to 2 copies within 0.001 (5 s each)' in out and 'n=5: 3.000000000 ->' in out
