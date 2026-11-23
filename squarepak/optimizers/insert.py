@@ -284,28 +284,78 @@ def load_near(folder: str | None, n: int):
         return None
 
 
-def save_near(folder: str, n: int, a: np.ndarray, side: float, current: float, note: str = '') -> None:
+def save_near(folder: str, n: int, a: np.ndarray, side: float, current: float, note: str = '',
+              log=print) -> None:
     """Keep the closest arrangement found so far for n (all n squares, LP side just above the current
-    side) and update the table near_miss.csv in the same folder."""
+    side) in n<n>.npz, then rebuild the table near_miss.csv from every n*.npz in the folder.
+
+    The .npz files hold everything the table shows, so if the table is locked (open in Excel) the
+    rebuild is skipped with a warning and nothing is lost: the next successful write, or
+    `search-insert --near-table`, rebuilds it in full (V2.20.6)."""
     d = Path(folder)
     d.mkdir(parents=True, exist_ok=True)
-    np.savez(near_path(folder, n), a=np.asarray(a, float), side=float(side), current=float(current))
-    table = d / 'near_miss.csv'
-    rows = {}
-    if table.exists():
-        with table.open(newline='', encoding='utf-8') as fh:
-            for r in csv.DictReader(fh):
-                rows[int(r['n'])] = r
     lines = line_block(a)
-    rows[n] = dict(n=n, near_side=f'{side:.12f}', current_side=f'{current:.12f}',
-                   above_current=f'{side - current:.3e}',
-                   upright_line=f'{lines[1]} upright squares on one {lines[0]} line' if lines[1] else '',
-                   updated=time.strftime('%Y-%m-%d %H:%M:%S'), note=note)
-    with table.open('w', newline='', encoding='utf-8') as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[n].keys()))
-        w.writeheader()
-        for k in sorted(rows):
-            w.writerow({f: rows[k].get(f, '') for f in rows[n].keys()})
+    np.savez(near_path(folder, n), a=np.asarray(a, float), side=float(side), current=float(current),
+             note=str(note), updated=time.strftime('%Y-%m-%d %H:%M:%S'),
+             line=f'{lines[1]} upright squares on one {lines[0]} line' if lines[1] else '')
+    write_near_table(folder, log=log)
+
+
+NEAR_FIELDS = ['n', 'near_side', 'current_side', 'above_current', 'upright_line', 'updated', 'note']
+
+
+def near_rows(folder: str) -> list[dict]:
+    rows = []
+    for f in sorted(Path(folder).glob('n*.npz'), key=lambda f: int(f.stem[1:]) if f.stem[1:].isdigit() else 0):
+        if not f.stem[1:].isdigit():
+            continue
+        try:
+            z = np.load(f, allow_pickle=False)
+            side, cur = float(z['side']), float(z['current'])
+            line = str(z['line']) if 'line' in z.files else ''
+            if not line:
+                k = line_block(np.asarray(z['a'], float))
+                line = f'{k[1]} upright squares on one {k[0]} line' if k[1] else ''
+            rows.append(dict(n=int(f.stem[1:]), near_side=f'{side:.12f}', current_side=f'{cur:.12f}',
+                             above_current=f'{side - cur:.3e}', upright_line=line,
+                             updated=str(z['updated']) if 'updated' in z.files else '',
+                             note=str(z['note']) if 'note' in z.files else ''))
+        except Exception:
+            continue
+    return rows
+
+
+_warned_locked = set()
+
+
+def write_near_table(folder: str, log=print) -> bool:
+    """Write near_miss.csv from the .npz files; False (with one warning) if the file is locked."""
+    table = Path(folder) / 'near_miss.csv'
+    rows = near_rows(folder)
+    tmp = table.with_suffix('.csv.tmp')
+    try:
+        with tmp.open('w', newline='', encoding='utf-8') as fh:
+            w = csv.DictWriter(fh, fieldnames=NEAR_FIELDS)
+            w.writeheader()
+            w.writerows(rows)
+        for attempt in range(5):
+            try:
+                tmp.replace(table)
+                return True
+            except PermissionError:
+                time.sleep(0.2)
+        raise PermissionError(str(table))
+    except (PermissionError, OSError) as e:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        if str(table) not in _warned_locked:
+            _warned_locked.add(str(table))
+            log(f'  WARNING: could not write {table} ({e.__class__.__name__}); is it open in Excel? '
+                f'The near-misses are still saved as .npz files; the table is rebuilt at the next write '
+                f'once the file is closed, or with search-insert --near-table.')
+        return False
 
 
 def line_block(a: np.ndarray, tol_deg: float = 1e-3):
@@ -411,7 +461,7 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
             return          # fits are saved as packings, not near-misses
         if stored is None or side < stored[1] - 1e-13:
             stored = (np.asarray(arr, float), float(side))
-            save_near(near_dir, n, arr, side, cur_side, how)
+            save_near(near_dir, n, arr, side, cur_side, how, log=log)
             if use_near:
                 near = stored
     t_end = time.time() + args.minutes * 60
@@ -526,6 +576,12 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
 # --------------------------------------------------------------------------- driver
 
 def run(args) -> None:
+    if getattr(args, 'near_table', False):
+        folder = getattr(args, 'near_dir', None) or 'outputs/insert_near'
+        ok = write_near_table(folder)
+        print(f'{"wrote" if ok else "could not write"} {Path(folder) / "near_miss.csv"} '
+              f'({len(near_rows(folder))} near-misses)')
+        raise SystemExit(0 if ok else 1)
     port = load_portfolio(args.portfolio)
     if args.n:
         targets = [('n', int(x)) for x in parse_bands(args.n)]

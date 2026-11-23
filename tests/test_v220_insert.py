@@ -218,3 +218,27 @@ def test_v2205_near_batch():
     from squarepak.optimizers.squeeze import to_arrays
     Z, names = ins.near_batch(to_arrays(grid(9)), 2.99, 4, np.random.default_rng(0), 1e-3)
     assert Z.shape == (4, 9, 3) and all(nm.startswith('near') for nm in names)
+
+
+def test_v2206_locked_table_does_not_stop_the_run(tmp_path, monkeypatch, capsys):
+    from pathlib import Path as _P
+    import csv as _csv
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25))
+    capsys.readouterr()
+    real_replace = _P.replace
+
+    def locked(self, target):
+        if _P(target).name == 'near_miss.csv':
+            raise PermissionError(13, 'Permission denied', str(target))
+        return real_replace(self, target)
+    monkeypatch.setattr(_P, 'replace', locked)
+    ins.run(_args(tmp_path, n='6', gap=0.001, minutes=0.1, lp_finish=4, lp_turn=1, lp_turn_seconds=2))
+    out = capsys.readouterr().out
+    assert 'WARNING: could not write' in out and 'no fit in' in out          # warned, kept going
+    assert ins.load_near(str(tmp_path / 'near'), 6) is not None                # near-miss kept
+    monkeypatch.setattr(_P, 'replace', real_replace)
+    with __import__('pytest').raises(SystemExit):
+        ins.run(_args(tmp_path, near_table=True))
+    rows = list(_csv.DictReader((tmp_path / 'near' / 'near_miss.csv').open()))
+    assert [r['n'] for r in rows] == ['6'] and rows[0]['upright_line'].startswith('3 upright')
