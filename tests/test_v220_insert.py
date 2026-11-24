@@ -88,6 +88,7 @@ def test_watch_with_gpu_interface(tmp_path, monkeypatch, capsys):
 
     fake = types.ModuleType('squarepak.optimizers.basin_tf')
     fake.Relaxer, fake.setup_gpu = Relaxer, (lambda: ['fake'])
+    fake.relaxer_for = lambda precision=32: Relaxer()
     monkeypatch.setitem(sys.modules, 'squarepak.optimizers.basin_tf', fake)
     import matplotlib
     matplotlib.use('Agg')
@@ -242,3 +243,29 @@ def test_v2206_locked_table_does_not_stop_the_run(tmp_path, monkeypatch, capsys)
         ins.run(_args(tmp_path, near_table=True))
     rows = list(_csv.DictReader((tmp_path / 'near' / 'near_miss.csv').open()))
     assert [r['n'] for r in rows] == ['6'] and rows[0]['upright_line'].startswith('3 upright')
+
+
+def test_v2207_precision_reaches_the_gpu_relaxer(tmp_path, monkeypatch, capsys):
+    asked = []
+
+    class Relaxer:
+        def relax(self, Zs, L, h0, steps=10, callback=None, every=100, **kw):
+            out = np.stack([ins.cpu_relax_worker((z, L, h0, steps))[0] for z in Zs])
+            pi, pj, m, _ = padded_pairs(out)
+            return out, batched_energy(NumpyOps, out, pi, pj, m, np.full(len(out), L), h0)
+
+    fake = types.ModuleType('squarepak.optimizers.basin_tf')
+    fake.setup_gpu = lambda: ['fake']
+    fake.relaxer_for = lambda precision=32: (asked.append(precision), Relaxer())[1]
+    monkeypatch.setitem(sys.modules, 'squarepak.optimizers.basin_tf', fake)
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25, backend='gpu', steps=300, precision=64))
+    out = capsys.readouterr().out
+    assert asked == [64] and 'backend gpu (64-bit)' in out and 'n=5: 3.000000000 ->' in out
+
+
+def test_v2207_cli_accepts_precision():
+    import subprocess
+    for cmd in ('search-insert', 'search-basin', 'search-band'):
+        h = subprocess.run([sys.executable, '-m', 'squarepak', cmd, '--help'], capture_output=True, text=True).stdout
+        assert '--precision {32,64}' in h, cmd

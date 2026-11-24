@@ -101,6 +101,17 @@ def energy_tf(Zs: np.ndarray, L: float, h0: float, dtype=tf.float64):
     return E.numpy(), g.numpy(), (pi, pj, mask)
 
 
+def relaxer_for(precision: int = 32) -> 'Relaxer':
+    """The GPU relaxer in 32-bit (default, fastest) or 64-bit floats (V2.20.7, --precision 64).
+
+    64-bit keeps about 16 significant digits instead of about 7, so Adam steps far below 1e-6 still
+    move squares; an RTX 3090 does 64-bit arithmetic at 1/64 of its 32-bit rate, but this relax is
+    mostly element-by-element memory work, so the real slowdown is much smaller (see --self-test)."""
+    if int(precision) not in (32, 64):
+        raise ValueError(f'precision must be 32 or 64, not {precision}')
+    return Relaxer(tf.float64 if int(precision) == 64 else tf.float32)
+
+
 class Relaxer:
     """Relax B copies of one packing at a fixed side L on the GPU."""
 
@@ -137,7 +148,7 @@ class Relaxer:
         return Z.numpy().astype(np.float64), Ef.numpy().astype(np.float64)
 
 
-def self_test() -> bool:
+def self_test(precision: int = 32) -> bool:
     """Run on the user's machine: GPU visible, TF energy/gradient == NumPy, relax works."""
     from squarepak.optimizers.squeeze import energy_grad, solve_at, to_arrays, _fit_into
     from squarepak.packing.grid import grid
@@ -173,11 +184,11 @@ def self_test() -> bool:
     Zs = np.stack([_fit_into(base + np.column_stack([rng.normal(0, .08, (16, 2)), rng.normal(0, .08, 16)]), 3.7)
                    for _ in range(16)])
     t0 = time.time()
-    Zr, Er = Relaxer().relax(Zs, Ls, 0.5 * (1 + 2e-7), steps=1200)
+    Zr, Er = relaxer_for(precision).relax(Zs, Ls, 0.5 * (1 + 2e-7), steps=1200)
     best = int(np.argmin(Er))
     sol = solve_at(Zr[best], Ls)
     r_ok = sol is not None
-    print(f'2. relax 16 copies (n=16): min energy {Er.min():.2e} in {time.time() - t0:.1f}s; '
+    print(f'2. relax 16 copies (n=16, {precision}-bit): min energy {Er.min():.2e} in {time.time() - t0:.1f}s; '
           f'CPU polish feasible: {"PASS" if r_ok else "FAIL"}')
     ok &= r_ok
 
@@ -185,12 +196,16 @@ def self_test() -> bool:
     n, B = 335, 256
     Zs = np.stack([np.column_stack([rng.uniform(.5, 18, n), rng.uniform(.5, 18, n), rng.uniform(-.8, .8, n)])
                    for _ in range(B)])
-    rl = Relaxer()
-    rl.relax(Zs[:4], 18.8, 0.5, steps=5)               # compile
-    t0 = time.time()
-    rl.relax(Zs, 18.8, 0.5, steps=200, refresh=10**9)
-    dt = time.time() - t0
-    print(f'3. throughput n=335, batch 256: {200 / dt:.0f} Adam steps/s '
-          f'({200 * B / dt:.0f} copy-steps/s)')
+    rate = {}
+    for bits in (32, 64):
+        rl = relaxer_for(bits)
+        rl.relax(Zs[:4], 18.8, 0.5, steps=5)           # compile
+        t0 = time.time()
+        rl.relax(Zs, 18.8, 0.5, steps=200, refresh=10**9)
+        dt = time.time() - t0
+        rate[bits] = 200 / dt
+        print(f'3. throughput n=335, batch 256, {bits}-bit: {200 / dt:.0f} Adam steps/s '
+              f'({200 * B / dt:.0f} copy-steps/s)')
+    print(f'   64-bit is {rate[32] / rate[64]:.1f}x slower than 32-bit on this GPU')
     print('SELF-TEST ' + ('PASSED' if ok else 'FAILED'))
     return ok

@@ -128,7 +128,7 @@ def search_one(n: int, start, args, pool, relaxer, rng, writer, log=print, viewe
 def run(args) -> None:
     if args.self_test:
         from squarepak.optimizers.basin_tf import self_test
-        raise SystemExit(0 if self_test() else 1)
+        raise SystemExit(0 if self_test(int(getattr(args, 'precision', 32) or 32)) else 1)
     port = load_portfolio(args.portfolio)
     if getattr(args, 'seeds', 0):
         from squarepak.optimizers.seeds import rank_seeds, print_table
@@ -153,14 +153,15 @@ def run(args) -> None:
 
     relaxer = None
     if args.backend == 'gpu':
-        from squarepak.optimizers.basin_tf import Relaxer, setup_gpu
+        from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
         gpus = setup_gpu()
         if not gpus:
             print('WARNING: TensorFlow sees no GPU; the gpu backend will run on the CPU (slow). '
                   'Run --self-test, or use --backend cpu.', flush=True)
-        relaxer = Relaxer()
+        relaxer = relaxer_for(int(getattr(args, 'precision', 32) or 32))
+    bits = int(getattr(args, 'precision', 32) or 32) if args.backend == 'gpu' else 64
     print(f'search-basin: {len(targets)} puzzle(s) {targets[:12]}{" ..." if len(targets) > 12 else ""}; '
-          f'{args.minutes:g} min each; backend {args.backend}; batch {args.batch if relaxer else args.polish}; '
+          f'{args.minutes:g} min each; backend {args.backend} ({bits}-bit); batch {args.batch if relaxer else args.polish}; '
           f'{args.workers} CPU workers; {"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
 
     rng = np.random.default_rng(args.seed)

@@ -200,16 +200,18 @@ def run(args) -> None:
         return
     relaxer = None
     if args.backend == 'gpu':
-        from squarepak.optimizers.basin_tf import Relaxer, setup_gpu
+        from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
         if not setup_gpu():
             print('WARNING: TensorFlow sees no GPU; relaxing on the CPU (slow). Use --backend cpu.', flush=True)
-        relaxer = Relaxer()
+        relaxer = relaxer_for(int(getattr(args, 'precision', 32) or 32))
     viewer = None
     if args.watch:
         from squarepak.visualization.live import LiveView
         viewer = LiveView(every=1, save_dir=args.watch_frames)
+    bits = int(getattr(args, 'precision', 32) or 32) if args.backend == 'gpu' else 64
     print(f'search-band: {len(targets)} puzzle(s) {targets[:12]}{" ..." if len(targets) > 12 else ""}; '
-          f'{args.minutes:g} min each; backend {args.backend}; {args.workers} CPU workers; '
+          f'{args.minutes:g} min each; backend {args.backend} ({bits}-bit); '
+          f'{args.workers} CPU workers; '
           f'{"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
     rng = np.random.default_rng(args.seed)
     out = Path(args.output)

@@ -597,13 +597,14 @@ def run(args) -> None:
 
     relaxer = None
     if args.backend == 'gpu':
-        from squarepak.optimizers.basin_tf import Relaxer, setup_gpu
+        from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
         if not setup_gpu():
             print('WARNING: TensorFlow sees no GPU; the gpu backend will run on the CPU (slow). '
                   'Use --backend cpu, or check search-basin --self-test.', flush=True)
-        relaxer = Relaxer()
+        relaxer = relaxer_for(int(getattr(args, 'precision', 32) or 32))
+    bits = int(getattr(args, 'precision', 32) or 32) if args.backend == 'gpu' else 64
     print(f'search-insert: {len(targets)} target(s); gap {args.gap:g}; {args.minutes:g} min per square; '
-          f'backend {args.backend}; batch {args.batch}; {args.workers} CPU workers; '
+          f'backend {args.backend} ({bits}-bit); batch {args.batch}; {args.workers} CPU workers; '
           f'{"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)
     o = batch_opts(args)
     print(f'  settings: steps {args.steps}; learning rate {lr_start(args):g} -> {lr_end(args):g}; '
