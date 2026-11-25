@@ -314,6 +314,31 @@ def main():
     basin.add_argument("--watch",action="store_true",help="open a live window showing the best packing and the current trial")
     basin.add_argument("--watch-every",type=int,default=1,help="redraw every K rounds (improvements always redraw)")
     basin.add_argument("--watch-frames",default=None,help="also save each drawn frame as a PNG in this folder")
+    spl = sub.add_parser("search-splice", help="V2.21 combine your packing of each n with other packings of the same n (donors): copy across the regions where they differ, relax, polish; dry run unless --apply")
+    spl.add_argument("--donors",nargs="+",required=True,help="submission CSVs and/or folders (of CSVs, Living Atlas nNNN.npz, or search-insert near-misses)")
+    spl.add_argument("--n",default="400-1000",help="puzzles, e.g. 400-1000 or 556,601")
+    spl.add_argument("--minutes",type=float,default=3.,help="time per puzzle")
+    spl.add_argument("--gap",type=float,default=1e-5,help="relax at the current side minus this")
+    spl.add_argument("--backend",choices=["gpu","cpu"],default="gpu")
+    spl.add_argument("--precision",type=int,choices=[32,64],default=64)
+    spl.add_argument("--batch",type=int,default=64,help="splices relaxed together per round")
+    spl.add_argument("--steps",type=int,default=3000)
+    spl.add_argument("--lr-start",type=float,default=0.01,help="Adam learning rate at the start (small: splices start close to valid)")
+    spl.add_argument("--lr-end",type=float,default=1e-9)
+    spl.add_argument("--jitter",type=float,default=1e-3,help="noise on positions from the second round on")
+    spl.add_argument("--polish",type=int,default=15)
+    spl.add_argument("--lp-finish",type=int,default=8,help="exact fixed-angle LP on this many lowest-energy splices per round")
+    spl.add_argument("--max-windows",type=int,default=64)
+    spl.add_argument("--max-cuts",type=int,default=6)
+    spl.add_argument("--keep-going",action="store_true",help="after an improvement, keep splicing for the rest of --minutes and keep the best")
+    spl.add_argument("--job-limit",type=float,default=180.)
+    spl.add_argument("--squeeze-seconds",type=float,default=20.)
+    spl.add_argument("--workers",type=int,default=15)
+    spl.add_argument("--seed",type=int,default=0)
+    spl.add_argument("--log-every",type=int,default=5)
+    spl.add_argument("--apply",action="store_true")
+    spl.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    spl.add_argument("--output",default="outputs/reports/splice.csv")
     ins = sub.add_parser("search-insert", help="V2.20 add one square at a time to the best packing of each band, at a side just under the grid; dry run unless --apply")
     ins.add_argument("--bands",default=None,help="box sides m to work on, e.g. 30 or 25-31 or 20,25,30 (default 32 down to 13)")
     ins.add_argument("--n",default=None,help="instead of bands: these puzzles, each built from the saved n-1 (e.g. 876 or 876-880)")
@@ -400,6 +425,10 @@ def main():
     if args.cmd == "search-band":
         from squarepak.optimizers.band_run import run as run_band
         run_band(args)
+        return
+    if args.cmd == "search-splice":
+        from squarepak.optimizers.splice import run as run_splice
+        run_splice(args)
         return
     if args.cmd == "search-insert":
         from squarepak.optimizers.insert import run as run_insert
