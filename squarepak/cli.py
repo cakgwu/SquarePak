@@ -314,6 +314,13 @@ def main():
     basin.add_argument("--watch",action="store_true",help="open a live window showing the best packing and the current trial")
     basin.add_argument("--watch-every",type=int,default=1,help="redraw every K rounds (improvements always redraw)")
     basin.add_argument("--watch-frames",default=None,help="also save each drawn frame as a PNG in this folder")
+    gal = sub.add_parser("gallery", help="V2.23 one image per puzzle (packing, side to 16 digits, score term, wasted area, tilted squares, upright lines) plus gallery.csv and a browsable index.html")
+    gal.add_argument("--n",default="1-1000",help="puzzles, e.g. 1-1000 or 400-500 or 491,540")
+    gal.add_argument("--input",default=None,help="draw this submission CSV instead of the portfolio")
+    gal.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    gal.add_argument("--output-dir",default="outputs/gallery")
+    gal.add_argument("--dpi",type=int,default=110)
+    gal.add_argument("--workers",type=int,default=15)
     inh = sub.add_parser("search-inherit", help="V2.22 build n from a packing of n+k with k squares removed and nearby tilted squares straightened (Ellsworth's recipe), then relax and finish exactly; dry run unless --apply")
     inh.add_argument("--n",required=True,help="puzzles, e.g. 491 or 405,407,491 or 400-500")
     inh.add_argument("--from",dest="from_k",default="1,2",help="parents n+k for these k (e.g. 1 or 1,2,3)")
@@ -454,6 +461,10 @@ def main():
     if args.cmd == "search-band":
         from squarepak.optimizers.band_run import run as run_band
         run_band(args)
+        return
+    if args.cmd == "gallery":
+        from squarepak.visualization.gallery import run as run_gallery
+        run_gallery(args)
         return
     if args.cmd == "search-inherit":
         from squarepak.optimizers.inherit import run as run_inherit
