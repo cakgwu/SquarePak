@@ -27,7 +27,10 @@ from __future__ import annotations
 import csv
 import math
 import time
-from concurrent.futures import ProcessPoolExecutor
+import os
+from concurrent.futures import CancelledError, ProcessPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import numpy as np
@@ -213,6 +216,64 @@ def cpu_relax_worker(args):
     return a, e
 
 
+# --------------------------------------------------------------------------- worker pool with time limits (V2.20.8)
+
+class Workers:
+    """The CPU worker pool, replaceable: a job that runs past its time limit (a hung HiGHS LP does not
+    stop by itself) is stopped by killing the workers and starting fresh ones."""
+
+    def __init__(self, k: int):
+        self.k = max(1, int(k))
+        self.pool = ProcessPoolExecutor(max_workers=self.k)
+        self.resets = 0
+
+    def submit(self, fn, arg):
+        return self.pool.submit(fn, arg)
+
+    def reset(self):
+        from squarepak.optimizers.polish_run import _kill
+        _kill(self.pool)
+        self.pool = ProcessPoolExecutor(max_workers=self.k)
+        self.resets += 1
+
+    def close(self):
+        from squarepak.optimizers.polish_run import _kill
+        _kill(self.pool)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+def gather(workers: Workers, futs, limit: float | None, log, label: str):
+    """Results of futs in order; None for a job that failed, was stopped, or ran past `limit` seconds
+    (counted from when its result is awaited). If any job ran over, the workers are restarted once
+    and the rest of that batch is dropped. Returns (results, stopped)."""
+    out, stopped = [], False
+    for f in futs:
+        if stopped:
+            out.append(None)
+            continue
+        try:
+            out.append(f.result(timeout=limit))
+        except FuturesTimeout:
+            out.append(None)
+            stopped = True
+        except (BrokenProcessPool, CancelledError):
+            out.append(None)
+            stopped = True
+        except Exception:
+            out.append(None)
+    if stopped:
+        log(f'  {label}: a worker job ran past {limit:.0f} s (or its worker died); stopped the workers, '
+            f'dropped the rest of this batch and carried on with fresh workers')
+        workers.reset()
+    return out, stopped
+
+
 # --------------------------------------------------------------------------- LP finish (V2.20.2)
 
 def lp_finish_worker(args):
@@ -223,6 +284,8 @@ def lp_finish_worker(args):
     the LP side is below cap; the side (inf if the LP failed) and the LP's arrangement are returned
     either way, so the log can show how close it came and the near-miss can be kept (V2.20.5)."""
     a, cap = args
+    if os.environ.get('SQUAREPAK_TEST_INSERT_HANG') == '1':     # test hook: simulate a hung LP
+        time.sleep(10 ** 6)
     from squarepak.optimizers.lp_polish import lp_solve
     a = np.asarray(a, float)
     try:
@@ -444,6 +507,7 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
     turn_s = float(getattr(args, 'lp_turn_seconds', 60.0) or 60.0)
     turn_within = float(getattr(args, 'lp_turn_within', 1e-4) or 1e-4)
     best_turn = math.inf
+    job_limit = float(getattr(args, 'job_limit', 180.0) or 180.0)
     near_dir = getattr(args, 'near_dir', None)
     use_near = bool(near_dir) and not getattr(args, 'no_near', False)
     near_share = float(getattr(args, 'near_share', 0.5) if getattr(args, 'near_share', None) is not None else 0.5)
@@ -498,8 +562,10 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
                 k = int(round(args.batch * min(1.0, near_share)))
                 if k:
                     Zs[:k], names[:k] = near_batch(near[0], L_t, k, rng, near_jitter)
-            res = list(pool.map(cpu_relax_worker, [(z, L_t, 0.5 * (1 + EPS), args.steps,
-                                                    lr_start(args), lr_end(args)) for z in Zs]))
+            fut = [pool.submit(cpu_relax_worker, (z, L_t, 0.5 * (1 + EPS), args.steps,
+                                                  lr_start(args), lr_end(args))) for z in Zs]
+            res, _ = gather(pool, fut, None, log, f'n={n}: round {rounds}: CPU relax')
+            res = [r if r is not None else (z, math.inf) for r, z in zip(res, Zs)]
             E = np.array([e for _, e in res])
             order = [k for k in np.argsort(E)[:args.polish] if np.isfinite(E[k])]
             cands = [(res[k][0], names[k]) for k in order]
@@ -514,14 +580,18 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
         jobs = [pool.submit(polish_worker, (c, L_t, EPS)) for c, _ in cands]
         lp_jobs = [pool.submit(lp_finish_worker, (c, cap)) for c, _ in cands[:lp_k]]
         found = []
-        for f, (_, nm) in zip(jobs, cands):
-            sol = f.result()
+        sols, stopped = gather(pool, jobs, job_limit, log, f'n={n}: round {rounds}: float64 polish')
+        for sol, (_, nm) in zip(sols, cands):
             if sol is not None:
                 found.append((sol, nm))
+        if stopped:
+            lp_res = [None] * len(lp_jobs)               # those jobs died with the old workers
+        else:
+            lp_res, _ = gather(pool, lp_jobs, job_limit, log, f'n={n}: round {rounds}: LP finish')
         round_lp = math.inf
         near_c = []
-        for f, (c, nm) in zip(lp_jobs, cands):
-            arr, lside, full = f.result()
+        for r, (c, nm) in zip(lp_res, cands):
+            arr, lside, full = r if r is not None else (None, math.inf, None)
             keep_near(full, lside, nm + '+LP')
             round_lp = min(round_lp, lside)
             if arr is not None:
@@ -537,8 +607,10 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
             if near is not None:
                 tj.append((pool.submit(lp_turn_worker, (near[0], cap, turn_s, int(rng.integers(1 << 30)))),
                            'saved near-miss'))
-            for f, nm in tj:
-                arr, tside, full = f.result()
+            t_res, _ = gather(pool, [f for f, _ in tj], turn_s + job_limit, log,
+                              f'n={n}: round {rounds}: angle turns')
+            for r, (_, nm) in zip(t_res, tj):
+                arr, tside, full = r if r is not None else (None, math.inf, None)
                 keep_near(full, tside, nm + '+LP+turns')
                 best_turn = min(best_turn, tside)
                 if arr is not None:
@@ -613,7 +685,8 @@ def run(args) -> None:
           f'LP finish on the best {int(getattr(args, "lp_finish", 0) or 0)} copies per round; '
           f'angle turns on up to {int(getattr(args, "lp_turn", 0) or 0)} copies within '
           f'{float(getattr(args, "lp_turn_within", 1e-4) or 1e-4):g} '
-          f'({float(getattr(args, "lp_turn_seconds", 60.0) or 60.0):g} s each)', flush=True)
+          f'({float(getattr(args, "lp_turn_seconds", 60.0) or 60.0):g} s each); '
+          f'job limit {float(getattr(args, "job_limit", 180.0) or 180.0):g} s', flush=True)
 
     viewer = None
     if args.watch:
@@ -624,8 +697,7 @@ def run(args) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     total = 0.0
     added = 0
-    with out.open('w', newline='', encoding='utf-8') as fh, \
-            ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
+    with out.open('w', newline='', encoding='utf-8') as fh, Workers(args.workers) as pool:
         w = csv.writer(fh)
         w.writerow(['n', 'band', 'parent_n', 'parent_side', 'old_side', 'new_side', 'score_gain',
                     'move', 'rounds', 'seconds'])

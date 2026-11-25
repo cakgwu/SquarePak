@@ -346,6 +346,7 @@ def main():
     ins.add_argument("--no-near",action="store_true",help="do not start from saved near-misses (they are still saved)")
     ins.add_argument("--near-share",type=float,default=0.5,help="share of each batch built from the saved near-miss (0-1)")
     ins.add_argument("--near-jitter",type=float,default=1e-3,help="position noise on copies of the near-miss (angles get a fifth of it)")
+    ins.add_argument("--job-limit",type=float,default=180.,help="V2.20.8: seconds a single CPU job (float64 polish, LP finish) may run before the workers are restarted and the job skipped; angle turns get --lp-turn-seconds plus this")
     ins.add_argument("--lr-start",type=float,default=0.02,help="Adam learning rate at the start of each relax")
     ins.add_argument("--lr-end",type=float,default=2e-5,help="Adam learning rate at the end of each relax (cosine decay)")
     ins.add_argument("--watch",action="store_true",help="live window: the parent, and the copy closest to fitting with the new square in orange")

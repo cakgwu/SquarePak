@@ -269,3 +269,33 @@ def test_v2207_cli_accepts_precision():
     for cmd in ('search-insert', 'search-basin', 'search-band'):
         h = subprocess.run([sys.executable, '-m', 'squarepak', cmd, '--help'], capture_output=True, text=True).stdout
         assert '--precision {32,64}' in h, cmd
+
+
+def test_v2208_hung_lp_job_is_stopped_and_run_finishes(tmp_path, monkeypatch, capsys):
+    save_best(grid(4), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5', gap=0.25))                 # n = 5 below 3, so n = 6 has a parent
+    capsys.readouterr()
+    monkeypatch.setenv('SQUAREPAK_TEST_INSERT_HANG', '1')     # every LP finish job now hangs
+    import time as _t
+    t0 = _t.time()
+    ins.run(_args(tmp_path, n='6', gap=0.001, minutes=0.1, lp_finish=2, lp_turn=0, job_limit=3,
+                  log_every=1))
+    out = capsys.readouterr().out
+    assert 'ran past 3 s' in out and 'stopped the workers' in out
+    assert 'search-insert done' in out and 'job limit 3 s' in out
+    assert _t.time() - t0 < 120
+
+
+def test_v2208_gather_marks_timeouts():
+    w = ins.Workers(2)
+    try:
+        fast = w.submit(abs, -3)
+        res, stopped = ins.gather(w, [fast], 10, lambda s: None, 't')
+        assert res == [3] and not stopped
+        slow = w.submit(__import__('time').sleep, 30)
+        res, stopped = ins.gather(w, [slow], 0.5, lambda s: None, 't')
+        assert res == [None] and stopped and w.resets == 1
+        res, stopped = ins.gather(w, [w.submit(abs, -4)], 10, lambda s: None, 't')   # fresh workers work
+        assert res == [4]
+    finally:
+        w.close()
