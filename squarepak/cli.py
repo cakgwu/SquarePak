@@ -314,6 +314,33 @@ def main():
     basin.add_argument("--watch",action="store_true",help="open a live window showing the best packing and the current trial")
     basin.add_argument("--watch-every",type=int,default=1,help="redraw every K rounds (improvements always redraw)")
     basin.add_argument("--watch-frames",default=None,help="also save each drawn frame as a PNG in this folder")
+    inh = sub.add_parser("search-inherit", help="V2.22 build n from a packing of n+k with k squares removed and nearby tilted squares straightened (Ellsworth's recipe), then relax and finish exactly; dry run unless --apply")
+    inh.add_argument("--n",required=True,help="puzzles, e.g. 491 or 405,407,491 or 400-500")
+    inh.add_argument("--from",dest="from_k",default="1,2",help="parents n+k for these k (e.g. 1 or 1,2,3)")
+    inh.add_argument("--straighten",type=int,default=4,help="turn up to this many tilted squares near the removed ones back upright (0 = none)")
+    inh.add_argument("--donors",nargs="*",default=None,help="also use the n+k packings in these submission CSVs / folders as parents")
+    inh.add_argument("--minutes",type=float,default=10.)
+    inh.add_argument("--gap",type=float,default=1e-5)
+    inh.add_argument("--backend",choices=["gpu","cpu"],default="gpu")
+    inh.add_argument("--precision",type=int,choices=[32,64],default=64)
+    inh.add_argument("--batch",type=int,default=128,help="starts per round")
+    inh.add_argument("--steps",type=int,default=3000)
+    inh.add_argument("--lr-start",type=float,default=0.02)
+    inh.add_argument("--lr-end",type=float,default=1e-9)
+    inh.add_argument("--polish",type=int,default=15)
+    inh.add_argument("--lp-finish",type=int,default=8)
+    inh.add_argument("--lp-turn",type=int,default=2)
+    inh.add_argument("--lp-turn-seconds",type=float,default=60.)
+    inh.add_argument("--lp-turn-within",type=float,default=1e-3)
+    inh.add_argument("--keep-going",action="store_true",help="after an improvement, keep searching for the rest of --minutes and keep the best")
+    inh.add_argument("--job-limit",type=float,default=180.)
+    inh.add_argument("--squeeze-seconds",type=float,default=20.)
+    inh.add_argument("--workers",type=int,default=15)
+    inh.add_argument("--seed",type=int,default=0)
+    inh.add_argument("--log-every",type=int,default=3)
+    inh.add_argument("--apply",action="store_true")
+    inh.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    inh.add_argument("--output",default="outputs/reports/inherit.csv")
     spl = sub.add_parser("search-splice", help="V2.21 combine your packing of each n with other packings of the same n (donors): copy across the regions where they differ, relax, polish; dry run unless --apply")
     spl.add_argument("--donors",nargs="+",required=True,help="submission CSVs and/or folders (of CSVs, Living Atlas nNNN.npz, or search-insert near-misses)")
     spl.add_argument("--n",default="400-1000",help="puzzles, e.g. 400-1000 or 556,601")
@@ -427,6 +454,10 @@ def main():
     if args.cmd == "search-band":
         from squarepak.optimizers.band_run import run as run_band
         run_band(args)
+        return
+    if args.cmd == "search-inherit":
+        from squarepak.optimizers.inherit import run as run_inherit
+        run_inherit(args)
         return
     if args.cmd == "search-splice":
         from squarepak.optimizers.splice import run as run_splice
