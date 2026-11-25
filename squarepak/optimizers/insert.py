@@ -364,23 +364,29 @@ def save_near(folder: str, n: int, a: np.ndarray, side: float, current: float, n
     write_near_table(folder, log=log)
 
 
-NEAR_FIELDS = ['n', 'near_side', 'current_side', 'above_current', 'upright_line', 'updated', 'note']
+NEAR_FIELDS = ['n', 'near_side', 'current_side', 'above_current', 'side_when_found', 'upright_line',
+               'updated', 'note']
 
 
-def near_rows(folder: str) -> list[dict]:
+def near_rows(folder: str, current: dict | None = None) -> list[dict]:
+    """One row per saved near-miss. current: {n: side} to compare against now (V2.20.10: the
+    portfolio or a submission file); otherwise the side saved when the near-miss was found."""
     rows = []
     for f in sorted(Path(folder).glob('n*.npz'), key=lambda f: int(f.stem[1:]) if f.stem[1:].isdigit() else 0):
         if not f.stem[1:].isdigit():
             continue
         try:
             z = np.load(f, allow_pickle=False)
-            side, cur = float(z['side']), float(z['current'])
+            side, found_at = float(z['side']), float(z['current'])
+            nn = int(f.stem[1:])
+            cur = float(current[nn]) if current and nn in current else found_at
             line = str(z['line']) if 'line' in z.files else ''
             if not line:
                 k = line_block(np.asarray(z['a'], float))
                 line = f'{k[1]} upright squares on one {k[0]} line' if k[1] else ''
             rows.append(dict(n=int(f.stem[1:]), near_side=f'{side:.12f}', current_side=f'{cur:.12f}',
-                             above_current=f'{side - cur:.3e}', upright_line=line,
+                             above_current=f'{side - cur:.3e}', side_when_found=f'{found_at:.12f}',
+                             upright_line=line,
                              updated=str(z['updated']) if 'updated' in z.files else '',
                              note=str(z['note']) if 'note' in z.files else ''))
         except Exception:
@@ -391,10 +397,12 @@ def near_rows(folder: str) -> list[dict]:
 _warned_locked = set()
 
 
-def write_near_table(folder: str, log=print) -> bool:
+def write_near_table(folder: str, log=print, current: dict | None = None) -> bool:
     """Write near_miss.csv from the .npz files; False (with one warning) if the file is locked."""
     table = Path(folder) / 'near_miss.csv'
-    rows = near_rows(folder)
+    if not Path(folder).is_dir():
+        return True                                  # nothing saved yet: no table to write
+    rows = near_rows(folder, current)
     tmp = table.with_suffix('.csv.tmp')
     try:
         with tmp.open('w', newline='', encoding='utf-8') as fh:
@@ -650,9 +658,27 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
 def run(args) -> None:
     if getattr(args, 'near_table', False):
         folder = getattr(args, 'near_dir', None) or 'outputs/insert_near'
-        ok = write_near_table(folder)
-        print(f'{"wrote" if ok else "could not write"} {Path(folder) / "near_miss.csv"} '
-              f'({len(near_rows(folder))} near-misses)')
+        against = getattr(args, 'near_against', None)
+        if against:
+            from squarepak.importers.csv_import import parse_csv
+            current = {n: enclosing_side(p) for n, p in parse_csv(against).items()}
+            src = against
+        else:
+            port0 = load_portfolio(args.portfolio)
+            current = {n: side_of(port0, n) for n in range(1, 1001)}
+            src = f'the portfolio {args.portfolio}'
+        rows = near_rows(folder, current)
+        ok = write_near_table(folder, current=current)
+        moved = [r for r in rows if abs(float(r['current_side']) - float(r['side_when_found'])) > 1e-12]
+        now_fit = [r for r in rows if float(r['near_side']) < float(r['current_side']) - 1e-12]
+        print(f'{"wrote" if ok else "could not write"} {Path(folder) / "near_miss.csv"}: {len(rows)} near-misses '
+              f'compared with {src}; {len(moved)} puzzle(s) have a different side than when their near-miss '
+              f'was found' + (f'; {len(now_fit)} near-miss(es) are below the current side '
+                              f'(the saved record got worse?)' if now_fit else ''))
+        for r in moved[:20]:
+            print(f'  n={r["n"]}: side when found {float(r["side_when_found"]):.9f}, now '
+                  f'{float(r["current_side"]):.9f}; near-miss {float(r["near_side"]):.9f} '
+                  f'({float(r["above_current"]):+.2e} from it)')
         raise SystemExit(0 if ok else 1)
     port = load_portfolio(args.portfolio)
     if args.n:
@@ -757,6 +783,8 @@ def run(args) -> None:
                             f'{gain:.12f}', nm, rounds, f'{time.time() - t0:.0f}'])
                 fh.flush()
                 n += 1
+    if getattr(args, 'near_dir', None) and Path(args.near_dir).is_dir():
+        write_near_table(args.near_dir, current={k: side_of(port, k) for k in range(1, 1001)})
     print(f'search-insert done: {added} square(s) added; total gain {total:.6f}; report {out}'
           + ('' if args.apply else ' (dry run: nothing saved)'), flush=True)
     if added and args.apply:

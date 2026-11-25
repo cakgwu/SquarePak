@@ -343,6 +343,7 @@ def main():
     ins.add_argument("--lp-turn-within",type=float,default=1e-4,help="only copies whose LP side is at most this far above the current side get angle turns")
     ins.add_argument("--near-dir",default="outputs/insert_near",help="V2.20.5: folder for the closest arrangement found per n (n556.npz ...) and the table near_miss.csv")
     ins.add_argument("--near-table",action="store_true",help="rebuild near_miss.csv from the saved .npz near-misses, then exit")
+    ins.add_argument("--near-against",default=None,help="with --near-table: compare the near-misses with this submission CSV instead of the portfolio")
     ins.add_argument("--no-near",action="store_true",help="do not start from saved near-misses (they are still saved)")
     ins.add_argument("--near-share",type=float,default=0.5,help="share of each batch built from the saved near-miss (0-1)")
     ins.add_argument("--near-jitter",type=float,default=1e-3,help="position noise on copies of the near-miss (angles get a fifth of it)")

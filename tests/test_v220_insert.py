@@ -299,3 +299,34 @@ def test_v2208_gather_marks_timeouts():
         assert res == [4]
     finally:
         w.close()
+
+
+def test_v22010_near_table_refreshes_current_sides(tmp_path, capsys):
+    import csv as _csv
+    from squarepak.optimizers.squeeze import to_arrays
+    folder = str(tmp_path / 'near')
+    a = to_arrays(grid(6))
+    ins.save_near(folder, 6, a, 3.0001, 3.0, 'test')          # found when n = 6 was at 3.0
+    # a submission file where n = 6 is now (pretend) 2.99
+    from squarepak.optimizers.squeeze import from_arrays
+    rows = [['id', 'x', 'y', 'deg']]
+    b = a.copy()
+    b[:, :2] *= 0.0                                             # content irrelevant: fake the side below
+    sub = tmp_path / 'sub.csv'
+    import squarepak.optimizers.insert as m
+    real = m.enclosing_side
+    try:
+        from squarepak.importers import csv_import
+        orig = csv_import.parse_csv
+        csv_import.parse_csv = lambda f: {6: grid(6)}
+        m.enclosing_side = lambda p: 2.99
+        with __import__('pytest').raises(SystemExit):
+            ins.run(_args(tmp_path, near_table=True, near_dir=folder, near_against=str(sub)))
+    finally:
+        csv_import.parse_csv = orig
+        m.enclosing_side = real
+    out = capsys.readouterr().out
+    assert '1 puzzle(s) have a different side' in out
+    r = list(_csv.DictReader((tmp_path / 'near' / 'near_miss.csv').open()))[0]
+    assert abs(float(r['current_side']) - 2.99) < 1e-12 and abs(float(r['side_when_found']) - 3.0) < 1e-12
+    assert abs(float(r['above_current']) - (3.0001 - 2.99)) < 1e-9
