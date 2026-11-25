@@ -24,15 +24,32 @@ def _corners(a: np.ndarray) -> np.ndarray:
 
 
 class LiveView:
-    def __init__(self, every: int = 1, save_dir: str | None = None, title: str = 'SquarePak search-basin'):
-        import matplotlib.pyplot as plt
+    def __init__(self, every: int = 1, save_dir: str | None = None, title: str = 'SquarePak search-basin',
+                 show: bool = True):
+        """show=False (V2.21.1): no window at all, frames are only drawn off-screen and saved to save_dir,
+        so it works on a machine with no display and does not slow the search with window updates."""
         from matplotlib.collections import PolyCollection
-        self.plt, self.PC = plt, PolyCollection
+        from matplotlib.patches import Rectangle
+        self.PC, self.Rect, self.show = PolyCollection, Rectangle, show
         self.every, self.save_dir, self.frame = max(1, every), save_dir, 0
-        plt.ion()
-        self.fig, self.ax = plt.subplots(1, 2, figsize=(13, 6.8))
-        self.fig.canvas.manager.set_window_title(title)
+        if show:
+            import matplotlib.pyplot as plt
+            self.plt = plt
+            plt.ion()
+            self.fig, self.ax = plt.subplots(1, 2, figsize=(13, 6.8))
+            self.fig.canvas.manager.set_window_title(title)
+        else:
+            from matplotlib.backends.backend_agg import FigureCanvasAgg
+            from matplotlib.figure import Figure
+            self.plt = None
+            self.fig = Figure(figsize=(13, 6.8))
+            FigureCanvasAgg(self.fig)
+            self.ax = self.fig.subplots(1, 2)
         self.history: list[float] = []
+
+    def set_save_dir(self, path) -> None:
+        """Save the following frames in this folder, numbered from 0 again."""
+        self.save_dir, self.frame = (str(path) if path else None), 0
 
     def _panel(self, ax, a, L, title, colour_overlap, highlight=None):
         ax.clear()
@@ -55,7 +72,7 @@ class LiveView:
         if highlight is not None:
             hp = polys[np.atleast_1d(highlight).astype(int)]
             ax.add_collection(self.PC(hp, facecolors='none', edgecolors='black', linewidths=1.8))
-        ax.add_patch(self.plt.Rectangle((0, 0), L, L, fill=False, edgecolor='black', linewidth=1.4))
+        ax.add_patch(self.Rect((0, 0), L, L, fill=False, edgecolor='black', linewidth=1.4))
         pad = 0.03 * L + 0.3
         ax.set_xlim(-pad, L + pad); ax.set_ylim(-pad, L + pad)
         ax.set_aspect('equal'); ax.axis('off')
@@ -78,8 +95,9 @@ class LiveView:
         self.fig.suptitle(heading or ('Improved!' if improved else
                                       'Searching...  (left: saved best, right: current trial)'),
                           color='green' if improved else 'black')
-        self.fig.canvas.draw_idle()
-        self.plt.pause(0.001)
+        if self.show:
+            self.fig.canvas.draw_idle()
+            self.plt.pause(0.001)
         if self.save_dir:
             from pathlib import Path
             Path(self.save_dir).mkdir(parents=True, exist_ok=True)
@@ -87,5 +105,7 @@ class LiveView:
             self.frame += 1
 
     def hold(self):
+        if not self.show:
+            return
         self.plt.ioff()
         self.plt.show()

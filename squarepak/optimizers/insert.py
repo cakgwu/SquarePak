@@ -560,7 +560,8 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
                                   note=f'closest copy, moves: {names[k]}\n'
                                        f'orange: the new square; red: still overlapping')
             Z, E = relaxer.relax(Zs, L_t, 0.5 * (1 + EPS), steps=args.steps, callback=cb,
-                                 every=args.watch_steps, lr0=lr_start(args), lr_min=lr_end(args))
+                                 every=(args.watch_steps if getattr(args, 'watch', False)
+                                        else int(getattr(args, 'frames_steps', 1000) or 1000)), lr0=lr_start(args), lr_min=lr_end(args))
             order = [k for k in np.argsort(E)[:args.polish] if np.isfinite(E[k])]
             cands = [(Z[k], names[k]) for k in order]
             best_E = min(best_E, float(E[order[0]])) if order else best_E
@@ -715,9 +716,16 @@ def run(args) -> None:
           f'job limit {float(getattr(args, "job_limit", 180.0) or 180.0):g} s', flush=True)
 
     viewer = None
-    if args.watch:
+    frames_root = None
+    if getattr(args, 'frames', None):
+        frames_root = Path(args.frames) / Path(args.output).stem      # one folder per run (per --output)
+        print(f'  saving the trial images under {frames_root}\\n<N>\\ (one folder per puzzle), every '
+              f'{args.watch_steps if args.watch else int(getattr(args, "frames_steps", 1000) or 1000)} '
+              f'Adam steps, plus each fit', flush=True)
+    if args.watch or frames_root is not None:
         from squarepak.visualization.live import LiveView
-        viewer = LiveView(every=1, save_dir=args.watch_frames, title='SquarePak search-insert')
+        viewer = LiveView(every=1, save_dir=args.watch_frames, title='SquarePak search-insert',
+                          show=bool(args.watch))
     rng = np.random.default_rng(args.seed)
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -755,6 +763,8 @@ def run(args) -> None:
                           f'{L_t:.9f}; nothing to add into', flush=True)
                     break
                 header = f'band {m}: ' if kind == 'band' else ''
+                if frames_root is not None:
+                    viewer.set_save_dir(frames_root / f'n{n}')
                 print(f'n={n} (band {m}): adding one square to n={pn} (side {parent_side:.9f}) '
                       f'at side {L_t:.9f}; current side {cur:.9f}', flush=True)
                 t0 = time.time()

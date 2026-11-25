@@ -330,3 +330,34 @@ def test_v22010_near_table_refreshes_current_sides(tmp_path, capsys):
     r = list(_csv.DictReader((tmp_path / 'near' / 'near_miss.csv').open()))[0]
     assert abs(float(r['current_side']) - 2.99) < 1e-12 and abs(float(r['side_when_found']) - 3.0) < 1e-12
     assert abs(float(r['above_current']) - (3.0001 - 2.99)) < 1e-9
+
+
+def test_v2211_frames_saved_per_run_and_per_puzzle_without_a_window(tmp_path, monkeypatch, capsys):
+    class Relaxer:
+        def relax(self, Zs, L, h0, steps=10, callback=None, every=100, **kw):
+            out = np.stack([ins.cpu_relax_worker((z, L, h0, steps))[0] for z in Zs])
+            pi, pj, m, _ = padded_pairs(out)
+            E = batched_energy(NumpyOps, out, pi, pj, m, np.full(len(out), L), h0)
+            for k in range(0, steps, every):
+                if callback:
+                    callback(k, out, E)
+            return out, E
+
+    fake = types.ModuleType('squarepak.optimizers.basin_tf')
+    fake.setup_gpu = lambda: ['fake']
+    fake.relaxer_for = lambda precision=32: Relaxer()
+    monkeypatch.setitem(sys.modules, 'squarepak.optimizers.basin_tf', fake)
+    import matplotlib.pyplot as plt
+    monkeypatch.setattr(plt, 'subplots', lambda *a, **k: (_ for _ in ()).throw(AssertionError('window opened')))
+    save_best(grid(4), str(tmp_path / 'port'))
+    save_best(grid(9), str(tmp_path / 'port'))
+    ins.run(_args(tmp_path, n='5,10', gap=0.25, backend='gpu', steps=400, frames=str(tmp_path / 'frames'),
+                  frames_steps=100, output=str(tmp_path / 'ins_run7.csv')))
+    out = capsys.readouterr().out
+    assert 'saving the trial images under' in out
+    for n in (5, 10):
+        files = list((tmp_path / 'frames' / 'ins_run7' / f'n{n}').glob('n*.png'))
+        assert files, n
+    # the CPU backend saves too (once per round)
+    ins.run(_args(tmp_path, n='5', gap=0.30, frames=str(tmp_path / 'frames'), output=str(tmp_path / 'cpu_run.csv')))
+    assert list((tmp_path / 'frames' / 'cpu_run' / 'n5').glob('n5_*.png'))

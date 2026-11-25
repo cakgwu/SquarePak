@@ -377,6 +377,8 @@ def main():
     ins.add_argument("--lr-end",type=float,default=2e-5,help="Adam learning rate at the end of each relax (cosine decay)")
     ins.add_argument("--watch",action="store_true",help="live window: the parent, and the copy closest to fitting with the new square in orange")
     ins.add_argument("--watch-steps",type=int,default=100,help="with --watch, redraw every K Adam steps")
+    ins.add_argument("--frames",default=None,help="V2.21.1: save an image of the copy closest to fitting, without opening a window, under FRAMES/<output name>/n<N>/ (one folder per run and per puzzle)")
+    ins.add_argument("--frames-steps",type=int,default=1000,help="with --frames (and no --watch): save an image every K Adam steps")
     ins.add_argument("--watch-frames",default=None,help="also save each drawn frame as a PNG in this folder")
     band = sub.add_parser("search-band", help="V2.17 new layouts from tilted-band and V-shaped blueprints; dry run unless --apply")
     band.add_argument("--n",help="puzzle or comma list, e.g. 335 or 335,592")
