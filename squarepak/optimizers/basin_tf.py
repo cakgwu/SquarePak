@@ -129,7 +129,7 @@ class Relaxer:
         Z = tf.constant(Zs, self.dtype)
         m = tf.zeros_like(Z)
         v = tf.zeros_like(Z)
-        Lt = tf.constant(np.full(B, L), self.dtype)
+        Lt = tf.constant(np.broadcast_to(np.asarray(L, float), (B,)).copy(), self.dtype)   # one side, or one per copy (V2.25)
         pi, pj, mask, width = padded_pairs(Zs)
         pit, pjt, mt = tf.constant(pi), tf.constant(pj), tf.constant(mask, self.dtype)
         E = None

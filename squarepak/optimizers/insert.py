@@ -216,6 +216,18 @@ def cpu_relax_worker(args):
     return a, e
 
 
+
+def staged_relax(relaxer, Zs, L_t, h0, steps, lr0, lr_min, loosen=0.0, **kw):
+    """V2.25 loosen-then-squeeze (Chris Deotte's L-cut notebook): with loosen > 0, relax first in a box
+    `loosen` larger (overlaps from a cut or a removed square slide past each other instead of jamming),
+    then at L_t + loosen / 5, then at the target L_t. Same result shape as relaxer.relax."""
+    if not loosen or loosen <= 0:
+        return relaxer.relax(Zs, L_t, h0, steps=steps, lr0=lr0, lr_min=lr_min, **kw)
+    s1 = max(1, steps // 4)
+    Z, _ = relaxer.relax(Zs, np.asarray(L_t) + loosen, h0, steps=s1, lr0=lr0, lr_min=lr0 * 0.1)
+    Z, _ = relaxer.relax(Z, np.asarray(L_t) + loosen / 5, h0, steps=s1, lr0=lr0 * 0.5, lr_min=lr0 * 0.01)
+    return relaxer.relax(Z, L_t, h0, steps=max(1, steps - 2 * s1), lr0=lr0 * 0.25, lr_min=lr_min, **kw)
+
 # --------------------------------------------------------------------------- worker pool with time limits (V2.20.8)
 
 class Workers:
@@ -559,9 +571,10 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
                                           f'(round {_r}, Adam step {step}, best copy energy {E[k]:.2e})',
                                   note=f'closest copy, moves: {names[k]}\n'
                                        f'orange: the new square; red: still overlapping')
-            Z, E = relaxer.relax(Zs, L_t, 0.5 * (1 + EPS), steps=args.steps, callback=cb,
+            Z, E = staged_relax(relaxer, Zs, L_t, 0.5 * (1 + EPS), args.steps, lr_start(args), lr_end(args),
+                                loosen=float(getattr(args, 'loosen', 0) or 0), callback=cb,
                                  every=(args.watch_steps if getattr(args, 'watch', False)
-                                        else int(getattr(args, 'frames_steps', 1000) or 1000)), lr0=lr_start(args), lr_min=lr_end(args))
+                                        else int(getattr(args, 'frames_steps', 1000) or 1000)))
             order = [k for k in np.argsort(E)[:args.polish] if np.isfinite(E[k])]
             cands = [(Z[k], names[k]) for k in order]
             best_E = min(best_E, float(E[order[0]])) if order else best_E

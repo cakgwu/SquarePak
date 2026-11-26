@@ -31,7 +31,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from squarepak.optimizers.basin_core import polish_worker
-from squarepak.optimizers.insert import (EPS, Workers, _valid, cpu_relax_worker, gather, line_block,
+from squarepak.optimizers.insert import (staged_relax, EPS, Workers, _valid, cpu_relax_worker, gather, line_block,
                                          lp_finish_worker, lp_turn_worker, lr_end, lr_start, parse_bands,
                                          side_of)
 from squarepak.optimizers.splice import load_donors, origin
@@ -133,7 +133,8 @@ def inherit_one(n: int, cur: float, parents, args, pool: Workers, relaxer, rng, 
         Zs[..., 0] = np.clip(Zs[..., 0], 0.5, L_t - 0.5)
         Zs[..., 1] = np.clip(Zs[..., 1], 0.5, L_t - 0.5)
         if relaxer is not None:
-            Z, E = relaxer.relax(Zs, L_t, 0.5 * (1 + EPS), steps=args.steps, lr0=lr_start(args), lr_min=lr_end(args))
+            Z, E = staged_relax(relaxer, Zs, L_t, 0.5 * (1 + EPS), args.steps, lr_start(args), lr_end(args),
+                                loosen=float(getattr(args, 'loosen', 0) or 0))
         else:
             res, _ = gather(pool, [pool.submit(cpu_relax_worker, (z, L_t, 0.5 * (1 + EPS), args.steps,
                                                                   lr_start(args), lr_end(args))) for z in Zs],
