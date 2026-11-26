@@ -115,3 +115,12 @@ def test_cli_lists_search_ga():
     import subprocess
     h = subprocess.run([sys.executable, '-m', 'squarepak', 'search-ga', '--help'], capture_output=True, text=True).stdout
     assert '--islands' in h and '--mirror' in h and '--move-weights' in h
+
+
+def test_frames_are_saved_per_puzzle(tmp_path):
+    g = _grid65()
+    bad = _tilted_row(g, 0.5, 5.5)
+    save_best(from_arrays(bad[np.argsort(-bad[:, 1] - bad[:, 0])][1:], 'bad29'), str(tmp_path / 'port'))
+    ga.run(_args(tmp_path, minutes=0.1, frames=str(tmp_path / 'frames'), frames_every=2, apply=False))
+    pngs = sorted((tmp_path / 'frames' / 'ga' / 'n29').glob('n29_*.png'))
+    assert len(pngs) >= 2

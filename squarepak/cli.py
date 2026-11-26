@@ -356,6 +356,8 @@ def main():
     ga.add_argument("--workers",type=int,default=15)
     ga.add_argument("--seed",type=int,default=0)
     ga.add_argument("--log-every",type=int,default=10)
+    ga.add_argument("--frames",default=None,help="save images to this folder: <folder>\\<output name>\\n<N>\\, every --frames-every generations and at each improvement")
+    ga.add_argument("--frames-every",type=int,default=10,help="generations between saved images")
     ga.add_argument("--apply",action="store_true")
     ga.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     ga.add_argument("--output",default="outputs/search_ga.csv")

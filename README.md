@@ -1,4 +1,4 @@
-# SquarePak V2.25
+# SquarePak V2.25.1
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
@@ -131,6 +131,7 @@ Command notes:
   * All children of all islands are relaxed in one GPU batch (`--steps` 300 Adam steps, 64-bit), each at its island's side. Survivors: the `--elite` lowest energies, then packings that differ enough on an 8 x 8 grid of counts and tilt (`--diversity`), then the lowest energies left.
   * An island whose best is overlap-free (energy below `--soft` x n) shrinks its box by `--shrink` (2e-4). Every `--legal-every` (10) generations each island's best goes through the exact fixed-angle LP: a result below your side is checked exactly and kept, and the island's side follows the LP. Islands stuck for `--stall` (60) generations, or more than 1e-3 behind the best island after 100 generations, restart; a stuck mirror island is, half of the time, first copied with small nudges into the weakest free island ("released").
   * The log shows each island's side against yours, the best LP side, and which moves are making new island bests. A find also gets polish-angles' angle turns (`--lp-turn-seconds`).
+  * `--frames DIR` (V2.25.1) saves images without opening a window: left the best packing so far, right the best member of the island with the smallest box, overlaps in red. One folder per run and puzzle (`DIR\<output name>\n<N>\`), every `--frames-every` (10) generations and at each improvement.
   * What to expect: in grennwolf's runs this is an overnight tool with small, steady gains (its 1-hour run on two T4s improved one puzzle by 2.6e-5; on an RTX 5090, 37 of 342 puzzle visits found something). Use it on the puzzles where you are furthest behind the leader that are not 45-degree structures (the log notes those).
   * Test: from a 29-square packing with one turned square (side 6.158) it reaches the 6.0000001 grid side within 7 generations on the CPU.
 * `--loosen F` (V2.25) for `search-insert`, `search-inherit` and `search-splice` (GPU backend): relax first in a box F larger (e.g. 0.025), then at side + F/5, then at the target, so the overlaps left by a removed square or a splice seam slide past each other instead of jamming. Off by default.
@@ -209,6 +210,7 @@ Command notes:
 | V2.23 | `gallery`: per-puzzle images, gallery.csv and index.html for 1-1000 (about 20 s and 60 MB with 15 workers) | — |
 | V2.24.0 | `certify` also checks every puzzle on its float64 reading (what Kaggle loads) and repairs with a finer dilation ladder (1e-15 ... 5e-8, then 1e-7, 1e-6, 1e-5); new `gate` command: a final GREEN/RED check before upload that never submits. Ideas from GeiserX's repository (credited under External data) | — |
 | V2.25.0 | `search-ga` (island genetic algorithm after Cottaar's Santa 2025 winner and grennwolf's squares notebook); `--loosen` (loosen-then-squeeze, after Deotte's L-cut notebook) for `search-insert`, `search-inherit` and `search-splice`; the GPU relaxer takes one box side per copy | — |
+| V2.25.1 | `search-ga --frames DIR` (`--frames-every`, default 10): saves an image of the best packing so far and the best member of the smallest-box island, every 10 generations and at each improvement, under DIR\\<output name>\\n<N>\\ | — |
 
 Notes:
 

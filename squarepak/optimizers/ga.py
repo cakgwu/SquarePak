@@ -399,7 +399,7 @@ def new_start(isl: Island, base: np.ndarray, parents, L: float, pop: int, rng):
     isl.weights, isl.rerelax, isl.lp_side = None, True, math.inf
 
 
-def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, relaxer, rng, log=print):
+def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, relaxer, rng, log=print, viewer=None):
     """Returns ((packing, side, how) or None, generations, stats)."""
     weights = parse_weights(getattr(args, 'move_weights', None))
     kinds = [k for k, w in weights.items() if w > 0]
@@ -424,8 +424,22 @@ def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, r
             best, best_side = (p, side, how), side
             stats['finds'] += 1
             log(f'  n={n}: generation {gen}: side {side:.9f} ({side - cur:+.2e}) via {how}')
+            draw(True, how)
             return True
         return False
+
+    def draw(improved=False, how=''):
+        if viewer is None:
+            return
+        isl = min(islands, key=lambda s: (s.L, s.best_E))
+        left = to_arrays(best[0]) if best else base
+        viewer.update(n, gen, left, best_side, isl.best, isl.L, isl.label, f'{best_side - isl.L:.1e}',
+                      improved=improved, force=True,
+                      left_title=f'n={n}  best side {best_side:.9f}  ({best_side - cur:+.2e} from yours)',
+                      note=(f'generation {gen}: island {isl.idx} ({isl.label}) at side {isl.L:.6f}, energy '
+                            f'{isl.best_E:.1e}\nred: still overlapping'),
+                      heading=(f'Improved! {how}' if improved else
+                               f'search-ga n={n}: left = best so far, right = best member of the smallest-box island'))
 
     while time.time() < t_end:
         gen += 1
@@ -530,6 +544,8 @@ def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, r
             new_start(isl, to_arrays(best[0]) if best else base,
                       parents, best_side if best else cur, pop, rng)
             stats['restarts'] += 1
+        if viewer is not None and gen % max(1, int(getattr(args, 'frames_every', 10) or 10)) == 0:
+            draw()
         if gen % args.log_every == 0:
             boxes = ' '.join(f'{s.L - cur:+.1e}' for s in islands)
             top = sorted(stats['moves'].items(), key=lambda kv: -kv[1])[:4]
@@ -553,6 +569,13 @@ def run(args) -> None:
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     total, improved = 0.0, 0
+    viewer, frames_root = None, None
+    if getattr(args, 'frames', None):
+        from squarepak.visualization.live import LiveView
+        frames_root = Path(args.frames) / out.stem                        # one folder per run (per --output)
+        viewer = LiveView(every=1, title='SquarePak search-ga', show=False)
+        print(f'  saving images under {frames_root}\\n<N>\\ (one folder per puzzle): every '
+              f'{int(getattr(args, "frames_every", 10) or 10)} generations and at each improvement', flush=True)
     with out.open('w', newline='', encoding='utf-8') as fh, Workers(args.workers) as pool:
         if args.backend == 'gpu':
             from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
@@ -584,7 +607,10 @@ def run(args) -> None:
                   + (f'; note: {n45} squares at 45 degrees (the GA rarely changes such structures)' if n45 >= 5 else ''),
                   flush=True)
             t0 = time.time()
-            res, gens, st = ga_one(n, cur, base, parents, args, pool, relaxer, rng, log=lambda s: print(s, flush=True))
+            if viewer is not None:
+                viewer.set_save_dir(frames_root / f'n{n}')
+            res, gens, st = ga_one(n, cur, base, parents, args, pool, relaxer, rng, log=lambda s: print(s, flush=True),
+                                   viewer=viewer)
             if res is None:
                 print(f'n={n}: no improvement in {gens} generation(s) ({st["children"]} children, '
                       f'{st["restarts"]} restarts)', flush=True)
