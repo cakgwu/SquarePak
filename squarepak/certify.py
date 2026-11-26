@@ -9,9 +9,16 @@ as Kaggle does. Rejected puzzles are charged the grid score by Kaggle; the repor
 lists each one with its reason and the score it costs.
 
 --fix retries each rejected puzzle with larger dilations about its centre
-(1e-9 ... 1e-5, cost at most ~1e-5 * L per puzzle) and writes a new CSV in which
-every puzzle has passed the official check. Puzzles that still fail are left out
-(Kaggle then charges the grid, the same as a rejection).
+(1e-15, 2e-15, 5e-15, 1e-14 ... 5e-8, then 1e-7, 1e-6, 1e-5: the smallest that
+passes is used) and writes a new CSV in which every puzzle has passed the official
+check. Puzzles that still fail are left out (Kaggle then charges the grid, the same
+as a rejection).
+
+Float64 check (V2.24, after GeiserX's floatsafe.py): Kaggle reads the coordinates as
+float64, so a packing whose decimal strings pass can still fail once each value is
+rounded to a double (an exact contact can become an overlap). Every puzzle is
+therefore checked twice, on the strings as written and on the strings a float64
+read gives back (repr(float(s))), and counts as passing only if both pass.
 """
 from __future__ import annotations
 
@@ -24,7 +31,24 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 _METRIC = None
-DILATIONS = (1e-9, 1e-8, 1e-7, 1e-6, 1e-5)
+# smallest first: 1, 2, 5 x 10^-15 ... 10^-8 (as in GeiserX's floatsafe.py), then the older coarse steps
+DILATIONS = tuple(float(f'{k}e{e}') for e in range(-15, -7) for k in (1, 2, 5)) + (1e-7, 1e-6, 1e-5)
+
+
+def as_float64(rows: list[dict]) -> list[dict]:
+    """The rows as Kaggle sees them after reading the CSV as float64."""
+    return [dict(r, x=repr(float(r['x'])), y=repr(float(r['y'])), angle=repr(float(r['angle']))) for r in rows]
+
+
+def check(m, n: int, rows: list[dict]):
+    """Official check on the strings and on their float64 reading; (score, L, reason) of the stricter."""
+    _, sc, L, reason = m.evaluate_single_puzzle(n, rows)
+    if reason != 'ok':
+        return sc, L, reason
+    _, sc64, L64, r64 = m.evaluate_single_puzzle(n, as_float64(rows))
+    if r64 != 'ok':
+        return sc64, L64, f'float64: {r64}'
+    return sc64, L64, 'ok'
 
 
 def _load_metric(path: str):
@@ -59,12 +83,12 @@ def _job(args):
     metric_path, n, rows, fix = args
     m = _load_metric(metric_path)
     t = time.time()
-    _, sc, L, reason = m.evaluate_single_puzzle(n, rows)
+    sc, L, reason = check(m, n, rows)
     out = dict(n=n, score=sc, L=L, reason=reason, rows=None, gap=0.0)
     if reason != 'ok' and fix:
         for gap in DILATIONS:
             cand = _dilate(rows, gap)
-            _, sc2, L2, r2 = m.evaluate_single_puzzle(n, cand)
+            sc2, L2, r2 = check(m, n, cand)
             if r2 == 'ok':
                 out.update(score=sc2, L=L2, reason=f'fixed with dilation {gap:g} (was: {reason})',
                            rows=cand, gap=gap)

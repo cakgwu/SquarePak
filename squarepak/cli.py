@@ -247,6 +247,13 @@ def main():
     squeeze_cmd.add_argument("--apply",action="store_true")
     squeeze_cmd.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
     squeeze_cmd.add_argument("--output",default="outputs/reports/v29_squeeze.csv")
+    gate = sub.add_parser("gate", help="V2.24 final GREEN/RED check of a submission CSV before upload (format, all 1000 puzzles, official metric on strings and float64, total vs --best); never submits")
+    gate.add_argument("--input",required=True)
+    gate.add_argument("--metric",default="metric/kaggle_metric.py")
+    gate.add_argument("--best",type=float,default=None,help="your best score so far: RED unless the file beats it")
+    gate.add_argument("--out",default="outputs/gate-out")
+    gate.add_argument("--workers",type=int,default=15)
+    gate.add_argument("--n-max",type=int,default=1000,help=argparse.SUPPRESS)
     cert = sub.add_parser("certify", help="Check a submission CSV with Kaggle's official metric file (needs mpmath)")
     cert.add_argument("--metric",required=True,help="path to the official metric .py")
     cert.add_argument("--input",default="outputs/submissions/submission.csv")
@@ -461,6 +468,10 @@ def main():
     if args.cmd == "search-band":
         from squarepak.optimizers.band_run import run as run_band
         run_band(args)
+        return
+    if args.cmd == "gate":
+        from squarepak.gate import run as run_gate
+        run_gate(args)
         return
     if args.cmd == "gallery":
         from squarepak.visualization.gallery import run as run_gallery
