@@ -328,6 +328,31 @@ def main():
     gal.add_argument("--output-dir",default="outputs/gallery")
     gal.add_argument("--dpi",type=int,default=110)
     gal.add_argument("--workers",type=int,default=15)
+    rf = sub.add_parser("search-refill", help="V2.26 change the tilted core (turn to rational slopes, insert, grow, taper, shift), refill the upright squares exactly (wall grids + staircase positions flush to the core, max independent set MILP), then relax and LP (after Deotte's FTMC + MILP refill notebook); dry run unless --apply")
+    rf.add_argument("--n",required=True,help="puzzles, e.g. 491 or 405,407 or 400-500")
+    rf.add_argument("--minutes",type=float,default=15.,help="per puzzle")
+    rf.add_argument("--batch",type=int,default=64,help="starts per round (each one change + one refill on a CPU worker)")
+    rf.add_argument("--kinds",default=None,help="core changes and weights, e.g. reangle_small:3,taper:2,grow_taper:2 (default: all; see README)")
+    rf.add_argument("--upright-tol",default="0.5",help="squares turned less than this many degrees are stripped and refilled as upright; a comma list is sampled per start, e.g. 0.5,0.001")
+    rf.add_argument("--fill-slack",type=float,default=0.02,help="refill in a box up to this much larger than your side (random per start); the relax then squeezes it below your side")
+    rf.add_argument("--fill-seconds",type=float,default=10.,help="time limit of the MILP part of one refill")
+    rf.add_argument("--gap",type=float,default=1e-5,help="refill and relax at your side minus this")
+    rf.add_argument("--loosen",type=float,default=0.025,help="loosen-then-squeeze margin for the relax (0 = off)")
+    rf.add_argument("--backend",choices=["gpu","cpu"],default="gpu")
+    rf.add_argument("--precision",type=int,choices=[32,64],default=64)
+    rf.add_argument("--steps",type=int,default=1500)
+    rf.add_argument("--lr-start",type=float,default=0.01)
+    rf.add_argument("--lr-end",type=float,default=1e-8)
+    rf.add_argument("--lp-finish",type=int,default=12,help="lowest-energy starts per round that get the exact LP")
+    rf.add_argument("--lp-turn-seconds",type=float,default=60.)
+    rf.add_argument("--keep-going",action="store_true",help="after an improvement, keep searching for the rest of --minutes")
+    rf.add_argument("--job-limit",type=float,default=180.)
+    rf.add_argument("--workers",type=int,default=15)
+    rf.add_argument("--seed",type=int,default=0)
+    rf.add_argument("--log-every",type=int,default=1)
+    rf.add_argument("--apply",action="store_true")
+    rf.add_argument("--portfolio",default=DEFAULT_PORTFOLIO)
+    rf.add_argument("--output",default="outputs/search_refill.csv")
     ga = sub.add_parser("search-ga", help="V2.25 island genetic algorithm (Cottaar's Santa 2025 winner, as carried to squares by grennwolf): islands at their own box sides, one weighted move per child, diagonal-mirror islands, GPU relax, exact LP; dry run unless --apply")
     ga.add_argument("--n",required=True,help="puzzles, e.g. 412 or 405,412,491 or 400-500")
     ga.add_argument("--minutes",type=float,default=20.,help="per puzzle")
@@ -512,6 +537,10 @@ def main():
     if args.cmd == "gallery":
         from squarepak.visualization.gallery import run as run_gallery
         run_gallery(args)
+        return
+    if args.cmd == "search-refill":
+        from squarepak.optimizers.refill import run as run_refill
+        run_refill(args)
         return
     if args.cmd == "search-ga":
         from squarepak.optimizers.ga import run as run_ga
