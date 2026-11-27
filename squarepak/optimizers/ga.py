@@ -408,12 +408,27 @@ def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, r
     pop, C = args.pop, args.children
     I = max(1, args.islands)
     soft = args.soft * n
+    below = float(getattr(args, 'start_below', 2e-4) or 0.0)
+    factor = float(getattr(args, 'floor_factor', 1.0) or 0.0)
+    if factor > 0:
+        # V2.26.2: calibrate "overlap-free" to what the relaxer reaches on your own packing at your own
+        # side (nudged like an island start). On large tight packings Adam stops around 1e-7 ... 1e-5,
+        # far above a fixed 1e-10 x n, so with the fixed value no island ever shrank its box.
+        probe = np.stack([_nudge(base, rng, (1e-4, 2e-3), (0.01, 0.2)) for _ in range(min(pop, 16))])
+        _, Ep = relaxer.relax(probe, np.full(len(probe), cur), H0, steps=args.steps, lr0=args.lr_start,
+                              lr_min=args.lr_end)
+        Ep = Ep[np.isfinite(Ep)]
+        floor = float(np.median(Ep)) if len(Ep) else 0.0
+        if floor > 0:
+            soft = factor * floor                  # the calibrated floor decides (not the fixed --soft x n)
+        log(f'  n={n}: relax floor on your packing at your side {floor:.1e}; an island counts as overlap-free '
+            f'below {soft:.1e}; islands start {below:.0e} below your side')
     best = None
     best_side = cur
     stats = dict(children=0, lp=0, restarts=0, released=0, finds=0, moves={})
     islands = [Island(i, i < min(args.mirror, I)) for i in range(I)]
     for isl in islands:
-        new_start(isl, base, parents, cur, pop, rng)
+        new_start(isl, base, parents, cur - below, pop, rng)
     t_end = time.time() + args.minutes * 60
     gen = 0
 
@@ -542,7 +557,7 @@ def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, r
                     weak.age, weak.since, weak.ref_E, weak.rerelax, weak.weights = 0, 0, math.inf, True, None
                     stats['released'] += 1
             new_start(isl, to_arrays(best[0]) if best else base,
-                      parents, best_side if best else cur, pop, rng)
+                      parents, (best_side if best else cur) - below, pop, rng)
             stats['restarts'] += 1
         if viewer is not None and gen % max(1, int(getattr(args, 'frames_every', 10) or 10)) == 0:
             draw()
