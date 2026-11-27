@@ -160,10 +160,30 @@ def candidates(L: float, core: np.ndarray, steps: int = 4) -> np.ndarray:
     return P
 
 
-def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.0):
+def _greedy(P, rest, E):
+    """Fallback for very large or unsolved leftovers: repeatedly take the candidate with fewest live neighbours."""
+    loc = {v: k for k, v in enumerate(rest)}
+    nb = [[] for _ in rest]
+    for i, j in E:
+        nb[loc[i]].append(loc[j])
+        nb[loc[j]].append(loc[i])
+    alive = np.ones(len(rest), bool)
+    deg = np.array([len(x) for x in nb])
+    out = []
+    for k in np.argsort(deg, kind='stable'):
+        if alive[k]:
+            out.append(rest[k])
+            alive[k] = False
+            alive[nb[k]] = False
+    return np.array(out, int)
+
+
+def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.0, max_vars: int = 2000):
     """Largest set of non-overlapping upright squares among centres P (touching allowed).
     Simplicial reduction, then an exact MILP on what is left (HiGHS, time-limited: the best set found
-    in time is used). Returns the chosen centres."""
+    in time is used). More than max_vars undecided candidates (V2.26.1), or no MILP solution in time:
+    a greedy set instead, since HiGHS can overrun its time limit on very large leftovers.
+    Returns the chosen centres."""
     if not len(P):
         return P
     pairs = cKDTree(P).query_pairs(1.0, p=np.inf, output_type='ndarray')
@@ -207,12 +227,15 @@ def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.
     if len(rest):
         from scipy.optimize import Bounds, LinearConstraint, milp
         from scipy.sparse import coo_matrix
+        from scipy.sparse import coo_matrix
         pos = -np.ones(m, int)
         pos[rest] = np.arange(len(rest))
         keep = alive[pairs[:, 0]] & alive[pairs[:, 1]] if len(pairs) else np.zeros(0, bool)
         E = pairs[keep] if len(pairs) else np.zeros((0, 2), int)
         if not len(E):
             chosen.extend(rest.tolist())
+        elif len(rest) > max_vars:
+            chosen.extend(_greedy(P, rest, E).tolist())
         else:
             r = len(E)
             A = coo_matrix((np.ones(2 * r), (np.repeat(np.arange(r), 2), pos[E].ravel())),
@@ -222,6 +245,8 @@ def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.
                        options=dict(time_limit=float(seconds), disp=False))
             if res.x is not None:
                 chosen.extend(rest[np.nonzero(res.x > 0.5)[0]].tolist())
+            else:                                              # no solution in time: a greedy set
+                chosen.extend(_greedy(P, rest, E).tolist())
     return P[np.array(sorted(chosen), int)]
 
 
@@ -337,7 +362,7 @@ def split(a: np.ndarray, upright_tol_deg: float):
 
 def refill_worker(args):
     """One start: change the core, refill the uprights. Returns (array of n or None, info)."""
-    a, n, L, kind, tol_deg, fill_seconds, seed = args
+    a, n, L, kind, tol_deg, fill_seconds, seed, max_milp = (tuple(args) + (2000,))[:8]
     rng = np.random.default_rng(seed)
     a = np.asarray(a, float)                       # your packing in [0, side]; L >= side is the refill box
     core, _ = split(a, tol_deg)
@@ -350,7 +375,7 @@ def refill_worker(args):
     if need < 0:
         return None, info
     try:
-        U = max_upright_set(candidates(L, core), need, fill_seconds)
+        U = max_upright_set(candidates(L, core), need, fill_seconds, max_milp)
     except Exception as e:                                       # noqa: BLE001
         info['note'] += f'; fill failed: {e}'
         return None, info
@@ -402,7 +427,8 @@ def refill_one(n, cur, base, args, pool, relaxer, rng, log=print):
             kind = names[int(rng.choice(len(names), p=pw))]
             L_fill = cur + 1e-9 + float(rng.uniform(0.0, args.fill_slack))
             jobs.append((kind, pool.submit(refill_worker, (base, n, L_fill, kind, float(rng.choice(tols)),
-                                                           args.fill_seconds, int(rng.integers(1 << 31))))))
+                                                           args.fill_seconds, int(rng.integers(1 << 31)),
+                                                           int(getattr(args, 'max_milp', 2000))))))
         res, _ = gather(pool, [f for _, f in jobs], args.job_limit, log, f'n={n}: round {rounds}: refill')
         seeds = []
         for (kind, _), r in zip(jobs, res):
