@@ -14,6 +14,18 @@ from squarepak.validation.checks import validate
 
 
 def _pair_topology(p):
+    """For every pair, the separating axis (owned by one of the two squares) with the largest gap.
+
+    Args:
+        p (Packing): a valid packing.
+
+    Returns:
+        list[tuple[int, int, int, float, int]]: (i, j, owner square, axis offset 0 or 90
+            degrees in radians, direction +1/-1) per pair.
+
+    Raises:
+        ValueError: if a pair is not separated.
+    """
     verts = [vertices(s) for s in p.squares]
     pairs = []
     for i in range(p.n):
@@ -36,6 +48,22 @@ def _pair_topology(p):
 
 def refine_rotations(start: Packing, maxiter: int = 120,
                      max_angle_change: float = 0.08, margin: float = 1e-7) -> Packing:
+    """Nonlinear refinement (SciPy SLSQP) of positions, angles and side, for small n.
+
+    Each pair keeps its separating axis, which turns with its owner square.
+
+    Args:
+        start (Packing): a valid packing, 1 <= n <= 25.
+        maxiter (int): SLSQP iterations, >= 1. Defaults to 120.
+        max_angle_change (float): largest turn per square, radians, >= 0. Defaults to 0.08.
+        margin (float): gap kept between squares, >= 0. Defaults to 1e-7.
+
+    Returns:
+        Packing: the result if it validates and is smaller, else start.
+
+    Raises:
+        ValueError: for an invalid start, n out of range or invalid settings.
+    """
     if not validate(start, tolerance=0.0).valid:
         raise ValueError('Initial packing is invalid')
     if not 1 <= start.n <= 25:
@@ -48,8 +76,24 @@ def refine_rotations(start: Packing, maxiter: int = 120,
     # x_i, y_i, theta_i, L; absolute coordinates permit free translation.
     x0 = np.array([v for s in start.squares for v in (s.x, s.y, s.angle)] + [initial_side + margin], dtype=float)
     def unpack(z):
+        """Turn the SLSQP variable vector into squares.
+
+        Args:
+            z (numpy.ndarray): x, y, angle per square, then the side.
+
+        Returns:
+            list[Square]: the squares.
+        """
         return [Square(float(z[3*i]), float(z[3*i+1]), float(z[3*i+2])) for i in range(n)]
     def constraints(z):
+        """SLSQP inequality constraints (all must be >= 0): corners inside the box, pairs separated.
+
+        Args:
+            z (numpy.ndarray): x, y, angle per square, then the side.
+
+        Returns:
+            numpy.ndarray: constraint values.
+        """
         squares = unpack(z)
         vs = [vertices(s) for s in squares]
         L = z[-1]

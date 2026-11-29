@@ -13,10 +13,32 @@ ROOT2 = math.sqrt(2.)
 
 
 def triangle(t: int) -> int:
+    """Triangular number t(t + 1)/2: squares in a corner staircase of size t.
+
+    Args:
+        t (int): staircase size, >= 0.
+
+    Returns:
+        int: the number of squares.
+    """
     return t * (t + 1) // 2
 
 
 def shape_side(tl: int, tr: int, br: int, bl: int, a: int, b: int) -> float | None:
+    """Side of a 45-degree construction: an a x b block of 45-degree squares with four corner staircases.
+
+    Args:
+        tl (int): top-left staircase size, >= 0.
+        tr (int): top-right staircase size.
+        br (int): bottom-right staircase size.
+        bl (int): bottom-left staircase size.
+        a (int): block length along one diagonal, >= 1.
+        b (int): block length along the other diagonal, >= 1.
+
+    Returns:
+        float | None: the side, or None if the parameters are invalid or the staircases
+            would not fit beside each other.
+    """
     if min(tl, tr, br, bl) < 0 or min(a, b) < 1:
         return None
     side = max((tl + br + 2) / 2 + a / ROOT2,
@@ -29,6 +51,20 @@ def shape_side(tl: int, tr: int, br: int, bl: int, a: int, b: int) -> float | No
 
 
 def construct(shape: tuple[int, int, int, int, int, int], clearance: float = 1e-10) -> Packing:
+    """Build the 45-degree construction for a shape (tl, tr, br, bl, a, b).
+
+    Centres are scaled about their mean by (1 + clearance), so exact contacts become gaps.
+
+    Args:
+        shape (tuple[int, int, int, int, int, int]): staircase sizes and block size.
+        clearance (float): relative scaling of the centres. Defaults to 1e-10.
+
+    Returns:
+        Packing: the packing (source "diagonal-45-..."), not validated here.
+
+    Raises:
+        ValueError: if the shape is invalid (shape_side returned None).
+    """
     tl, tr, br, bl, a, b = shape
     side = shape_side(*shape)
     if side is None:
@@ -60,9 +96,19 @@ def construct(shape: tuple[int, int, int, int, int, int], clearance: float = 1e-
 
 @lru_cache(maxsize=16)
 def enumerate_shapes(start_n: int, end_n: int, max_corner: int = 10, progress: bool = False) -> dict[int, tuple[float, tuple[int, ...]]]:
-    """Find minimum analytical-side parameter shape per n in range.
+    """Find the smallest-side 45-degree shape for every n in a range (arithmetic only, cached).
 
-    Enumeration is entirely arithmetic; SAT only runs for shortlisted candidates.
+    Args:
+        start_n (int): first n, >= 1.
+        end_n (int): last n, <= 1000.
+        max_corner (int): largest staircase size, 0 ... 40. Defaults to 10.
+        progress (bool): print progress per top-left size. Defaults to False.
+
+    Returns:
+        dict[int, tuple[float, tuple[int, ...]]]: n -> (side, shape).
+
+    Raises:
+        ValueError: for an invalid range or max_corner.
     """
     if not 1 <= start_n <= end_n <= 1000 or not 0 <= max_corner <= 40:
         raise ValueError('Expected 1 <= start_n <= end_n <= 1000 and 0 <= max_corner <= 40')
@@ -96,7 +142,17 @@ def enumerate_shapes(start_n: int, end_n: int, max_corner: int = 10, progress: b
 
 def candidates(start_n: int, end_n: int, max_corner: int = 10,
                clearance: float = 1e-10):
-    """Yield (n, Packing) only for strictly validated constructed shapes."""
+    """Build and strictly validate the best 45-degree shape for each n in a range.
+
+    Args:
+        start_n (int): first n.
+        end_n (int): last n.
+        max_corner (int): largest staircase size. Defaults to 10.
+        clearance (float): relative scaling of the centres. Defaults to 1e-10.
+
+    Yields:
+        tuple[int, Packing]: (n, packing) for every shape that validates with n squares.
+    """
     for n, (_s, shape) in sorted(enumerate_shapes(start_n, end_n, max_corner).items()):
         p = construct(shape, clearance)
         check = validate(p, tolerance=0.)

@@ -37,12 +37,29 @@ REFERENCE = Path(__file__).resolve().parent.parent / 'data' / 'best_known.json'
 
 
 def load_reference() -> dict[int, dict]:
+    """Best-known sides per puzzle from the bundled reference file (empty if missing).
+
+    Returns:
+        dict[int, dict]: n -> {"best": side, ...}.
+    """
     if not REFERENCE.exists():
         return {}
     return {int(k): v for k, v in json.loads(REFERENCE.read_text(encoding='utf-8')).items()}
 
 
 def top_gaps(port, k: int) -> list[int]:
+    """The k puzzles where the portfolio is furthest behind the best-known side (in score units).
+
+    Args:
+        port (dict[int, Packing]): portfolio by n.
+        k (int): how many to return.
+
+    Returns:
+        list[int]: puzzle sizes, largest gap first (perfect squares and gaps below 1e-6 skipped).
+
+    Raises:
+        SystemExit: if the reference file is missing.
+    """
     ref = load_reference()
     if not ref:
         raise SystemExit(f'No reference data at {REFERENCE}')
@@ -58,12 +75,41 @@ def top_gaps(port, k: int) -> list[int]:
 
 
 def _valid_side(sol: np.ndarray, source: str):
+    """Validate an (n, 3) array strictly.
+
+    Args:
+        sol (numpy.ndarray): rows x, y, angle.
+        source (str): provenance label.
+
+    Returns:
+        tuple[Packing | None, float]: (packing, side) if valid, else (None, inf).
+    """
     p = from_arrays(sol, source)
     v = validate(p, tolerance=0.0)
     return (p, v.side) if v.valid else (None, math.inf)
 
 
 def search_one(n: int, start, args, pool, relaxer, rng, writer, log=print, viewer=None) -> tuple[float, float]:
+    """Basin hopping on one puzzle for --minutes: perturb, relax at a smaller side, polish, keep validated gains.
+
+    Each round picks a target side best - delta (delta from the DELTAS ladder), relaxes a
+    batch of perturbed copies there (GPU) or uses them directly (CPU), and polishes the
+    best ones on the CPU workers with float64 L-BFGS and the feasibility proof.
+
+    Args:
+        n (int): puzzle size.
+        start (Packing): starting packing.
+        args (argparse.Namespace): minutes, backend, batch, steps and polish settings.
+        pool (concurrent.futures.Executor): CPU workers for the polish.
+        relaxer (Relaxer | None): GPU relaxer, or None for the CPU backend.
+        rng (numpy.random.Generator): random source.
+        writer (csv.writer): report writer (one row per improvement).
+        log (Callable[[str], None]): output function. Defaults to print.
+        viewer (LiveView | None): live picture, or None. Defaults to None.
+
+    Returns:
+        tuple[float, float]: (starting side, best side found).
+    """
     best_p = start
     best_a = to_arrays(start)
     best_L = enclosing_side(start)
@@ -126,6 +172,22 @@ def search_one(n: int, start, args, pool, relaxer, rng, writer, log=print, viewe
 
 
 def run(args) -> None:
+    """Run search-basin (or its --self-test) on the chosen puzzles; dry run unless --apply.
+
+    Puzzles come from --n, --top-gaps K (furthest behind the reference) or --seeds K
+    (seed ranking for search-extend).
+
+    Args:
+        args (argparse.Namespace): self_test, precision, portfolio, n, top_gaps, seeds,
+            seed_probe, include_records, list, backend (gpu/cpu), batch, steps, polish,
+            minutes, workers, seed, watch_every, watch_frames, output and apply.
+
+    Returns:
+        None.
+
+    Raises:
+        SystemExit: after --self-test or --list, or if no puzzles were chosen.
+    """
     if args.self_test:
         from squarepak.optimizers.basin_tf import self_test
         raise SystemExit(0 if self_test(int(getattr(args, 'precision', 32) or 32)) else 1)

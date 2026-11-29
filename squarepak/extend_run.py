@@ -12,6 +12,20 @@ from squarepak.validation.checks import validate
 
 
 def run(args) -> None:
+    """Run search-extend: L-extension of family cores, then monotone fill, over all puzzles.
+
+    Builds larger packings from smaller ones (adding an L-shaped strip of upright squares,
+    see squarepak.packing.lextend), then lets every n take the best packing of any larger n
+    with squares removed (monotone_fill). Prints each gain; saves only with --apply.
+
+    Args:
+        args (argparse.Namespace): parsed search-extend options: portfolio (folder),
+            rounds (int, extension passes), apply (bool, save improvements) and verbose
+            (bool, print every change, not only gains above 1e-4).
+
+    Returns:
+        None. Results are printed and, with --apply, saved to the portfolio.
+    """
     stored = load_portfolio(args.portfolio)
     port = {n: stored.get(n, grid(n)) for n in range(1, 1001)}
     before = {n: enclosing_side(p) for n, p in port.items()}

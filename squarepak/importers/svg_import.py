@@ -33,6 +33,15 @@ IDENTITY: Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 
 
 def _mul(m: Matrix, n: Matrix) -> Matrix:
+    """Compose two SVG affine matrices (a b c d e f): the result applies n first, then m.
+
+    Args:
+        m (Matrix): outer transform.
+        n (Matrix): inner transform.
+
+    Returns:
+        Matrix: m x n.
+    """
     a, b, c, d, e, f = m
     A, B, C, D, E, F = n
     return (a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D,
@@ -40,11 +49,30 @@ def _mul(m: Matrix, n: Matrix) -> Matrix:
 
 
 def _apply(m: Matrix, x: float, y: float) -> tuple[float, float]:
+    """Apply an SVG affine matrix to a point.
+
+    Args:
+        m (Matrix): the transform (a b c d e f).
+        x (float): point x.
+        y (float): point y.
+
+    Returns:
+        tuple[float, float]: the transformed point.
+    """
     a, b, c, d, e, f = m
     return a * x + c * y + e, b * x + d * y + f
 
 
 def parse_transform(t: str | None) -> Matrix:
+    """Parse an SVG transform attribute (translate, scale, rotate, matrix; applied left to right).
+
+    Args:
+        t (str | None): the attribute text, e.g. "translate(3 4) rotate(30)"; None or empty
+            gives the identity.
+
+    Returns:
+        Matrix: the combined affine matrix.
+    """
     m = IDENTITY
     if not t:
         return m
@@ -69,6 +97,16 @@ def parse_transform(t: str | None) -> Matrix:
 
 
 def _expand_entities(text: str) -> str:
+    """Remove comments and the DOCTYPE, and expand the internal DTD entities (&s; ...).
+
+    Entities may refer to other entities; expansion is repeated up to 5 times.
+
+    Args:
+        text (str): raw SVG file text.
+
+    Returns:
+        str: XML text that ElementTree can parse.
+    """
     text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
     ents = dict(re.findall(r'<!ENTITY\s+(\w+)\s+"([^"]*)"\s*>', text))
     text = re.sub(r'<!DOCTYPE.*?\]>', '', text, flags=re.S)
@@ -81,6 +119,14 @@ def _expand_entities(text: str) -> str:
 
 
 def _style(el) -> dict:
+    """Collect an element's style properties (style="k:v;..." plus a fill attribute).
+
+    Args:
+        el (xml.etree.ElementTree.Element): the SVG element.
+
+    Returns:
+        dict: property name -> value; a fill attribute overrides the style's fill.
+    """
     out = {}
     for part in (el.get('style') or '').split(';'):
         if ':' in part:
@@ -92,6 +138,14 @@ def _style(el) -> dict:
 
 
 def _path_polys(d: str) -> list[list[tuple[float, float]]]:
+    """Turn an SVG path's d attribute (M, L, H, V, Z, absolute or relative) into polygons.
+
+    Args:
+        d (str): the path data. Curves are not supported (the catalog uses none).
+
+    Returns:
+        list[list[tuple[float, float]]]: one vertex list per subpath.
+    """
     toks = re.findall(r'[MmLlHhVvZz]|' + _NUM, d)
     polys, cur = [], []
     x = y = sx = sy = 0.0
@@ -138,7 +192,16 @@ def _path_polys(d: str) -> list[list[tuple[float, float]]]:
 
 
 def _inside(px: float, py: float, polys) -> bool:
-    """Even-odd rule over all subpaths (each implicitly closed)."""
+    """Point-in-region test with the even-odd rule over all subpaths (each implicitly closed).
+
+    Args:
+        px (float): point x.
+        py (float): point y.
+        polys (list[list[tuple[float, float]]]): the region's subpaths.
+
+    Returns:
+        bool: True if the point is inside.
+    """
     inside = False
     for poly in polys:
         n = len(poly)
@@ -151,6 +214,14 @@ def _inside(px: float, py: float, polys) -> bool:
 
 
 def _area(polys) -> float:
+    """Area of a region given as subpolygons (shoelace formula, absolute value of the sum).
+
+    Args:
+        polys (list[list[tuple[float, float]]]): the subpaths.
+
+    Returns:
+        float: the area.
+    """
     total = 0.0
     for poly in polys:
         n = len(poly)
@@ -162,10 +233,17 @@ def _area(polys) -> float:
 def _unit_cells_general(polys):
     """Split an axis-aligned region with non-integer vertices into unit squares.
 
-    Candidate lower-left corners come from vertex coordinates shifted by whole
-    numbers; a candidate is kept if its interior lies inside the region and it
-    does not overlap a square already taken (greedy, bottom-left first). The
-    result must cover the region's full area, else None.
+    Candidate lower-left corners come from vertex coordinates shifted by whole numbers; a
+    candidate is kept if its interior lies inside the region and it does not overlap a
+    square already taken (greedy, bottom-left first). The result must cover the region's
+    full area.
+
+    Args:
+        polys (list[list[tuple[float, float]]]): the region's subpaths.
+
+    Returns:
+        list[tuple[float, float]] | None: lower-left corners of the unit cells, or None if
+            the region is not axis-aligned or cannot be tiled exactly.
     """
     pts = [p for poly in polys for p in poly]
     xs0 = sorted({p[0] for p in pts})
@@ -181,6 +259,17 @@ def _unit_cells_general(polys):
 
     def fits(x: float, y: float) -> bool:
         # Exact: centre inside, and no boundary edge crosses the open square.
+        """Whether the unit square with lower-left corner (x, y) lies inside the region.
+
+        Exact test: its centre is inside and no boundary edge crosses the open square.
+
+        Args:
+            x (float): corner x.
+            y (float): corner y.
+
+        Returns:
+            bool: True if the unit square fits.
+        """
         if not _inside(x + 0.5, y + 0.5, polys):
             return False
         eps = 1e-12
@@ -209,11 +298,27 @@ def _unit_cells_general(polys):
 
 
 def _is_int(v: float) -> bool:
+    """Whether a value is a whole number (within 1e-9).
+
+    Args:
+        v (float): the value.
+
+    Returns:
+        bool: True if |v - round(v)| < 1e-9.
+    """
     return abs(v - round(v)) < 1e-9
 
 
 @dataclass
 class ImportResult:
+    """Outcome of importing one SVG file.
+
+    Attributes:
+        n (int): puzzle size from the file name (0 if the name is not square-<n>...svg).
+        packing (Packing | None): the packing, or None on failure.
+        side (float): enclosing side (nan on failure).
+        message (str): "ok" or the reason for the failure.
+    """
     n: int
     packing: Packing | None
     side: float
@@ -221,7 +326,19 @@ class ImportResult:
 
 
 class _Renderer:
+    """Walks an SVG tree and records every filled unit cell as (centre x, centre y, angle).
+
+    Attributes:
+        ids (dict[str, Element]): elements by id, for <use> references (first one wins).
+        cells (list[tuple[float, float, float]]): the cells found so far.
+        warnings (list[str]): shapes that could not be split into unit cells.
+    """
     def __init__(self, root):
+        """Index the elements of an SVG tree by id.
+
+        Args:
+            root (xml.etree.ElementTree.Element): the <svg> root element.
+        """
         self.ids = {}
         for el in root.iter():                 # first element wins for duplicate ids
             if el.get('id'):
@@ -230,6 +347,24 @@ class _Renderer:
         self.warnings: list[str] = []
 
     def walk(self, el, m: Matrix, fill: str, in_defs: bool = False, depth: int = 0):
+        """Visit an element and its children with the accumulated transform and inherited fill.
+
+        Filled rects and axis-aligned paths are split into unit cells; <use> elements are
+        followed to the element they reference; <defs> and <script> are skipped.
+
+        Args:
+            el (Element): the element to visit.
+            m (Matrix): transform from this element's parent to the page.
+            fill (str): fill inherited from the parent.
+            in_defs (bool): True inside a definition (not drawn unless referenced). Defaults to False.
+            depth (int): recursion depth, to stop circular <use> references. Defaults to 0.
+
+        Returns:
+            None. Cells are appended to self.cells.
+
+        Raises:
+            ValueError: if <use> references nest deeper than 50 levels.
+        """
         if depth > 50:
             raise ValueError('use recursion too deep')
         tag = el.tag.replace(SVG, '')
@@ -280,9 +415,27 @@ class _Renderer:
 
     @staticmethod
     def _filled(fill: str) -> bool:
+        """Whether a fill value draws a square (not none or white).
+
+        Args:
+            fill (str): the fill value.
+
+        Returns:
+            bool: True if the shape is filled with a visible colour.
+        """
         return fill.lower() not in ('none', 'white', '#fff', '#ffffff')
 
     def _cell(self, m: Matrix, x: float, y: float):
+        """Record the unit cell with lower-left corner (x, y) in local coordinates.
+
+        Args:
+            m (Matrix): local-to-page transform.
+            x (float): local corner x.
+            y (float): local corner y.
+
+        Returns:
+            None. Appends (centre x, centre y, angle of the cell's bottom edge) to self.cells.
+        """
         cx, cy = _apply(m, x + 0.5, y + 0.5)
         ex, ey = _apply(m, x + 1, y)
         ox, oy = _apply(m, x, y)
@@ -291,6 +444,20 @@ class _Renderer:
 
 
 def import_svg(path: str | Path, gap: float = 1e-9) -> ImportResult:
+    """Import one catalog file square-<n>...svg as a packing.
+
+    Cells drawn twice are merged, angles are folded into [-45, 45) degrees, the packing is
+    dilated about its centre by (1 + gap) and shifted to start at the origin.
+
+    Args:
+        path (str | Path): the SVG file; n comes from its name.
+        gap (float): relative dilation that turns exact contacts into small gaps.
+            Defaults to 1e-9.
+
+    Returns:
+        ImportResult: the packing and side, or None and the reason (wrong file name, or the
+            number of cells found is not n).
+    """
     path = Path(path)
     m = re.match(r'square-(\d+)', path.stem)
     if not m:
@@ -330,7 +497,18 @@ def import_svg(path: str | Path, gap: float = 1e-9) -> ImportResult:
 
 
 def run(args) -> None:
-    """CLI: import-svg. Dry run unless --apply; only strict improvements are saved."""
+    """Run import-svg over a folder of square-*.svg files; dry run unless --apply.
+
+    Args:
+        args (argparse.Namespace): input_dir (folder), portfolio (folder), gap (float,
+            relative dilation) and apply (bool, save improvements).
+
+    Returns:
+        None. Prints each improvement and a summary; with --apply saves strict improvements.
+
+    Raises:
+        SystemExit: if the folder has no square-*.svg files.
+    """
     from squarepak.geometry.core import enclosing_side
     from squarepak.portfolio.store import load_portfolio, save_best
     from squarepak.validation.checks import validate

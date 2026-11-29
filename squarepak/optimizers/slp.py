@@ -13,6 +13,20 @@ from squarepak.geometry.core import vertices, enclosing_side
 from squarepak.validation.checks import validate
 
 def refine_translations(start: Packing, margin: float = 1e-9) -> Packing:
+    """Shrink the box by moving squares (angles fixed), keeping each pair's current separating axis.
+
+    Args:
+        start (Packing): a strictly valid packing, n <= 150 (one constraint per pair).
+        margin (float): minimum gap kept between squares, >= 0. Defaults to 1e-9.
+
+    Returns:
+        Packing: the LP result if it is valid and smaller, else start.
+
+    Raises:
+        ValueError: for an invalid start, n > 150, a negative margin, overlapping input
+            squares, or an invalid LP result.
+        RuntimeError: if the LP solver fails.
+    """
     if not validate(start, tolerance=0.0).valid: raise ValueError("Invalid initial packing")
     n = start.n
     if n > 150: raise ValueError("LP refinement capped at n=150; pairwise O(n^2) constraints")
@@ -21,6 +35,15 @@ def refine_translations(start: Packing, margin: float = 1e-9) -> Packing:
     # Variables: x_i, y_i for each square, L.
     rows, rhs = [], []
     def constraint(items, bound):
+        """Append one LP row: sum(coefficient x variable) <= bound.
+
+        Args:
+            items (Iterable[tuple[int, float]]): (variable index, coefficient) pairs.
+            bound (float): right-hand side.
+
+        Returns:
+            None.
+        """
         row = np.zeros(2*n+1)
         for i, val in items: row[i] += val
         rows.append(row); rhs.append(bound)

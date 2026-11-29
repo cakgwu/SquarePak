@@ -45,6 +45,32 @@ DEFAULT_SHAPES = ('straight', 'double', 'corner', 'herringbone', 'patch', 'compo
 
 @dataclass
 class Blueprint:
+    """A recipe for a starting layout: where the tilted squares go; upright squares fill the rest.
+
+    Shapes: "straight", "double", "v", "corner", "herringbone" (bands of tilted squares),
+    "patch" and "composition" (rectangles of tilted squares), "redesign" (rebuild a region
+    of the current packing), "stacks" and "lframe" (tilted patches leaning on the walls).
+    Each field is used only by the shapes named in its comment.
+
+    Attributes:
+        shape (str): one of SHAPES.
+        phi (float): band direction, degrees (arms of a V: +phi and 180 - phi).
+        tilt (float): square tilt, degrees.
+        width (int): rows of squares across a band.
+        offset (float): perpendicular shift of a band from the box centre (or corner).
+        stagger (float): extra strip width; for redesign, which fill goes first.
+        vertex (float): v: vertex position along the bottom wall, fraction of L.
+        lift (float): v: vertex height above the bottom wall.
+        gap2 (float): double: distance between the two bands.
+        extent (float): corner: band length as a fraction of the diagonal.
+        px, pw, ph (float): patch: left edge (fraction of the free width), width, height.
+        ra, rb, rc, rd (float): composition: bottom-left and top-right rectangle sizes.
+        cx, cy (float): redesign: region centre, fractions of L.
+        r (float): redesign: region half-size.
+        wv, wh (int): stacks/lframe: rows in the left-wall and bottom patches (wh 0 = none).
+        ov, oh (float): stacks/lframe: patch positions, fractions of their free room.
+        extra (dict): free-form extra values.
+    """
     shape: str
     phi: float              # band direction, degrees (arms of a V: +phi and 180 - phi)
     tilt: float             # square tilt, degrees
@@ -72,6 +98,11 @@ class Blueprint:
     extra: dict = field(default_factory=dict)
 
     def label(self) -> str:
+        """Short human-readable description of the blueprint (only the fields its shape uses).
+
+        Returns:
+            str: e.g. "straight tilt25 phi45 w2 off+0.10".
+        """
         s = f'{self.shape} tilt{self.tilt:.0f}'
         if self.shape in ('straight', 'double', 'v', 'corner', 'herringbone'):
             s += f' phi{self.phi:.0f} w{self.width} off{self.offset:+.2f}'
@@ -93,8 +124,15 @@ class Blueprint:
 
 
 def random_blueprint(rng, shapes=DEFAULT_SHAPES) -> Blueprint:
-    """A fresh blueprint, centred on what holds the most squares (diagonal-ish bands,
-    squares tilted 18-32 degrees, narrow strips), with wide tails for exploration."""
+    """A fresh random blueprint, centred on what holds the most squares, with wide tails for exploration.
+
+    Args:
+        rng (numpy.random.Generator): random source.
+        shapes (Sequence[str]): shapes to choose from. Defaults to DEFAULT_SHAPES.
+
+    Returns:
+        Blueprint: the new blueprint.
+    """
     shape = str(rng.choice(shapes))
     phi = float(np.clip(rng.normal(55, 10), 30, 80)) if shape == 'v' else float(np.clip(rng.normal(45, 6), 25, 65))
     a, b = float(rng.uniform(4, 12)), float(rng.uniform(4, 12))
@@ -124,7 +162,15 @@ def random_blueprint(rng, shapes=DEFAULT_SHAPES) -> Blueprint:
 
 
 def mutate(bp: Blueprint, rng) -> Blueprint:
-    """A nearby blueprint: small changes to every continuous parameter."""
+    """A nearby blueprint: small random changes to every parameter (same shape).
+
+    Args:
+        bp (Blueprint): the blueprint to change.
+        rng (numpy.random.Generator): random source.
+
+    Returns:
+        Blueprint: the changed copy (values clipped to their allowed ranges).
+    """
     g = rng.normal
     return Blueprint(shape=bp.shape,
                      phi=float(np.clip(bp.phi + g(0, 1.5), 20, 85)),
@@ -151,11 +197,28 @@ def mutate(bp: Blueprint, rng) -> Blueprint:
 # --------------------------------------------------------------------------- geometry
 
 def _ext(t):
+    """Half-width of the bounding box of unit squares at angle t.
+
+    Args:
+        t (numpy.ndarray | float): angles, radians.
+
+    Returns:
+        numpy.ndarray | float: 0.5 x (|cos t| + |sin t|).
+    """
     return 0.5 * (np.abs(np.cos(t)) + np.abs(np.sin(t)))
 
 
 def penetration(a: np.ndarray, B: np.ndarray, h0: float = 0.5) -> np.ndarray:
-    """Overlap depth of square a (x, y, t) with each square in B (m, 3); <= 0 means apart."""
+    """Overlap depth of square a with each square in B (<= 0 means apart).
+
+    Args:
+        a (numpy.ndarray): (3,) x, y, angle.
+        B (numpy.ndarray): (m, 3) squares.
+        h0 (float): half side. Defaults to 0.5.
+
+    Returns:
+        numpy.ndarray: (m,) depths.
+    """
     if len(B) == 0:
         return np.zeros(0)
     terms = []
@@ -171,7 +234,19 @@ def penetration(a: np.ndarray, B: np.ndarray, h0: float = 0.5) -> np.ndarray:
 
 
 def _clip_segment(p, u, x0, y0, x1, y1):
-    """Intersect the line p + s*u with the box [x0,x1] x [y0,y1]; returns (s0, s1) or None."""
+    """Intersect the line p + s*u with the box [x0, x1] x [y0, y1].
+
+    Args:
+        p (array-like): point on the line.
+        u (array-like): direction.
+        x0 (float): box left.
+        y0 (float): box bottom.
+        x1 (float): box right.
+        y1 (float): box top.
+
+    Returns:
+        tuple[float, float] | None: (s0, s1) parameter range inside the box, or None.
+    """
     s0, s1 = -1e9, 1e9
     for k, (lo, hi) in enumerate(((x0, x1), (y0, y1))):
         if abs(u[k]) < 1e-12:
@@ -185,7 +260,16 @@ def _clip_segment(p, u, x0, y0, x1, y1):
 
 @dataclass
 class Axis:
-    """A strip of tilted squares along p + s*u for s in [s0, s1], inside box `clip`."""
+    """A strip of tilted squares along p + s*u for s in [s0, s1], inside a clipping box.
+
+    Attributes:
+        p (numpy.ndarray): point on the strip's centre line.
+        u (numpy.ndarray): unit direction.
+        s0 (float): start parameter.
+        s1 (float): end parameter.
+        tilts (tuple): one tilt (radians), or (left half, right half) for herringbone.
+        clip (tuple): (x0, y0, x1, y1) box the strip is confined to.
+    """
     p: np.ndarray
     u: np.ndarray
     s0: float
@@ -196,6 +280,14 @@ class Axis:
 
 @dataclass
 class Plan:
+    """Geometry of a blueprint at a given side.
+
+    Attributes:
+        axes (list[Axis]): tilted strips.
+        rects (list[tuple]): (x0, y0, x1, y1, tilt) fully tilted rectangles (patches).
+        regions (list[Callable]): functions pts -> bool mask; each region gets one upright grid.
+        half (float): strip half-width kept free of upright squares.
+    """
     axes: list
     rects: list             # (x0, y0, x1, y1, tilt) fully tilted zones (patches)
     regions: list           # callables pts -> bool mask, each filled with one upright grid
@@ -203,6 +295,21 @@ class Plan:
 
 
 def _axis(p, u, L, tilt, s_lo=None, s_hi=None, clip=None, tilts=None):
+    """Build an Axis clipped to the box (and optionally to [s_lo, s_hi]).
+
+    Args:
+        p (array-like): point on the line.
+        u (array-like): direction.
+        L (float): box side.
+        tilt (float): square tilt, radians.
+        s_lo (float | None): lower parameter limit. Defaults to None.
+        s_hi (float | None): upper parameter limit. Defaults to None.
+        clip (tuple | None): clipping box; default the whole box. Defaults to None.
+        tilts (tuple | None): two tilts for herringbone. Defaults to None.
+
+    Returns:
+        Axis | None: the strip, or None if nothing of it lies in the box.
+    """
     box = clip or (0.0, 0.0, L, L)
     seg = _clip_segment(p, u, *box)
     if not seg:
@@ -215,13 +322,37 @@ def _axis(p, u, L, tilt, s_lo=None, s_hi=None, clip=None, tilts=None):
 
 
 def band_axes(bp: Blueprint, L: float) -> list:
-    """The tilted strips of a blueprint (empty for patch and redesign)."""
+    """The tilted strips of a blueprint at side L (empty for patch and redesign).
+
+    Args:
+        bp (Blueprint): the blueprint.
+        L (float): box side.
+
+    Returns:
+        list[Axis]: the strips.
+    """
     return [a for a in _plan(bp, L).axes]
 
 
 def _side_regions(axes, L):
-    """Regions split by each axis line, only where the point lies alongside that axis."""
+    """Regions of the box split by each strip, used to give each region its own upright grid.
+
+    Args:
+        axes (list[Axis]): the strips.
+        L (float): box side.
+
+    Returns:
+        list[Callable[[numpy.ndarray], numpy.ndarray]]: one mask function per region.
+    """
     def labels(pts):
+        """For each point, which side of each strip it lies on (0 where it is not alongside the strip).
+
+        Args:
+            pts (numpy.ndarray): (m, 2) points.
+
+        Returns:
+            numpy.ndarray: (m, number of strips) labels in {-1, 0, 1}.
+        """
         cols = []
         for ax in axes:
             rel = pts - ax.p
@@ -237,6 +368,15 @@ def _side_regions(axes, L):
 
 
 def _plan(bp: Blueprint, L: float) -> Plan:
+    """Turn a blueprint into strips, tilted rectangles and upright regions at side L.
+
+    Args:
+        bp (Blueprint): the blueprint.
+        L (float): box side.
+
+    Returns:
+        Plan: the geometry.
+    """
     t = math.radians(bp.tilt)
     half = 0.5 + 0.5 * bp.width * 0.9 + bp.stagger * 0.5
     ctr = np.array([L / 2, L / 2])
@@ -315,6 +455,16 @@ def _plan(bp: Blueprint, L: float) -> Plan:
 
 
 def _grid(L, xr: bool, yt: bool) -> np.ndarray:
+    """Upright grid anchored at one corner of the box.
+
+    Args:
+        L (float): box side.
+        xr (bool): anchor at the right wall (else the left).
+        yt (bool): anchor at the top wall (else the bottom).
+
+    Returns:
+        numpy.ndarray: (floor(L)^2, 2) centres.
+    """
     k = int(math.floor(L))
     xs = [(L - i - .5) if xr else (i + .5) for i in range(k)]
     ys = [(L - j - .5) if yt else (j + .5) for j in range(k)]
@@ -322,6 +472,15 @@ def _grid(L, xr: bool, yt: bool) -> np.ndarray:
 
 
 def _strip_dist(pts: np.ndarray, axes) -> np.ndarray:
+    """Distance of each point to the nearest strip centre line.
+
+    Args:
+        pts (numpy.ndarray): (m, 2) points.
+        axes (list[Axis]): the strips.
+
+    Returns:
+        numpy.ndarray: (m,) distances (inf if there are no strips).
+    """
     best = np.full(len(pts), np.inf)
     for ax in axes:
         rel = pts - ax.p
@@ -332,7 +491,17 @@ def _strip_dist(pts: np.ndarray, axes) -> np.ndarray:
 
 
 def _upright(L, plan: Plan, fixed: np.ndarray | None = None, allowed=None) -> np.ndarray:
-    """Upright squares: each region gets the corner-anchored grid that fits the most there."""
+    """Upright squares: each region gets the corner-anchored grid that fits the most squares there.
+
+    Args:
+        L (float): box side.
+        plan (Plan): the layout geometry.
+        fixed (numpy.ndarray | None): squares already placed (avoided). Defaults to None.
+        allowed (Callable | None): extra mask of allowed centres. Defaults to None.
+
+    Returns:
+        numpy.ndarray: (k, 3) upright squares.
+    """
     anchors = [(xr, yt) for xr in (False, True) for yt in (False, True)]
     grids = {}
     for an in anchors:
@@ -371,7 +540,16 @@ def _upright(L, plan: Plan, fixed: np.ndarray | None = None, allowed=None) -> np
 
 
 def _candidates(plan: Plan, step: float):
-    """Candidate centres and tilts for the tilted zones, swept in order along each zone."""
+    """Candidate centres and tilts for the tilted zones, swept in order along each zone.
+
+    Args:
+        plan (Plan): the layout geometry.
+        step (float): sampling step.
+
+    Returns:
+        list[tuple[numpy.ndarray, numpy.ndarray, tuple]]: per zone (centres (m, 2), tilts
+            (m,), clipping box).
+    """
     out = []
     for ax in plan.axes:
         nv = np.array([-ax.u[1], ax.u[0]])
@@ -390,6 +568,18 @@ def _candidates(plan: Plan, step: float):
 
 
 def _tilted_fill(L, plan: Plan, fixed: np.ndarray, tol: float, step: float = 0.07) -> np.ndarray:
+    """Greedily add tilted squares along the zones wherever they overlap nothing by more than tol.
+
+    Args:
+        L (float): box side.
+        plan (Plan): the layout geometry.
+        fixed (numpy.ndarray): squares already placed.
+        tol (float): overlap allowed (the relax removes it later).
+        step (float): candidate sampling step. Defaults to 0.07.
+
+    Returns:
+        numpy.ndarray: fixed plus the added squares, (m, 3).
+    """
     arr = fixed.copy() if len(fixed) else np.zeros((0, 3))
     for C, T, (x0, y0, x1, y1) in _candidates(plan, step):
         e = _ext(T)
@@ -405,11 +595,30 @@ def _tilted_fill(L, plan: Plan, fixed: np.ndarray, tol: float, step: float = 0.0
 
 
 def overlap_scores(a: np.ndarray, L: float) -> np.ndarray:
+    """Per-square overlap depth (pairs and walls), see basin_core.square_violation.
+
+    Args:
+        a (numpy.ndarray): (n, 3) layout.
+        L (float): box side.
+
+    Returns:
+        numpy.ndarray: (n,) depths.
+    """
     from squarepak.optimizers.basin_core import square_violation
     return square_violation(a, L)
 
 
 def _trim(a, L, n):
+    """Cut a layout to n squares, dropping the most crowded first.
+
+    Args:
+        a (numpy.ndarray): (m, 3) layout.
+        L (float): box side.
+        n (int): squares wanted.
+
+    Returns:
+        tuple[numpy.ndarray | None, int]: (n squares, or None if m < n; the count m).
+    """
     m = len(a)
     if m < n:
         return None, m
@@ -420,11 +629,22 @@ def _trim(a, L, n):
 
 
 def gap_fill(a: np.ndarray, L: float, tol: float, angles=(0.0,), res: float = 0.05) -> np.ndarray:
-    """End caps: add squares wherever free space allows (V2.19).
+    """End caps (V2.19): add squares wherever free space allows.
 
-    Rasterises the layout, finds points at least ~0.5 from every square and the
-    walls (distance transform), and tries a square there at each angle in
-    `angles`, keeping it if it overlaps nothing by more than tol."""
+    Rasterises the layout, finds points at least about 0.5 from every square and the walls
+    (distance transform), and tries a square there at each angle in angles, keeping it if it
+    overlaps nothing by more than tol.
+
+    Args:
+        a (numpy.ndarray): (m, 3) layout.
+        L (float): box side.
+        tol (float): overlap allowed.
+        angles (tuple[float, ...]): angles to try, radians. Defaults to (0.0,).
+        res (float): raster resolution. Defaults to 0.05.
+
+    Returns:
+        numpy.ndarray: the layout with the added squares.
+    """
     from scipy import ndimage
     m = int(math.ceil(L / res))
     free = np.ones((m, m), bool)
@@ -459,9 +679,19 @@ def gap_fill(a: np.ndarray, L: float, tol: float, angles=(0.0,), res: float = 0.
 
 
 def construct(bp: Blueprint, L: float, n: int, tol: float = 0.05, base: np.ndarray | None = None):
-    """Layout for n squares at side L from blueprint bp; returns (array or None, count).
+    """Starting layout for n squares at side L from a blueprint.
 
-    `base` (the current best packing as an (n, 3) array) is required for redesign.
+    Args:
+        bp (Blueprint): the blueprint.
+        L (float): box side.
+        n (int): squares wanted.
+        tol (float): overlap allowed while building. Defaults to 0.05.
+        base (numpy.ndarray | None): the current best packing (n, 3); required for redesign.
+            Defaults to None.
+
+    Returns:
+        tuple[numpy.ndarray | None, int]: (layout of n squares, or None if fewer fit; the
+            number of squares that fit).
     """
     if bp.shape == 'redesign':
         return _redesign(bp, L, n, tol, base)
@@ -474,7 +704,18 @@ def construct(bp: Blueprint, L: float, n: int, tol: float = 0.05, base: np.ndarr
 
 
 def _local_upright(L, box, removed, arr, tol):
-    """Upright squares in the cleared box, on the lattice(s) the removed upright squares used."""
+    """Upright squares in a cleared box, on the lattice offsets the removed upright squares used.
+
+    Args:
+        L (float): box side.
+        box (tuple[float, float, float, float]): cleared region (x0, y0, x1, y1).
+        removed (numpy.ndarray): squares that were removed from the region.
+        arr (numpy.ndarray): squares already placed.
+        tol (float): overlap allowed.
+
+    Returns:
+        numpy.ndarray: arr plus the added upright squares.
+    """
     x0, y0, x1, y1 = box
     up = removed[np.abs(np.remainder(removed[:, 2] + math.pi / 4, math.pi / 2) - math.pi / 4) < 1e-3]
     if not len(up):
@@ -501,7 +742,18 @@ def _local_upright(L, box, removed, arr, tol):
 
 
 def _redesign(bp: Blueprint, L: float, n: int, tol: float, base):
-    """Clear a square region of the current packing and rebuild it."""
+    """Clear a square region of the current packing and rebuild it (tilted first, or upright first).
+
+    Args:
+        bp (Blueprint): uses cx, cy, r (region), tilt and stagger (< 0.5: tilted first).
+        L (float): box side.
+        n (int): squares wanted.
+        tol (float): overlap allowed.
+        base (numpy.ndarray | None): the current best packing.
+
+    Returns:
+        tuple[numpy.ndarray | None, int]: as construct ((None, 0) without base).
+    """
     if base is None:
         return None, 0
     from squarepak.optimizers.squeeze import _fit_into

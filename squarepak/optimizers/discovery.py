@@ -15,6 +15,14 @@ from squarepak.validation.checks import validate
 
 @dataclass(frozen=True)
 class DiscoveryResult:
+    """Outcome of discover().
+
+    Attributes:
+        packing (Packing): best valid packing found.
+        trials (int): random constructions generated.
+        valid_candidates (int): constructions that validated.
+        improved_candidates (int): times the best was improved.
+    """
     packing: Packing
     trials: int
     valid_candidates: int
@@ -22,11 +30,18 @@ class DiscoveryResult:
 
 
 def _candidate(n, rng, variant):
-    """Generate a random guillotine-like skyline packing of unit squares.
+    """Random row ("skyline") arrangement of n upright squares on the integer lattice.
 
-    All squares are axis-aligned; coordinates are chosen on an integer lattice,
-    so the resulting packing is collision-free by construction. Randomized row
-    widths produce genuinely distinct contact topologies for LP refinement.
+    All squares are axis-aligned and on the lattice, so the result has no overlaps by
+    construction. Random row widths and row offsets give distinct contact topologies.
+
+    Args:
+        n (int): number of squares.
+        rng (random.Random): random source.
+        variant (str): "balanced" (row widths near sqrt(n)) or any other value (random widths).
+
+    Returns:
+        Packing: the arrangement.
     """
     widths = []
     left = n
@@ -47,10 +62,20 @@ def _candidate(n, rng, variant):
 
 
 def discover(n, trials=100, seed=42, initial=None, lp=False):
-    """Search randomized constructions and optionally refine with fixed-angle LP.
+    """Multi-start search over random row arrangements, optionally refined with the fixed-angle LP.
 
-    LP is restricted to n<=150, as in the existing optimizer. The best *valid*
-    candidate is returned; source data never leaves this process.
+    Args:
+        n (int): puzzle size, 1 ... 1000.
+        trials (int): random arrangements to try, >= 0. Defaults to 100.
+        seed (int): random seed. Defaults to 42.
+        initial (Packing | None): an existing packing to beat (also a candidate). Defaults to None.
+        lp (bool): refine the best with the translation LP (only for n <= 150). Defaults to False.
+
+    Returns:
+        DiscoveryResult: the best valid packing and counters.
+
+    Raises:
+        ValueError: for n out of range, negative trials, or an initial packing of the wrong size.
     """
     if not 1 <= n <= 1000: raise ValueError('n must be 1..1000')
     if trials < 0: raise ValueError('trials must be nonnegative')

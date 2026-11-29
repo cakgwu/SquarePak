@@ -44,14 +44,33 @@ TILT = math.radians(1e-3)
 
 
 def tilted(a: np.ndarray) -> np.ndarray:
-    """True for squares turned more than 0.001 degrees from upright (angles taken modulo 90 degrees)."""
+    """Which squares are turned more than 0.001 degrees from upright (angles modulo 90 degrees).
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+
+    Returns:
+        numpy.ndarray: (n,) boolean mask.
+    """
     t = np.asarray(a, float)[:, 2] % QUARTER
     return np.minimum(t, QUARTER - t) > TILT
 
 
 def make_start(parent: np.ndarray, k: int, straighten: int, L: float, rng):
-    """Parent (n + k squares) minus k squares near a random point, with up to `straighten` of the
-    tilted squares nearest that point turned upright, fitted into the L box. Returns (array, tag)."""
+    """A start for n from a parent of n + k squares: remove k squares near a random point, straighten nearby tilted squares, fit into the box.
+
+    The k squares are picked among the 3k nearest the point, so not always the same ones.
+
+    Args:
+        parent (numpy.ndarray): (n + k, 3) parent packing.
+        k (int): squares to remove.
+        straighten (int): up to this many tilted squares nearest the point are turned upright.
+        L (float): box side to fit into.
+        rng (numpy.random.Generator): random source.
+
+    Returns:
+        tuple[numpy.ndarray, str]: ((n, 3) start, tag describing what was done).
+    """
     p = np.asarray(parent, float)
     centre = p[rng.integers(len(p)), :2] + rng.normal(0, 0.5, 2)
     order = np.argsort(np.hypot(p[:, 0] - centre[0], p[:, 1] - centre[1]))
@@ -78,8 +97,16 @@ def make_start(parent: np.ndarray, k: int, straighten: int, L: float, rng):
 
 
 def trivial_or_blocked(a: np.ndarray, L: float) -> str | None:
-    """Why a copy cannot beat side L (None if it can): no tilted square at all, or a full line of
-    upright squares as long as the box (k upright squares on one line force a side of at least k)."""
+    """Why a packing cannot beat side L, or None if it can.
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        L (float): side to beat.
+
+    Returns:
+        str | None: "no tilted square", "<k> upright squares on one <direction> line" (k
+            upright squares on one line force a side of at least k), or None.
+    """
     if not tilted(a).any():
         return 'no tilted square'
     d, k, _ = line_block(a)
@@ -89,7 +116,24 @@ def trivial_or_blocked(a: np.ndarray, L: float) -> str | None:
 
 
 def inherit_one(n: int, cur: float, parents, args, pool: Workers, relaxer, rng, log=print):
-    """parents: [(name, k, array of n + k squares)]. Returns ((packing, side, how) or None, rounds, stats)."""
+    """Search one puzzle from parents with more squares: make starts, relax, polish, LP-finish, keep validated gains.
+
+    Args:
+        n (int): puzzle size.
+        cur (float): current side.
+        parents (list[tuple[str, int, numpy.ndarray]]): (name, k, (n + k, 3) array) per parent.
+        args (argparse.Namespace): gap, batch, straighten, steps, lr settings, polish,
+            lp_finish, lp_turn, lp_turn_seconds, lp_turn_within, keep_going, minutes,
+            job_limit, squeeze_seconds, log_every and loosen.
+        pool (Workers): CPU workers.
+        relaxer (Relaxer | None): GPU relaxer, or None for the CPU backend.
+        rng (numpy.random.Generator): random source.
+        log (Callable[[str], None]): output function. Defaults to print.
+
+    Returns:
+        tuple[tuple[Packing, float, str] | None, int, dict]: ((packing, side, how) of the
+            best improvement or None, rounds run, counters "starts" and "rejected").
+    """
     L_t = cur - args.gap
     cap = cur - 1e-9
     best = None
@@ -99,6 +143,15 @@ def inherit_one(n: int, cur: float, parents, args, pool: Workers, relaxer, rng, 
     rounds = 0
 
     def consider(sol, how):
+        """Keep a candidate if it validates and beats the best so far (and the cap).
+
+        Args:
+            sol (numpy.ndarray): (n, 3) candidate.
+            how (str): description of how it was made.
+
+        Returns:
+            None. Updates best in the enclosing function.
+        """
         nonlocal best
         p, side = _valid(sol, f'inherit-{n}|{how}')
         if p is not None and side < cap and (best is None or side < best[1] - 1e-12):
@@ -198,6 +251,20 @@ def inherit_one(n: int, cur: float, parents, args, pool: Workers, relaxer, rng, 
 
 
 def run(args) -> None:
+    """Run search-inherit on the chosen puzzles; dry run unless --apply.
+
+    Parents are the portfolio's n + k packings (k from --from) and, with --donors, donor
+    packings of those sizes.
+
+    Args:
+        args (argparse.Namespace): portfolio, n, from_k, donors, straighten, backend,
+            precision, gap, batch, steps, polish, lp_finish, lp_turn, lp_turn_seconds,
+            lp_turn_within, keep_going, minutes, job_limit, squeeze_seconds, workers, seed,
+            log_every, loosen, output and apply.
+
+    Returns:
+        None. Prints each improvement, writes a CSV report and, with --apply, saves.
+    """
     port = load_portfolio(args.portfolio)
     targets = [n for n in (int(x) for x in parse_bands(args.n)) if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
     ks = [int(x) for x in str(args.from_k).split(',') if x.strip()]

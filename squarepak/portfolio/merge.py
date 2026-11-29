@@ -16,6 +16,29 @@ from squarepak.scoring import total_score, grid_contribution, contribution
 
 def merge_sources(sources, portfolio='outputs/portfolio', report='outputs/reports/merge_v14.json',
                   max_n=1000, min_improvement=1e-10, dry_run=False):
+    """Merge competition-schema CSV files into the portfolio (validate everything before writing).
+
+    Every source is parsed strictly first; then, per n, the smallest side across the
+    portfolio and all sources wins. Writes a JSON report of the changes.
+
+    Args:
+        sources (list[str | Path]): CSV files to merge (at least one).
+        portfolio (str | Path): portfolio folder. Defaults to "outputs/portfolio".
+        report (str | Path): JSON report path. Defaults to "outputs/reports/merge_v14.json".
+        max_n (int): ignore puzzles above this, 1 ... 1000. Defaults to 1000.
+        min_improvement (float): a source packing must beat the current side by more than
+            this. Defaults to 1e-10.
+        dry_run (bool): report only, save nothing. Defaults to False.
+
+    Returns:
+        dict: the report (score_before, score_after_estimated, score_reduction,
+            changed_puzzles, and one change record per improved n).
+
+    Raises:
+        ValueError: for no sources, max_n out of range, an invalid source puzzle, or an
+            invalid packing already in the portfolio.
+        FileNotFoundError: if a source file does not exist.
+    """
     if not sources:
         raise ValueError('At least one source CSV is required')
     if not 1 <= max_n <= 1000:

@@ -22,6 +22,19 @@ from squarepak.models import Packing, Square
 
 
 def parse_txt(path: str | Path) -> tuple[int, float | None, list[tuple[float, float, float]]]:
+    """Read one Couzo n<N>.txt file: "# n =" and "# s =" headers, then rows "x y theta".
+
+    Args:
+        path (str | Path): the text file. Commas are accepted as separators.
+
+    Returns:
+        tuple[int, float | None, list[tuple[float, float, float]]]: (n from the header, else
+            from the file name, else the row count; side from the header or None;
+            (x, y, angle in radians) rows).
+
+    Raises:
+        ValueError: for a data line with fewer than 3 numbers.
+    """
     n = None
     s = None
     rows: list[tuple[float, float, float]] = []
@@ -48,6 +61,19 @@ def parse_txt(path: str | Path) -> tuple[int, float | None, list[tuple[float, fl
 
 
 def import_txt(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | None, str]:
+    """Import one Couzo n<N>.txt file as a packing.
+
+    Angles are folded into [-45, 45) degrees, the packing is dilated about its centre by
+    (1 + gap) and shifted to start at the origin.
+
+    Args:
+        path (str | Path): the text file.
+        gap (float): relative dilation that turns exact contacts into small gaps.
+            Defaults to 1e-9.
+
+    Returns:
+        tuple[int, Packing | None, str]: (n, the packing or None, "ok" or the reason it failed).
+    """
     n, s_header, rows = parse_txt(path)
     if len(rows) != n:
         return n, None, f'found {len(rows)} squares, header says {n}'
@@ -66,16 +92,51 @@ def import_txt(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | None
 
 
 def run(args) -> None:
-    """CLI: import-txt. Dry run unless --apply; only strict improvements are saved."""
+    """Run import-txt over n*.txt files; dry run unless --apply; only strict improvements are saved.
+
+    Args:
+        args (argparse.Namespace): input_dir (folder), recursive (bool, search sub-folders),
+            portfolio (folder), gap (float, relative dilation), apply (bool, save
+            improvements) and verbose (bool, also report puzzles that do not improve).
+
+    Returns:
+        None. Prints each improvement and a summary; with --apply saves strict improvements.
+    """
     _run(args, 'n*.txt', import_txt)
 
 
 def run_cert(args) -> None:
-    """CLI: import-cert. Dry run unless --apply; only strict improvements are saved."""
+    """Run import-cert over n*.cert files; dry run unless --apply; only strict improvements are saved.
+
+    Args:
+        args (argparse.Namespace): input_dir (folder), recursive (bool, search sub-folders),
+            portfolio (folder), gap (float, relative dilation), apply (bool, save
+            improvements) and verbose (bool, also report puzzles that do not improve).
+
+    Returns:
+        None. Prints each improvement and a summary; with --apply saves strict improvements.
+    """
     _run(args, 'n*.cert', import_cert)
 
 
 def _run(args, pattern: str, importer) -> None:
+    """Shared driver of the file importers: import, validate, keep the best per n, compare, save.
+
+    Files are filtered to names with n <= 1000. One failing file is reported and skipped.
+
+    Args:
+        args (argparse.Namespace): input_dir, recursive, portfolio, gap, apply and verbose
+            (see run).
+        pattern (str): file name pattern, e.g. "n*.txt".
+        importer (Callable[[Path, float], tuple[int, Packing | None, str]]): the per-file
+            importer, called as importer(path, gap=args.gap).
+
+    Returns:
+        None.
+
+    Raises:
+        SystemExit: if no matching files with n <= 1000 are found.
+    """
     from squarepak.geometry.core import enclosing_side
     from squarepak.portfolio.store import load_portfolio, save_best
     from squarepak.validation.checks import validate
@@ -126,10 +187,20 @@ def _run(args, pattern: str, importer) -> None:
 # --------------------------------------------------------------------------- .cert files
 
 def parse_cert(path: str | Path) -> tuple[int, float | None, list[tuple[float, float, float]]]:
-    """Exact rational witness: header 'n side', then n rows 'x y t' with t = tan(theta/2).
+    """Read an exact rational witness: header "n side", then n rows "x y t" with t = tan(theta/2).
 
-    Values are exact fractions (possibly hundreds of digits). Comment lines start
-    with '#'. Tokens are read as one stream, so wrapped lines are fine.
+    Values are exact fractions (possibly hundreds of digits). Comment lines start with "#".
+    Tokens are read as one stream, so wrapped lines are fine.
+
+    Args:
+        path (str | Path): the .cert file.
+
+    Returns:
+        tuple[int, float, list[tuple[float, float, float]]]: (n, side, (x, y, angle in
+            radians) rows), converted to float.
+
+    Raises:
+        ValueError: for an empty file or the wrong number of values.
     """
     from fractions import Fraction
     toks: list[str] = []
@@ -152,11 +223,30 @@ def parse_cert(path: str | Path) -> tuple[int, float | None, list[tuple[float, f
 
 
 def import_cert(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | None, str]:
+    """Import one .cert file as a packing (dilated by gap and shifted to the origin).
+
+    Args:
+        path (str | Path): the .cert file.
+        gap (float): relative dilation. Defaults to 1e-9.
+
+    Returns:
+        tuple[int, Packing | None, str]: (n, the packing or None, "ok" or the reason it failed).
+    """
     n, _, rows = parse_cert(path)
     return n, _to_packing(rows, gap, f'couzo-cert|{Path(path).name}'), 'ok'
 
 
 def _to_packing(rows, gap: float, source: str) -> Packing:
+    """Turn (x, y, angle) rows into a packing: fold angles, dilate about the centre, shift to the origin.
+
+    Args:
+        rows (list[tuple[float, float, float]]): square centres and angles (radians).
+        gap (float): relative dilation; exact contacts become gaps of about gap x distance.
+        source (str): provenance label for the packing.
+
+    Returns:
+        Packing: the packing (not validated here).
+    """
     sq = [(x, y, (a + math.pi / 4) % (math.pi / 2) - math.pi / 4) for x, y, a in rows]
     xs = [p[0] for p in sq]
     ys = [p[1] for p in sq]
@@ -172,7 +262,17 @@ def _to_packing(rows, gap: float, source: str) -> Packing:
 # --------------------------------------------------------------------------- Witness/v2 YAML (jlevy/squares)
 
 def _num(v) -> float:
-    """Exact rational or decimal string (or number) to float. Algebraic strings fail."""
+    """Convert an exact rational or decimal string (or a number) to float.
+
+    Args:
+        v (str | int | float): e.g. "355/113" or "1.25". Algebraic strings (sqrt...) fail.
+
+    Returns:
+        float: the value.
+
+    Raises:
+        ValueError: if the string is not a fraction or decimal.
+    """
     from fractions import Fraction
     if isinstance(v, (int, float)):
         return float(v)
@@ -180,11 +280,21 @@ def _num(v) -> float:
 
 
 def parse_yaml_witness(path: str | Path) -> tuple[int, float | None, list[tuple[float, float, float]]]:
-    """jlevy/squares packing.squares:Witness/v2 file.
+    """Read a jlevy/squares packing.squares:Witness/v2 YAML file.
 
-    Supported square forms: 'corners' (4 points), or a centre ('center'/'centre')
-    with an 'angle' (unit from coordinates.angle_unit, radians by default) or a
-    'basis' / 'direction' vector. Scalars must be rational or decimal strings.
+    Supported square forms: "corners" (4 points), or a centre ("center"/"centre") with an
+    "angle" (unit from coordinates.angle_unit, radians by default) or a "basis" /
+    "direction" vector. Scalars must be rational or decimal strings.
+
+    Args:
+        path (str | Path): the .yaml file.
+
+    Returns:
+        tuple[int, float | None, list[tuple[float, float, float]]]: (n, side or None,
+            (x, y, angle in radians) rows).
+
+    Raises:
+        ValueError: if square_size is not 1 or a square uses an unsupported form.
     """
     import yaml
     doc = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
@@ -229,6 +339,15 @@ def parse_yaml_witness(path: str | Path) -> tuple[int, float | None, list[tuple[
 
 
 def import_yaml(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | None, str]:
+    """Import one Witness/v2 YAML file as a packing (dilated by gap and shifted to the origin).
+
+    Args:
+        path (str | Path): the .yaml file.
+        gap (float): relative dilation. Defaults to 1e-9.
+
+    Returns:
+        tuple[int, Packing | None, str]: (n, the packing or None, "ok" or the reason it failed).
+    """
     n, _, rows = parse_yaml_witness(path)
     if len(rows) != n:
         return n, None, f'found {len(rows)} squares, witness says {n}'
@@ -236,16 +355,35 @@ def import_yaml(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | Non
 
 
 def run_yaml(args) -> None:
-    """CLI: import-yaml. Dry run unless --apply; only strict improvements are saved."""
+    """Run import-yaml over *.yaml witness files; dry run unless --apply.
+
+    Args:
+        args (argparse.Namespace): input_dir (folder), recursive (bool, search sub-folders),
+            portfolio (folder), gap (float, relative dilation), apply (bool, save
+            improvements) and verbose (bool, also report puzzles that do not improve).
+
+    Returns:
+        None. Prints each improvement and a summary; with --apply saves strict improvements.
+    """
     _run(args, '*.yaml', import_yaml)          # n-NNN.yaml (jlevy) and pingyou-nNNN-rational.yaml (BuddenPing)
 
 
 # --------------------------------------------------------------------------- Living Atlas .npz (V2.19.3)
 
 def parse_npz(path: str | Path) -> tuple[int, float, list[tuple[float, float, float]]]:
-    """malyshevdanil Living Atlas nNNN.npz: arrays xy (n, 2) centres, th (n,) radians, L (side).
+    """Read a Living Atlas nNNN.npz file: arrays xy (n, 2) centres, th (n,) radians, optional L (side).
 
-    Loaded with allow_pickle=False, so a file can only hold plain arrays."""
+    Loaded with allow_pickle=False, so a file can only hold plain arrays.
+
+    Args:
+        path (str | Path): the .npz file.
+
+    Returns:
+        tuple[int, float, list[tuple[float, float, float]]]: (n, side or nan, rows).
+
+    Raises:
+        ValueError: for missing arrays, mismatched shapes or non-finite values.
+    """
     import numpy as np
     with np.load(Path(path), allow_pickle=False) as d:
         missing = {'xy', 'th'} - set(d.files)
@@ -262,6 +400,15 @@ def parse_npz(path: str | Path) -> tuple[int, float, list[tuple[float, float, fl
 
 
 def import_npz(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | None, str]:
+    """Import one Living Atlas .npz file as a packing (dilated by gap and shifted to the origin).
+
+    Args:
+        path (str | Path): the .npz file; an n in its name must match the square count.
+        gap (float): relative dilation. Defaults to 1e-9.
+
+    Returns:
+        tuple[int, Packing | None, str]: (n, the packing or None, "ok" or the reason it failed).
+    """
     n, L, rows = parse_npz(path)
     m = re.search(r'(?:^|[^A-Za-z0-9])n-?(\d+)', Path(path).name)
     if m and int(m.group(1)) != n:
@@ -270,5 +417,14 @@ def import_npz(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | None
 
 
 def run_npz(args) -> None:
-    """CLI: import-npz. Dry run unless --apply; only strict improvements are saved."""
+    """Run import-npz over n*.npz files; dry run unless --apply.
+
+    Args:
+        args (argparse.Namespace): input_dir (folder), recursive (bool, search sub-folders),
+            portfolio (folder), gap (float, relative dilation), apply (bool, save
+            improvements) and verbose (bool, also report puzzles that do not improve).
+
+    Returns:
+        None. Prints each improvement and a summary; with --apply saves strict improvements.
+    """
     _run(args, 'n*.npz', import_npz)

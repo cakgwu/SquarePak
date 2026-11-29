@@ -12,13 +12,31 @@ from squarepak.validation.checks import validate
 
 @dataclass(frozen=True)
 class Proposal:
+    """A candidate packing produced from a parent packing.
+
+    Attributes:
+        packing (Packing): the candidate.
+        parent_n (int): size of the packing it was derived from.
+        method (str): "removal" or "extension".
+    """
     packing: Packing
     parent_n: int
     method: str
 
 
 def symmetry(p: Packing, kind: str) -> Packing:
-    """Rigid reflections/quarter turns about the origin; preserve unit squares."""
+    """Apply a rigid reflection or quarter turn about the origin, then normalize.
+
+    Args:
+        p (Packing): the packing.
+        kind (str): "identity", "reflect-x", "reflect-y" or "rotate-90".
+
+    Returns:
+        Packing: the transformed packing (angles folded into [-45, 45) degrees).
+
+    Raises:
+        ValueError: for an unknown kind.
+    """
     if kind not in ('identity','reflect-x','reflect-y','rotate-90'):
         raise ValueError(kind)
     squares=[]
@@ -32,7 +50,15 @@ def symmetry(p: Packing, kind: str) -> Packing:
 
 
 def _extreme_indices(p: Packing, limit: int) -> list[int]:
-    """Prefer removing boundary squares, which can shrink the bounding box."""
+    """Squares closest to the bounding box edges (removing these can shrink the box).
+
+    Args:
+        p (Packing): the packing.
+        limit (int): how many to return (at least 1).
+
+    Returns:
+        list[int]: square indices, nearest the edge first (empty if p has <= 1 square).
+    """
     from squarepak.geometry.core import vertices
     if p.n <= 1: return []
     vv=[vertices(s) for s in p.squares]
@@ -45,7 +71,21 @@ def _extreme_indices(p: Packing, limit: int) -> list[int]:
 
 
 def removal(p: Packing, target_n: int, beam: int = 4, choices: int = 16) -> Packing:
-    """Beam search for a compact subset; no square is moved or resized."""
+    """Beam search for the best subset of target_n squares; no square is moved.
+
+    Args:
+        p (Packing): the parent packing.
+        target_n (int): squares to keep, 1 ... p.n.
+        beam (int): candidates kept per step, >= 1. Defaults to 4.
+        choices (int): edge squares tried per candidate, >= 1. Defaults to 16.
+
+    Returns:
+        Packing: the smallest-side subset found.
+
+    Raises:
+        ValueError: for invalid target_n, beam or choices.
+        RuntimeError: if no candidate remains (should not happen).
+    """
     if not 1 <= target_n <= p.n: raise ValueError('target_n must be 1..parent_n')
     if beam < 1 or choices < 1: raise ValueError('beam and choices must be positive')
     frontier=[p]
@@ -64,11 +104,23 @@ def removal(p: Packing, target_n: int, beam: int = 4, choices: int = 16) -> Pack
 
 
 def extend(p: Packing, target_n: int, anchor: str = 'bottom-left') -> Packing:
-    """Place original packing in an integer frame and add top/right unit strips.
+    """Place a packing in an integer frame and add squares along the top and right.
 
-    Frame side k=ceil(L-epsilon) avoids collisions with any parent square.
-    Each added square lies entirely outside [0,k]^2; the extension has at most
-    2*k+1 additional squares and never overlaps the original arrangement.
+    Frame side k = ceil(side - epsilon); added squares lie outside [0, k]^2, so they never
+    overlap the original. At most 2k + 1 squares can be added.
+
+    Args:
+        p (Packing): the parent packing.
+        target_n (int): size of the result, >= p.n.
+        anchor (str): corner the parent sits in: "bottom-left", "top-right", "top-left" or
+            "bottom-right". Defaults to "bottom-left".
+
+    Returns:
+        Packing: the validated extension.
+
+    Raises:
+        ValueError: for an unknown anchor, target_n < p.n, or more squares than fit.
+        RuntimeError: if the result fails validation.
     """
     if anchor not in ('bottom-left','top-right','top-left','bottom-right'):
         raise ValueError(anchor)
@@ -95,7 +147,23 @@ def extend(p: Packing, target_n: int, anchor: str = 'bottom-left') -> Packing:
 def proposals(seeds: dict[int,Packing], start_n: int, end_n: int,
               remove_depth: int = 3, extend_depth: int = 0,
               beam: int = 4, choices: int = 16):
-    """Generate only near-neighbor candidates; no recursive exponential growth."""
+    """Generate removal (and optionally extension) candidates from every seed packing.
+
+    Args:
+        seeds (dict[int, Packing]): parent packings by n.
+        start_n (int): smallest target n.
+        end_n (int): largest target n, <= 1000.
+        remove_depth (int): try parent_n - 1 ... parent_n - remove_depth, >= 0. Defaults to 3.
+        extend_depth (int): try parent_n + 1 ... parent_n + extend_depth, >= 0. Defaults to 0.
+        beam (int): beam width for removal. Defaults to 4.
+        choices (int): edge squares tried per removal step. Defaults to 16.
+
+    Yields:
+        Proposal: each candidate (not compared with the portfolio).
+
+    Raises:
+        ValueError: for an invalid range or negative depths.
+    """
     if not 1<=start_n<=end_n<=1000: raise ValueError('Invalid target range')
     if remove_depth<0 or extend_depth<0: raise ValueError('Depths must be nonnegative')
     for parent_n, parent in sorted(seeds.items()):

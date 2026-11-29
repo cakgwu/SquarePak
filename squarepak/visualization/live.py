@@ -16,6 +16,14 @@ H = 0.5
 
 
 def _corners(a: np.ndarray) -> np.ndarray:
+    """Corner points of many unit squares at once.
+
+    Args:
+        a (numpy.ndarray): (k, 3) array of x, y, angle (radians).
+
+    Returns:
+        numpy.ndarray: (k, 4, 2) corners.
+    """
     c, s = np.cos(a[:, 2]), np.sin(a[:, 2])
     d = np.array([(-H, -H), (H, -H), (H, H), (-H, H)])
     xs = a[:, None, 0] + d[None, :, 0] * c[:, None] - d[None, :, 1] * s[:, None]
@@ -24,10 +32,29 @@ def _corners(a: np.ndarray) -> np.ndarray:
 
 
 class LiveView:
+    """Two-panel picture of a search: best packing so far (left) and the current trial (right).
+
+    Shows a window (show=True) and/or saves numbered PNG frames to save_dir.
+
+    Attributes:
+        every (int): draw every this many rounds (improvements are always drawn).
+        save_dir (str | None): folder for PNG frames, or None.
+        frame (int): number of the next frame file.
+        show (bool): whether a window is shown.
+    """
     def __init__(self, every: int = 1, save_dir: str | None = None, title: str = 'SquarePak search-basin',
                  show: bool = True):
-        """show=False (V2.21.1): no window at all, frames are only drawn off-screen and saved to save_dir,
-        so it works on a machine with no display and does not slow the search with window updates."""
+        """Create the figure.
+
+        With show=False (V2.21.1) no window is opened: frames are drawn off-screen and only
+        saved to save_dir, so it works without a display and does not slow the search.
+
+        Args:
+            every (int): draw every this many rounds, >= 1. Defaults to 1.
+            save_dir (str | None): folder for PNG frames, or None. Defaults to None.
+            title (str): window title. Defaults to "SquarePak search-basin".
+            show (bool): open a window. Defaults to True.
+        """
         from matplotlib.collections import PolyCollection
         from matplotlib.patches import Rectangle
         self.PC, self.Rect, self.show = PolyCollection, Rectangle, show
@@ -48,10 +75,31 @@ class LiveView:
         self.history: list[float] = []
 
     def set_save_dir(self, path) -> None:
-        """Save the following frames in this folder, numbered from 0 again."""
+        """Save the following frames in this folder, numbered from 0 again.
+
+        Args:
+            path (str | Path | None): the folder, or None to stop saving.
+
+        Returns:
+            None.
+        """
         self.save_dir, self.frame = (str(path) if path else None), 0
 
     def _panel(self, ax, a, L, title, colour_overlap, highlight=None):
+        """Draw one packing into one panel, with its enclosing square.
+
+        Args:
+            ax (matplotlib.axes.Axes): the panel.
+            a (numpy.ndarray): (n, 3) array of x, y, angle.
+            L (float): box side to draw (and to measure overlaps against).
+            title (str): panel title.
+            colour_overlap (bool): shade squares by overlap depth (red) and add a count to the title.
+            highlight (Iterable[int] | None): square indices to draw in a highlight colour.
+                Defaults to None.
+
+        Returns:
+            None.
+        """
         ax.clear()
         a = np.asarray(a, float)
         polys = _corners(a)
@@ -80,6 +128,27 @@ class LiveView:
 
     def update(self, n, rnd, best_a, best_L, trial_a, L_try, move, delta, improved=False, note=None,
                highlight=None, left_title=None, heading=None, force=False):
+        """Redraw both panels for one search round (skipped unless due, improved or forced).
+
+        Args:
+            n (int): puzzle size.
+            rnd (int): round or generation number.
+            best_a (numpy.ndarray): best packing so far, (n, 3).
+            best_L (float): its side.
+            trial_a (numpy.ndarray | None): current trial packing, or None to leave the right panel.
+            L_try (float): box side of the trial.
+            move (str): description of the move being tried.
+            delta (str): how far below the best side the trial box is, as text.
+            improved (bool): this round improved the best (always drawn). Defaults to False.
+            note (str | None): right panel title instead of the default. Defaults to None.
+            highlight (Iterable[int] | None): squares to highlight in the trial. Defaults to None.
+            left_title (str | None): left panel title instead of the default. Defaults to None.
+            heading (str | None): figure heading instead of the default. Defaults to None.
+            force (bool): draw even if the round is not due. Defaults to False.
+
+        Returns:
+            None. Saves a frame to save_dir if set.
+        """
         if rnd % self.every and not improved and not force:
             return
         b = np.asarray(best_a, float).copy()
@@ -105,6 +174,11 @@ class LiveView:
             self.frame += 1
 
     def hold(self):
+        """Keep the window open until the user closes it (no-op when show is False).
+
+        Returns:
+            None.
+        """
         if not self.show:
             return
         self.plt.ioff()

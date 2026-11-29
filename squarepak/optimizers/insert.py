@@ -51,7 +51,14 @@ QUARTER = math.pi / 4
 # --------------------------------------------------------------------------- bounds and targets
 
 def karakus_bound(n: int) -> float:
-    """Lower bound on s(n) for non-square n >= 8 (Karakus 2026); sqrt(n) otherwise."""
+    """Lower bound on the side s(n) for non-square n >= 8 (Karakus 2026): 1/2 + sqrt(n - floor(sqrt(n)) + 1/4).
+
+    Args:
+        n (int): puzzle size.
+
+    Returns:
+        float: the bound; sqrt(n) for perfect squares and n < 8.
+    """
     r = math.isqrt(n)
     if r * r == n or n < 8:
         return math.sqrt(n)
@@ -59,11 +66,28 @@ def karakus_bound(n: int) -> float:
 
 
 def side_of(port, n: int) -> float:
+    """Saved side of puzzle n, or the grid side if the portfolio has none.
+
+    Args:
+        port (dict[int, Packing]): portfolio by n.
+        n (int): puzzle size.
+
+    Returns:
+        float: the side.
+    """
     return enclosing_side(port[n]) if n in port else float(math.ceil(math.sqrt(n)))
 
 
 def frontier(port, m: int) -> int:
-    """Largest n in the band of side m whose saved side is below m (or (m-1)^2)."""
+    """Largest n in the band of side m (n from (m-1)^2 to m^2 - 1) whose saved side is below m.
+
+    Args:
+        port (dict[int, Packing]): portfolio by n.
+        m (int): band (whole-number side).
+
+    Returns:
+        int: that n, or (m-1)^2 if none in the band is below m.
+    """
     lo, hi = (m - 1) ** 2, m * m - 1
     best = lo
     for n in range(lo + 1, hi + 1):
@@ -73,7 +97,17 @@ def frontier(port, m: int) -> int:
 
 
 def band_rows(port, bands, gap: float):
-    """One row per band: frontier, parent side, next n and its room under the Karakus bound."""
+    """One row per band: frontier, parent side, next n, its target side and its room under the Karakus bound.
+
+    Args:
+        port (dict[int, Packing]): portfolio by n.
+        bands (Iterable[int]): bands m.
+        gap (float): the target side is the next n's current side minus this.
+
+    Returns:
+        list[dict]: keys m, frontier, parent_side, n, current, target, room (target minus the
+            Karakus bound) and free (target^2 - n); bands with nothing left are skipped.
+    """
     rows = []
     for m in bands:
         N = frontier(port, m)
@@ -89,6 +123,14 @@ def band_rows(port, bands, gap: float):
 
 
 def print_bands(rows) -> None:
+    """Print the band table of search-insert --list.
+
+    Args:
+        rows (list[dict]): output of band_rows.
+
+    Returns:
+        None.
+    """
     print(' band m | frontier N | parent side   | next n | target side   | room (Karakus) | free area')
     for r in rows:
         print(f'   {r["m"]:4d} | {r["frontier"]:10d} | {r["parent_side"]:13.9f} | {r["n"]:6d} | '
@@ -96,6 +138,14 @@ def print_bands(rows) -> None:
 
 
 def parse_bands(text: str) -> list[int]:
+    """Parse a list of numbers with ranges: "24", "24,27" or "25-31" (and mixtures).
+
+    Args:
+        text (str): the list text.
+
+    Returns:
+        list[int]: the numbers in order given (ranges expanded).
+    """
     out = []
     for part in str(text).split(','):
         part = part.strip()
@@ -112,7 +162,17 @@ def parse_bands(text: str) -> list[int]:
 # --------------------------------------------------------------------------- building trial copies
 
 def empty_spots(a: np.ndarray, L: float, count: int, res: float = 0.1) -> list[tuple[np.ndarray, float]]:
-    """The `count` emptiest points of the [0, L]^2 box (far from every centre), at least 1 apart."""
+    """The emptiest points of the [0, L]^2 box (far from every centre), at least 1 apart.
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        L (float): box side.
+        count (int): how many points.
+        res (float): grid resolution. Defaults to 0.1.
+
+    Returns:
+        list[tuple[numpy.ndarray, float]]: (point, distance to the nearest centre), emptiest first.
+    """
     g = np.arange(0.5, L - 0.5 + 1e-9, res)
     if len(g) == 0:
         g = np.array([L / 2])
@@ -130,7 +190,16 @@ def empty_spots(a: np.ndarray, L: float, count: int, res: float = 0.1) -> list[t
 
 
 def _placed(parent: np.ndarray, L: float, mode: str) -> np.ndarray:
-    """The parent inside an L box: spread evenly (scaled about the centre) or left in its corner."""
+    """The parent inside an L box: spread evenly (scaled about the centre) or left in its corner.
+
+    Args:
+        parent (numpy.ndarray): (n, 3) packing.
+        L (float): box side.
+        mode (str): "spread" or anything else (corner).
+
+    Returns:
+        numpy.ndarray: the placed copy.
+    """
     if mode == 'spread':
         return _fit_into(parent, L)
     b = parent.copy()
@@ -145,9 +214,22 @@ def make_insert_batch(parent: np.ndarray, L: float, B: int, rng, shake_radius=(1
                       spread_share: float = 0.6) -> tuple[np.ndarray, list[str]]:
     """B copies of parent + 1 square at side L. The new square is always the last row.
 
-    spread_share: share of copies with the parent spread over the box (the rest stay in a corner);
-    shake_share: share of copies whose squares within shake_radius (min, max) of the new square are
-    moved by normal noise of size shake_strength (positions and angles)."""
+    Args:
+        parent (numpy.ndarray): (n - 1, 3) parent packing.
+        L (float): box side.
+        B (int): number of copies.
+        rng (numpy.random.Generator): random source.
+        shake_radius (tuple[float, float]): (min, max) radius of the local shake around the
+            new square. Defaults to (1.5, 3.5).
+        shake_strength (float): standard deviation of the shake (positions and angles).
+            Defaults to 0.08.
+        shake_share (float): share of copies that get the shake. Defaults to 0.5.
+        spread_share (float): share of copies with the parent spread over the box (the rest
+            stay in a corner). Defaults to 0.6.
+
+    Returns:
+        tuple[numpy.ndarray, list[str]]: ((B, n, 3) copies, a description per copy).
+    """
     n1 = len(parent) + 1
     bases = {m: _placed(parent, L, m) for m in ('spread', 'corner')}
     spots = {m: empty_spots(bases[m], L, max(8, B // 2)) for m in bases}
@@ -187,8 +269,15 @@ def make_insert_batch(parent: np.ndarray, L: float, B: int, rng, shake_radius=(1
 # --------------------------------------------------------------------------- CPU relax (worker processes)
 
 def cpu_relax_worker(args):
-    """The same relax as the GPU one (Adam, cosine learning rate, penalty energy) on one copy,
-    in float64 on a CPU worker. args = (array, L, h0, steps[, lr0, lr_min, refresh])."""
+    """The GPU relax (Adam, cosine learning rate, penalty energy) on one copy, in float64 on a CPU worker.
+
+    Args:
+        args (tuple): (array (n, 3), L: float box side, h0: float half side, steps: int[,
+            lr0: float = 0.02[, lr_min: float = 2e-5[, refresh: int = 250]]]).
+
+    Returns:
+        tuple[numpy.ndarray, float]: (relaxed (n, 3) array, final energy).
+    """
     a, L, h0, steps = args[:4]
     lr0, lr_min, refresh = (tuple(args[4:7]) + (0.02, 2e-5, 250)[len(args[4:7]):])
     a = np.asarray(a, float)
@@ -218,9 +307,26 @@ def cpu_relax_worker(args):
 
 
 def staged_relax(relaxer, Zs, L_t, h0, steps, lr0, lr_min, loosen=0.0, **kw):
-    """V2.25 loosen-then-squeeze (Chris Deotte's L-cut notebook): with loosen > 0, relax first in a box
-    `loosen` larger (overlaps from a cut or a removed square slide past each other instead of jamming),
-    then at L_t + loosen / 5, then at the target L_t. Same result shape as relaxer.relax."""
+    """Relax with optional loosen-then-squeeze (V2.25, after Chris Deotte's L-cut notebook).
+
+    With loosen > 0, relax first in a box loosen larger (overlaps from a cut or a removed
+    square slide past each other instead of jamming), then at L_t + loosen / 5, then at the
+    target L_t; the steps are split 1/4, 1/4, 1/2.
+
+    Args:
+        relaxer (Relaxer | CpuRelaxer): the relaxer.
+        Zs (numpy.ndarray): (B, n, 3) copies.
+        L_t (float | numpy.ndarray): target side (one, or one per copy).
+        h0 (float): half side of the squares.
+        steps (int): total Adam steps.
+        lr0 (float): starting learning rate.
+        lr_min (float): final learning rate.
+        loosen (float): extra box size of the first stage; 0 = a plain relax. Defaults to 0.0.
+        **kw: passed to the final relaxer.relax call (callback, every).
+
+    Returns:
+        tuple[numpy.ndarray, numpy.ndarray]: as relaxer.relax: (copies, energy per copy).
+    """
     if not loosen or loosen <= 0:
         return relaxer.relax(Zs, L_t, h0, steps=steps, lr0=lr0, lr_min=lr_min, **kw)
     s1 = max(1, steps // 4)
@@ -231,39 +337,96 @@ def staged_relax(relaxer, Zs, L_t, h0, steps, lr0, lr_min, loosen=0.0, **kw):
 # --------------------------------------------------------------------------- worker pool with time limits (V2.20.8)
 
 class Workers:
-    """The CPU worker pool, replaceable: a job that runs past its time limit (a hung HiGHS LP does not
-    stop by itself) is stopped by killing the workers and starting fresh ones."""
+    """The CPU worker pool, replaceable: a job that runs past its time limit (a hung HiGHS LP does not stop by itself) is stopped by killing the workers and starting fresh ones.
+
+    Use as a context manager: ``with Workers(15) as pool: ...``.
+
+    Attributes:
+        k (int): number of worker processes.
+        pool (ProcessPoolExecutor): the current pool.
+        resets (int): how many times the pool was restarted.
+    """
 
     def __init__(self, k: int):
+        """Start the pool.
+
+        Args:
+            k (int): number of worker processes (at least 1).
+        """
         self.k = max(1, int(k))
         self.pool = ProcessPoolExecutor(max_workers=self.k)
         self.resets = 0
 
     def submit(self, fn, arg):
+        """Submit one job.
+
+        Args:
+            fn (Callable): a picklable function.
+            arg: its single argument.
+
+        Returns:
+            concurrent.futures.Future: the job's future.
+        """
         return self.pool.submit(fn, arg)
 
     def reset(self):
+        """Kill all workers and start a fresh pool.
+
+        Returns:
+            None.
+        """
         from squarepak.optimizers.polish_run import _kill
         _kill(self.pool)
         self.pool = ProcessPoolExecutor(max_workers=self.k)
         self.resets += 1
 
     def close(self):
+        """Kill all workers.
+
+        Returns:
+            None.
+        """
         from squarepak.optimizers.polish_run import _kill
         _kill(self.pool)
 
     def __enter__(self):
+        """Enter the context.
+
+        Returns:
+            Workers: self.
+        """
         return self
 
     def __exit__(self, *exc):
+        """Close the pool on leaving the context.
+
+        Args:
+            *exc: exception details (ignored).
+
+        Returns:
+            bool: False (exceptions are not suppressed).
+        """
         self.close()
         return False
 
 
 def gather(workers: Workers, futs, limit: float | None, log, label: str):
-    """Results of futs in order; None for a job that failed, was stopped, or ran past `limit` seconds
-    (counted from when its result is awaited). If any job ran over, the workers are restarted once
-    and the rest of that batch is dropped. Returns (results, stopped)."""
+    """Collect job results in order, with a time limit per job.
+
+    A job that failed, was stopped, or ran past limit seconds (counted from when its result
+    is awaited) gives None. If any job ran over, the workers are restarted once and the rest
+    of that batch is dropped.
+
+    Args:
+        workers (Workers): the pool.
+        futs (list[Future]): the submitted jobs.
+        limit (float | None): seconds per job, or None for no limit.
+        log (Callable[[str], None]): output function for the restart message.
+        label (str): what the jobs are, for the message.
+
+    Returns:
+        tuple[list, bool]: (results, True if the workers were restarted).
+    """
     out, stopped = [], False
     for f in futs:
         if stopped:
@@ -289,12 +452,21 @@ def gather(workers: Workers, futs, limit: float | None, log, label: str):
 # --------------------------------------------------------------------------- LP finish (V2.20.2)
 
 def lp_finish_worker(args):
-    """Fixed-angle LP (as in polish-angles) on a nearly fitting copy: with every angle fixed and one
-    separating axis per nearby pair, the smallest side over all centre positions is a linear program,
-    so a leftover overlap of 1e-5 is removed exactly instead of by a slowly converging penalty.
-    args = (array, cap). Returns (array or None, side, full array or None): the first array only if
-    the LP side is below cap; the side (inf if the LP failed) and the LP's arrangement are returned
-    either way, so the log can show how close it came and the near-miss can be kept (V2.20.5)."""
+    """Fixed-angle LP finish (as in polish-angles) on a nearly fitting copy.
+
+    With every angle fixed and one separating axis per nearby pair, the smallest side over
+    all centre positions is a linear program, so a leftover overlap of 1e-5 is removed
+    exactly instead of by a slowly converging penalty.
+
+    Args:
+        args (tuple): (array (n, 3), cap: float, accept only sides below this).
+
+    Returns:
+        tuple[numpy.ndarray | None, float, numpy.ndarray | None]: (the LP arrangement if its
+            side is below cap, else None; the LP side, inf if the LP failed; the LP
+            arrangement either way, or None), so the log can show how close it came and the
+            near-miss can be kept (V2.20.5).
+    """
     a, cap = args
     if os.environ.get('SQUAREPAK_TEST_INSERT_HANG') == '1':     # test hook: simulate a hung LP
         time.sleep(10 ** 6)
@@ -312,10 +484,20 @@ def lp_finish_worker(args):
 
 
 def lp_turn_worker(args):
-    """LP finish with angle turns (V2.20.4): polish-angles' polish() on one near-fit copy, i.e. the
-    translation LP, then turning whole angle classes and then single tilted squares by 2e-3 ... 2e-5 rad,
-    keeping any turn that lowers the LP side. args = (array, cap, seconds, seed).
-    Returns (array or None, side, full array or None) as lp_finish_worker does."""
+    """LP finish with angle turns (V2.20.4): polish-angles' polish() on one near-fit copy.
+
+    The translation LP, then turning whole angle classes and then single tilted squares by
+    2e-3 ... 2e-5 rad, keeping any turn that lowers the LP side.
+
+    Args:
+        args (tuple): (array (n, 3), cap: float, seconds: float, seed: int).
+
+    Returns:
+        tuple[numpy.ndarray | None, float, numpy.ndarray | None]: (the LP arrangement if its
+            side is below cap, else None; the LP side, inf if the LP failed; the LP
+            arrangement either way, or None), so the log can show how close it came and the
+            near-miss can be kept (V2.20.5).
+    """
     a, cap, seconds, seed = args
     from squarepak.optimizers.lp_polish import polish
     a = np.asarray(a, float)
@@ -330,6 +512,14 @@ def lp_turn_worker(args):
 
 
 def _origin(b: np.ndarray) -> np.ndarray:
+    """Shift an array packing in place so its bounding box starts at (0, 0).
+
+    Args:
+        b (numpy.ndarray): (n, 3) packing (modified).
+
+    Returns:
+        numpy.ndarray: b.
+    """
     xmin, ymin, _, _ = _bbox(b)
     b[:, 0] -= xmin
     b[:, 1] -= ymin
@@ -339,11 +529,29 @@ def _origin(b: np.ndarray) -> np.ndarray:
 # --------------------------------------------------------------------------- near-misses (V2.20.5)
 
 def near_path(folder: str, n: int) -> Path:
+    """File of the saved near-miss for n.
+
+    Args:
+        folder (str): near-miss folder.
+        n (int): puzzle size.
+
+    Returns:
+        Path: <folder>/n<n>.npz.
+    """
     return Path(folder) / f'n{n}.npz'
 
 
 def load_near(folder: str | None, n: int):
-    """The saved near-miss for n: (array, LP side) or None."""
+    """The saved near-miss for n.
+
+    Args:
+        folder (str | None): near-miss folder (None: no near-misses).
+        n (int): puzzle size.
+
+    Returns:
+        tuple[numpy.ndarray, float] | None: ((n, 3) arrangement, its LP side), or None if
+            missing, unreadable or of the wrong size.
+    """
     if not folder:
         return None
     f = near_path(folder, n)
@@ -361,12 +569,25 @@ def load_near(folder: str | None, n: int):
 
 def save_near(folder: str, n: int, a: np.ndarray, side: float, current: float, note: str = '',
               log=print) -> None:
-    """Keep the closest arrangement found so far for n (all n squares, LP side just above the current
-    side) in n<n>.npz, then rebuild the table near_miss.csv from every n*.npz in the folder.
+    """Keep the closest arrangement found so far for n, then rebuild near_miss.csv.
 
-    The .npz files hold everything the table shows, so if the table is locked (open in Excel) the
-    rebuild is skipped with a warning and nothing is lost: the next successful write, or
-    `search-insert --near-table`, rebuilds it in full (V2.20.6)."""
+    Saves n<n>.npz (all n squares, LP side just above the current side). The .npz files hold
+    everything the table shows, so if the table is locked (open in Excel) the rebuild is
+    skipped with a warning and nothing is lost: the next successful write, or
+    `search-insert --near-table`, rebuilds it in full (V2.20.6).
+
+    Args:
+        folder (str): near-miss folder (created if missing).
+        n (int): puzzle size.
+        a (numpy.ndarray): (n, 3) arrangement.
+        side (float): its LP side.
+        current (float): your side when it was found.
+        note (str): how it was found. Defaults to "".
+        log (Callable[[str], None]): output function. Defaults to print.
+
+    Returns:
+        None.
+    """
     d = Path(folder)
     d.mkdir(parents=True, exist_ok=True)
     lines = line_block(a)
@@ -381,8 +602,18 @@ NEAR_FIELDS = ['n', 'near_side', 'current_side', 'above_current', 'side_when_fou
 
 
 def near_rows(folder: str, current: dict | None = None) -> list[dict]:
-    """One row per saved near-miss. current: {n: side} to compare against now (V2.20.10: the
-    portfolio or a submission file); otherwise the side saved when the near-miss was found."""
+    """One row per saved near-miss.
+
+    Args:
+        folder (str): near-miss folder.
+        current (dict[int, float] | None): {n: side} to compare against now (V2.20.10: the
+            portfolio or a submission file); otherwise the side saved when the near-miss was
+            found. Defaults to None.
+
+    Returns:
+        list[dict]: keys n, near_side, current_side, above_current, side_when_found,
+            upright_line, updated and note (unreadable files skipped).
+    """
     rows = []
     for f in sorted(Path(folder).glob('n*.npz'), key=lambda f: int(f.stem[1:]) if f.stem[1:].isdigit() else 0):
         if not f.stem[1:].isdigit():
@@ -410,7 +641,16 @@ _warned_locked = set()
 
 
 def write_near_table(folder: str, log=print, current: dict | None = None) -> bool:
-    """Write near_miss.csv from the .npz files; False (with one warning) if the file is locked."""
+    """Write near_miss.csv from the .npz files (via a temporary file).
+
+    Args:
+        folder (str): near-miss folder (nothing is written if it does not exist).
+        log (Callable[[str], None]): output function. Defaults to print.
+        current (dict[int, float] | None): sides to compare against (see near_rows). Defaults to None.
+
+    Returns:
+        bool: True if written; False (with one warning per folder) if the file is locked.
+    """
     table = Path(folder) / 'near_miss.csv'
     if not Path(folder).is_dir():
         return True                                  # nothing saved yet: no table to write
@@ -444,8 +684,17 @@ def write_near_table(folder: str, log=print, current: dict | None = None) -> boo
 def line_block(a: np.ndarray, tol_deg: float = 1e-3):
     """Largest number of upright squares crossed by one horizontal or vertical line.
 
-    Upright squares crossed by the same horizontal line cannot overlap, so their widths add up: k of them
-    force a side of at least k whatever the other squares do. Returns (direction, k, line position)."""
+    Upright squares crossed by the same horizontal line cannot overlap, so their widths add
+    up: k of them force a side of at least k whatever the other squares do.
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        tol_deg (float): squares within this many degrees of upright count as upright.
+            Defaults to 1e-3.
+
+    Returns:
+        tuple[str, int, float]: (direction "horizontal" or "vertical", k, line position).
+    """
     a = np.asarray(a, float)
     up = np.abs((np.degrees(a[:, 2]) + 45) % 90 - 45) < tol_deg
     best = ('', 0, 0.0)
@@ -464,8 +713,18 @@ def line_block(a: np.ndarray, tol_deg: float = 1e-3):
 
 
 def near_batch(near: np.ndarray, L: float, B: int, rng, jitter: float) -> tuple[np.ndarray, list[str]]:
-    """B copies of the saved near-miss, scaled into the L box (tiny overlaps) and jittered; half of them
-    also get a local shake around a random point."""
+    """B copies of the saved near-miss, scaled into the L box (tiny overlaps) and jittered; half also get a local shake around a random point.
+
+    Args:
+        near (numpy.ndarray): (n, 3) near-miss.
+        L (float): box side.
+        B (int): number of copies.
+        rng (numpy.random.Generator): random source.
+        jitter (float): standard deviation of the jitter.
+
+    Returns:
+        tuple[numpy.ndarray, list[str]]: ((B, n, 3) copies, a description per copy).
+    """
     base = _fit_into(near, L)
     Zs = np.repeat(base[None], B, axis=0)
     names = []
@@ -490,6 +749,15 @@ def near_batch(near: np.ndarray, L: float, B: int, rng, jitter: float) -> tuple[
 # --------------------------------------------------------------------------- tunable settings (V2.20.1)
 
 def batch_opts(args) -> dict:
+    """make_insert_batch options from the command line, with defaults.
+
+    Args:
+        args (argparse.Namespace): may hold shake_radius ("min,max"), shake_strength,
+            shake_share and spread_share.
+
+    Returns:
+        dict: keyword arguments for make_insert_batch.
+    """
     r = str(getattr(args, 'shake_radius', None) or '1.5,3.5').split(',')
     lo, hi = float(r[0]), float(r[-1])
     return dict(shake_radius=(min(lo, hi), max(lo, hi)),
@@ -499,16 +767,41 @@ def batch_opts(args) -> dict:
 
 
 def lr_start(args) -> float:
+    """Starting learning rate from --lr-start (default 0.02).
+
+    Args:
+        args (argparse.Namespace): the options.
+
+    Returns:
+        float: the rate.
+    """
     return float(getattr(args, 'lr_start', None) or 0.02)
 
 
 def lr_end(args) -> float:
+    """Final learning rate from --lr-end (default 2e-5).
+
+    Args:
+        args (argparse.Namespace): the options.
+
+    Returns:
+        float: the rate.
+    """
     return float(getattr(args, 'lr_end', None) or 2e-5)
 
 
 # --------------------------------------------------------------------------- one target
 
 def _valid(sol: np.ndarray, source: str):
+    """Validate an (n, 3) array strictly.
+
+    Args:
+        sol (numpy.ndarray): the arrangement.
+        source (str): provenance label.
+
+    Returns:
+        tuple[Packing | None, float]: (packing, side) if valid, else (None, inf).
+    """
     p = from_arrays(sol, source)
     v = validate(p, tolerance=0.0)
     return (p, v.side) if v.valid else (None, math.inf)
@@ -518,8 +811,30 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
                viewer=None, header: str = '', accept_below: float | None = None):
     """Search for a packing of n = len(parent) + 1 squares at side L_t within --minutes.
 
-    A copy counts as a fit if its exact side is below accept_below (the current side of n; L_t + 1e-12
-    if not given). Returns (packing, side, move, rounds) or (None, inf, '', rounds)."""
+    Each round builds copies (the parent plus one square, or the saved near-miss), relaxes
+    them, polishes the best and finishes them with the exact LP (optionally with angle
+    turns). A copy counts as a fit if its exact side is below accept_below.
+
+    Args:
+        n (int): puzzle size.
+        parent (numpy.ndarray): (n - 1, 3) parent packing.
+        L_t (float): target side.
+        args (argparse.Namespace): minutes, batch, steps, polish, lp_finish, lp_turn,
+            lp_turn_seconds, lp_turn_within, near_dir, no_near, near_share, near_jitter,
+            job_limit, loosen, watch, watch_steps, frames_steps and log_every.
+        pool (Workers): CPU workers.
+        relaxer (Relaxer | None): GPU relaxer, or None for the CPU backend.
+        rng (numpy.random.Generator): random source.
+        log (Callable[[str], None]): output function. Defaults to print.
+        viewer (LiveView | None): live picture, or None. Defaults to None.
+        header (str): text put in front of the picture headings. Defaults to "".
+        accept_below (float | None): side to beat (the current side of n); L_t + 1e-12 if
+            not given. Defaults to None.
+
+    Returns:
+        tuple: (packing, side, move description, rounds, best LP side seen) for a fit, or
+            (None, inf, "", rounds, best LP side seen).
+    """
     cap = (L_t + 1e-12) if accept_below is None else accept_below - 1e-9
     lp_k = int(getattr(args, 'lp_finish', 0) or 0)
     best_lp = math.inf
@@ -540,6 +855,16 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
             f'({near[1] - cur_side:+.2e} from the current side); {near_share:.0%} of each batch built from it')
 
     def keep_near(arr, side, how):
+        """Save an arrangement as the near-miss for n if it is the closest so far (fits are saved as packings instead).
+
+        Args:
+            arr (numpy.ndarray | None): the LP arrangement.
+            side (float): its LP side.
+            how (str): how it was made.
+
+        Returns:
+            None.
+        """
         nonlocal near, stored
         if not near_dir or arr is None or not math.isfinite(side) or side < cap:
             return          # fits are saved as packings, not near-misses
@@ -564,6 +889,17 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
             cb = None
             if viewer is not None:
                 def cb(step, Z, E, _r=rounds):
+                    """Relax callback for --watch: draw the lowest-energy copy.
+
+                    Args:
+                        step (int): Adam step.
+                        Z (numpy.ndarray): (B, n, 3) current copies.
+                        E (numpy.ndarray): (B,) energies.
+                        _r (int): round number (bound when the callback is made).
+
+                    Returns:
+                        None.
+                    """
                     k = int(np.argmin(E))
                     viewer.update(n, _r, parent, parent_side, Z[k], L_t, names[k], 0.0, force=True,
                                   highlight=[n - 1], left_title=left_title,
@@ -670,6 +1006,23 @@ def try_insert(n: int, parent: np.ndarray, L_t: float, args, pool, relaxer, rng,
 # --------------------------------------------------------------------------- driver
 
 def run(args) -> None:
+    """Run search-insert: add one square at a time to grow each band, or work on given puzzles; dry run unless --apply.
+
+    With --near-table only rebuilds near_miss.csv; with --list only prints the band table.
+
+    Args:
+        args (argparse.Namespace): portfolio, bands, n, list, near_table, near_against,
+            near_dir, gap, max_adds, backend, precision, batch, steps, polish, minutes,
+            workers, seed, shake and spread options, lp options, watch, watch_steps,
+            watch_frames, frames, frames_steps, squeeze_seconds, loosen, log_every, output
+            and apply.
+
+    Returns:
+        None.
+
+    Raises:
+        SystemExit: after --near-table or --list, or if nothing was chosen.
+    """
     if getattr(args, 'near_table', False):
         folder = getattr(args, 'near_dir', None) or 'outputs/insert_near'
         against = getattr(args, 'near_against', None)

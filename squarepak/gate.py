@@ -26,6 +26,14 @@ from squarepak.certify import _load_metric, check
 
 
 def _job(args):
+    """Worker job: check one puzzle with the official metric (strings and float64).
+
+    Args:
+        args (tuple): (metric_path: str, n: int, rows: list[dict]).
+
+    Returns:
+        tuple[int, float, str]: (n, score term, reason; "ok" if both readings pass).
+    """
     metric_path, n, rows = args
     m = _load_metric(metric_path)
     sc, L, reason = check(m, n, rows)
@@ -33,6 +41,23 @@ def _job(args):
 
 
 def run(args) -> None:
+    """Run gate: the final GREEN/RED check of a submission CSV. Never submits.
+
+    Checks the header, consecutive ids, all puzzles 1 ... n_max with square_ids 0 ... n-1,
+    finite values, both readings of every puzzle with the official metric, and (with
+    --best) that the total is below your best.
+
+    Args:
+        args (argparse.Namespace): input (submission CSV), metric (official metric file),
+            best (float or None, your best score), out (output folder), workers (int) and
+            n_max (int, hidden, default 1000).
+
+    Returns:
+        None. Writes <out>/GREEN or <out>/RED and <out>/gate-report.txt.
+
+    Raises:
+        SystemExit: always at the end: code 0 for GREEN, 1 for RED.
+    """
     t0 = time.time()
     n_max = int(getattr(args, 'n_max', 1000) or 1000)
     problems: list[str] = []

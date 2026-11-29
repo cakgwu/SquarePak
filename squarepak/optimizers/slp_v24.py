@@ -17,6 +17,16 @@ from squarepak.validation.checks import validate
 
 @dataclass(frozen=True)
 class RefinementResult:
+    """Outcome of refine_slp.
+
+    Attributes:
+        packing (Packing): best packing found (the normalized start if none was better).
+        iterations (int): LP iterations run.
+        accepted (int): steps accepted by the exact check.
+        attempted (int): LP steps tried.
+        status (str): final state, e.g. "accepted", "stationary" or "rejected by exact geometry".
+        diagnostics (tuple[str, ...]): one line per iteration and step.
+    """
     packing: Packing
     iterations: int
     accepted: int
@@ -25,7 +35,16 @@ class RefinementResult:
     diagnostics: tuple[str, ...] = ()
 
 def _support(theta: float, phi: float) -> tuple[float,float]:
-    """Half-extent and derivative of a unit square along angle phi."""
+    """Half-extent of a unit square along direction phi, and its derivative with respect to the square's angle.
+
+    Args:
+        theta (float): the square's angle, radians.
+        phi (float): direction of the axis, radians.
+
+    Returns:
+        tuple[float, float]: (half-extent h, dh/dtheta). At multiples of 90 degrees the
+            subgradient 0 is used.
+    """
     t = theta - phi
     c, s = math.cos(t), math.sin(t)
     h = .5 * (abs(c) + abs(s))
@@ -37,6 +56,15 @@ def _support(theta: float, phi: float) -> tuple[float,float]:
     return h, dh
 
 def _nearby(squares, reach=2.6):
+    """Pairs of squares whose centres are closer than reach in both x and y (grid hashing).
+
+    Args:
+        squares (Sequence[Square]): the squares.
+        reach (float): neighbourhood size. Defaults to 2.6.
+
+    Yields:
+        tuple[int, int]: (i, j) with i < j.
+    """
     cells=defaultdict(list)
     for i,s in enumerate(squares):
         cells[(math.floor(s.x/reach),math.floor(s.y/reach))].append(i)
@@ -49,6 +77,20 @@ def _nearby(squares, reach=2.6):
                         yield i,j
 
 def _step(p: Packing, trust: float, angle_trust: float, clearance: float, allow_rotation: bool):
+    """Solve one linearized LP step: moves, turns and the side change, within trust regions.
+
+    Args:
+        p (Packing): current packing.
+        trust (float): largest move per square.
+        angle_trust (float): largest turn per square, radians (0 = no turns).
+        clearance (float): gap kept on contacting pairs.
+        allow_rotation (bool): let angles change.
+
+    Returns:
+        tuple[numpy.ndarray | None, int, str]: (step vector dx, dy, dtheta per square, then
+            dL and slack; or None), number of pairs constrained, and a status ("ok",
+            "stationary ...", "LP infeasible", "elastic slack=..." or "overlapping input pair").
+    """
     sq=p.squares; n=len(sq)
     side=validate(p,tolerance=0.).side
     # variables: delta-x, delta-y, delta-theta, delta-L, elastic slack
@@ -59,6 +101,15 @@ def _step(p: Packing, trust: float, angle_trust: float, clearance: float, allow_
     rr=[]; cc=[]; vv=[]; rhs=[]
     def add(items,b):
         # Shared nonnegative elastic slack guarantees an LP feasible start.
+        """Append one sparse LP row with the shared elastic slack: sum(coefficient x variable) - slack <= b.
+
+        Args:
+            items (Iterable[tuple[int, float]]): (variable index, coefficient) pairs.
+            b (float): right-hand side.
+
+        Returns:
+            None.
+        """
         items=list(items)+[(si,-1.)]
         k=len(rhs)
         for col,val in items:
@@ -106,6 +157,25 @@ def _step(p: Packing, trust: float, angle_trust: float, clearance: float, allow_
 def refine_slp(start: Packing, *, iterations: int=8, trust: float=.04,
                angle_trust: float=.01, clearance: float=1e-8,
                allow_rotation: bool=True) -> RefinementResult:
+    """Sequential LP refinement with optional rotation and strict acceptance of every step.
+
+    Each LP step is tried at full length and shorter (backtracking); a step is accepted only
+    if the exact geometry is valid and the side shrinks. The trust region halves on failure.
+
+    Args:
+        start (Packing): a strictly valid packing, 1 <= n <= 1000.
+        iterations (int): LP steps, >= 1. Defaults to 8.
+        trust (float): initial move trust region, > 0. Defaults to 0.04.
+        angle_trust (float): turn trust region, radians, >= 0. Defaults to 0.01.
+        clearance (float): gap kept on contacts, >= 0. Defaults to 1e-8.
+        allow_rotation (bool): let angles change. Defaults to True.
+
+    Returns:
+        RefinementResult: best packing, counters, status and diagnostics.
+
+    Raises:
+        ValueError: for n out of range, invalid settings, or an invalid start.
+    """
     if not 1<=start.n<=1000: raise ValueError('n must be 1..1000')
     if iterations<1 or trust<=0 or angle_trust<0 or clearance<0:
         raise ValueError('invalid SLP settings')

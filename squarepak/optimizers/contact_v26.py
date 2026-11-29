@@ -16,6 +16,16 @@ from squarepak.optimizers.contact_v25 import _axes, _gap, _graph, _cluster
 
 @dataclass(frozen=True)
 class FeasibleResult:
+    """Outcome of refine_feasible.
+
+    Attributes:
+        packing (Packing): best packing found.
+        attempted (int): local trials run.
+        accepted (int): trials that improved the side.
+        contacts (int): contact edges in the final contact graph.
+        status (str): "improved" or "no improvement".
+        diagnostics (tuple[str, ...]): log lines.
+    """
     packing: Packing
     attempted: int
     accepted: int
@@ -24,15 +34,50 @@ class FeasibleResult:
     diagnostics: tuple[str, ...]
 
 def _support(s, axis):
+    """Half-extent of a square along an axis.
+
+    Args:
+        s (Square): the square.
+        axis (tuple[float, float]): unit vector.
+
+    Returns:
+        float: the half-extent.
+    """
     ux,uy=axis;c=math.cos(s.angle);t=math.sin(s.angle)
     return .5*(abs(ux*c+uy*t)+abs(-ux*t+uy*c))
 
 def _signed_pair(a,b):
+    """Best separating axis of a pair, oriented from a towards b.
+
+    Args:
+        a (Square): first square.
+        b (Square): second square.
+
+    Returns:
+        tuple[float, float]: the signed unit axis.
+    """
     axis=max(_axes(a,b),key=lambda ax:_gap(a,b,ax))
     sign=1. if (b.x-a.x)*axis[0]+(b.y-a.y)*axis[1]>=0 else -1.
     return (axis[0]*sign,axis[1]*sign)
 
 def _trial(start, indices, trust, angle_trust, rotate, maxiter, margin, seed):
+    """Move (and optionally turn) one cluster with SLSQP; keep the result only if it validates and is smaller.
+
+    Pairs keep a fixed signed separating axis. Steps are accepted with backtracking.
+
+    Args:
+        start (Packing): current packing.
+        indices (Iterable[int]): squares allowed to move.
+        trust (float): largest move per square.
+        angle_trust (float): largest turn per square, radians.
+        rotate (bool): let angles change.
+        maxiter (int): SLSQP iterations.
+        margin (float): gap required by the acceptance check.
+        seed (int): random seed for this trial.
+
+    Returns:
+        tuple[Packing | None, str]: (the improved, validated packing or None, a status message).
+    """
     sq=start.squares;n=len(sq);indices=list(indices);lookup={j:k for k,j in enumerate(indices)}
     xmin,ymin,_,_=bounds(start);old=enclosing_side(start)
     x0=np.array([v for j in indices for v in (sq[j].x,sq[j].y,sq[j].angle)]+[old],float)
@@ -42,6 +87,15 @@ def _trial(start, indices, trust, angle_trust, rotate, maxiter, margin, seed):
             (s.angle-angle_trust,s.angle+angle_trust) if rotate else (s.angle,s.angle)])
     box.append((max(math.sqrt(n),old-trust),old))
     def get(z,j):
+        """Square j, taken from the variable vector if it is in the cluster, else unchanged.
+
+        Args:
+            z (numpy.ndarray): cluster variables then side.
+            j (int): square index.
+
+        Returns:
+            Square: the square.
+        """
         if j not in lookup:return sq[j]
         k=3*lookup[j];return Square(float(z[k]),float(z[k+1]),float(z[k+2]))
     pairs=[]
@@ -54,6 +108,14 @@ def _trial(start, indices, trust, angle_trust, rotate, maxiter, margin, seed):
     # Do not impose a positive margin on exact contacts: that would make the
     # original point infeasible. Margin is reserved for the SAT acceptance test.
     def constraints(z):
+        """SLSQP constraints (>= 0): cluster squares inside the box, pairs separated along their axis.
+
+        Args:
+            z (numpy.ndarray): cluster variables then side.
+
+        Returns:
+            numpy.ndarray: constraint values.
+        """
         L=z[-1];out=[]
         for j in indices:
             s=get(z,j);h=.5*(abs(math.cos(s.angle))+abs(math.sin(s.angle)))
@@ -65,6 +127,14 @@ def _trial(start, indices, trust, angle_trust, rotate, maxiter, margin, seed):
     # A smooth quadratic regularizer discourages gratuitous large movements.
     # Shrinking the frame remains the dominant objective.
     def objective(z):
+        """SLSQP objective: side plus a small penalty (0.001) for moving away from the start.
+
+        Args:
+            z (numpy.ndarray): cluster variables then side.
+
+        Returns:
+            float: the objective value.
+        """
         delta=z[:-1]-x0[:-1]
         return z[-1]+.001*np.dot(delta,delta)
     result=minimize(objective,x0,method='SLSQP',bounds=box,
@@ -86,6 +156,28 @@ def _trial(start, indices, trust, angle_trust, rotate, maxiter, margin, seed):
 
 def refine_feasible(start: Packing, *, groups=12,group_size=8,restarts=2,
     trust=.12,angle_trust=.025,rotate=True,maxiter=80,seed=26,margin=1e-10):
+    """Feasibility-first local search over clusters of touching squares (successor of refine_contact).
+
+    Restarts use a shrinking trust region (x 0.55 each). Improvements must pass the exact check.
+
+    Args:
+        start (Packing): a valid packing.
+        groups (int): clusters tried. Defaults to 12.
+        group_size (int): squares per cluster. Defaults to 8.
+        restarts (int): trials per cluster. Defaults to 2.
+        trust (float): initial largest move per square. Defaults to 0.12.
+        angle_trust (float): initial largest turn, radians. Defaults to 0.025.
+        rotate (bool): let angles change. Defaults to True.
+        maxiter (int): SLSQP iterations per trial. Defaults to 80.
+        seed (int): random seed. Defaults to 26.
+        margin (float): gap required by the acceptance check, >= 0. Defaults to 1e-10.
+
+    Returns:
+        FeasibleResult: the best packing and counters.
+
+    Raises:
+        ValueError: for an invalid start or invalid settings.
+    """
     if not validate(start,tolerance=0.).valid:raise ValueError('initial packing invalid')
     if min(groups,group_size,restarts,maxiter)<1 or trust<=0 or angle_trust<0 or margin<0:
         raise ValueError('invalid optimizer settings')

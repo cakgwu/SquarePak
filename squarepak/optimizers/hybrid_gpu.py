@@ -16,6 +16,25 @@ from squarepak.optimizers.compact_repair import select_repair_candidates, repair
 
 @dataclass(frozen=True)
 class HybridResult:
+    """Outcome of search_hybrid.
+
+    Attributes:
+        packing (Packing): best validated packing.
+        device (str): TensorFlow device used.
+        evaluations (int): batch x steps.
+        checked (int): states checked exactly.
+        feasible (int): states that passed the exact check.
+        best_side (float): side of packing.
+        best_candidate_side (float): smallest side among checked states, feasible or not.
+        min_overlap_penalty (float): smallest overlap penalty seen.
+        elapsed_seconds (float): wall time.
+        generations (int): evolution steps run.
+        repair_attempts (int): CPU repairs tried. Defaults to 0.
+        repaired_feasible (int): repairs that validated. Defaults to 0.
+        best_repaired_side (float): smallest repaired side. Defaults to inf.
+        min_max_penetration (float): smallest deepest-overlap seen before repair. Defaults to inf.
+        repair_restarts (int): repair restarts run. Defaults to 0.
+    """
     packing: Packing
     device: str
     evaluations: int
@@ -34,6 +53,15 @@ class HybridResult:
 
 
 def packing_from_state(state, source):
+    """Turn an (n, 3) state into a Packing.
+
+    Args:
+        state (array-like): rows x, y, angle.
+        source (str): provenance label.
+
+    Returns:
+        Packing: the packing.
+    """
     return Packing.from_squares((Square(float(x), float(y), float(a)) for x, y, a in state), source)
 
 
@@ -42,11 +70,35 @@ def search_hybrid(start, batch=128, steps=3000, seed=2026, lr=0.012,
                   elite_fraction=0.20, mutation=0.08, require_gpu=True,
                   repair_top=8, repair_passes=3, repair_maxiter=180,
                   compact_repair=False, repair_restarts=3, repair_jitter=0.012):
-    """GPU Adam plus elite-selection/recombination/mutation in TensorFlow.
+    """GPU Adam on an overlap-penalty energy, with elite selection and mutation, plus CPU repair of the best states.
 
-    Uses a vectorized separating-axis theorem (SAT) overlap surrogate. The
-    optimizer searches over square centers and angles, with the enclosing
-    side inferred from their bounds. Infeasible states never replace incumbent.
+    Infeasible states never replace the incumbent; repaired states must validate exactly.
+
+    Args:
+        start (Packing): a valid starting packing.
+        batch (int): copies, >= 2 (batch x n x n <= 2,000,000). Defaults to 128.
+        steps (int): Adam steps, >= 1. Defaults to 3000.
+        seed (int): random seed. Defaults to 2026.
+        lr (float): Adam learning rate, > 0. Defaults to 0.012.
+        penalty (float): overlap penalty weight, > 0. Defaults to 30.0.
+        check_every (int): steps between exact checks, >= 1. Defaults to 100.
+        evolve_every (int): steps between selection/mutation, >= 1. Defaults to 200.
+        elite_fraction (float): share kept as elites, in (0, 1). Defaults to 0.20.
+        mutation (float): mutation scale, >= 0. Defaults to 0.08.
+        require_gpu (bool): refuse to run without a GPU. Defaults to True.
+        repair_top (int): best states sent to CPU repair per check. Defaults to 8.
+        repair_passes (int): axis re-selection passes per repair. Defaults to 3.
+        repair_maxiter (int): SLSQP iterations per pass. Defaults to 180.
+        compact_repair (bool): use repair-aware selection and restarts. Defaults to False.
+        repair_restarts (int): restarts per repair when compact_repair is on. Defaults to 3.
+        repair_jitter (float): restart perturbation. Defaults to 0.012.
+
+    Returns:
+        HybridResult: the best validated packing and counters.
+
+    Raises:
+        ValueError: for an invalid start or settings, or a batch too large for n.
+        RuntimeError: if require_gpu is True and no GPU is found.
     """
     if not validate(start, tolerance=0.0).valid:
         raise ValueError('Initial packing must be valid')
@@ -85,6 +137,14 @@ def search_hybrid(start, batch=128, steps=3000, seed=2026, lr=0.012,
 
         @tf.function
         def objective(states):
+            """Energy of a batch of states: side + penalty x sum of squared pair penetrations.
+
+            Args:
+                states (tf.Tensor): (batch, n, 3) states.
+
+            Returns:
+                tuple[tf.Tensor, tf.Tensor, tf.Tensor]: (energy, side, overlap penalty) per state.
+            """
             xy = states[:, :, :2]
             theta = states[:, :, 2]
             c, s = tf.cos(theta), tf.sin(theta)
@@ -108,6 +168,11 @@ def search_hybrid(start, batch=128, steps=3000, seed=2026, lr=0.012,
 
         @tf.function
         def gradient_step():
+            """One Adam step on the summed energy (gradients clipped to [-5, 5]).
+
+            Returns:
+                None.
+            """
             with tf.GradientTape() as tape:
                 energies, _, _ = objective(z)
                 loss = tf.reduce_sum(energies)
@@ -117,6 +182,13 @@ def search_hybrid(start, batch=128, steps=3000, seed=2026, lr=0.012,
 
         @tf.function
         def evolve():
+            """Keep the elite states and replace the rest with mutated copies of elites.
+
+            Mutations add noise to every square and shift random blocks (35 % of the squares) together.
+
+            Returns:
+                None. Updates the state variable in place.
+            """
             energies, _, _ = objective(z)
             elite_count = tf.maximum(1, tf.cast(tf.math.ceil(batch * elite_fraction), tf.int32))
             elite_ids = tf.argsort(energies)[:elite_count]

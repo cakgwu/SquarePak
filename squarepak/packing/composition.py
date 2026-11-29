@@ -13,6 +13,18 @@ from squarepak.packing.grid import grid
 
 
 def rectangular_grid(n: int, columns: int) -> Packing:
+    """n upright squares in rows of `columns`.
+
+    Args:
+        n (int): number of squares, >= 1.
+        columns (int): squares per row, 1 ... n.
+
+    Returns:
+        Packing: the grid (source "rect-grid-<n>-<columns>").
+
+    Raises:
+        ValueError: for invalid dimensions.
+    """
     if n < 1 or not 1 <= columns <= n:
         raise ValueError('Invalid rectangular grid dimensions')
     return Packing.from_squares((Square(i % columns + .5, i // columns + .5)
@@ -20,7 +32,23 @@ def rectangular_grid(n: int, columns: int) -> Packing:
 
 
 def combine(a: Packing, b: Packing, axis: str = 'x', gap: float = 1e-8) -> Packing:
-    """Join two packings across a straight vertical/horizontal fault line."""
+    """Join two packings across a straight vertical (axis "x") or horizontal (axis "y") fault line.
+
+    The second packing is placed beside (or above) the first, separated by gap and centred
+    on the other axis.
+
+    Args:
+        a (Packing): first block.
+        b (Packing): second block.
+        axis (str): "x" (b to the right of a) or "y" (b above a). Defaults to "x".
+        gap (float): separation, > 0. Defaults to 1e-8.
+
+    Returns:
+        Packing: the combined, normalized packing.
+
+    Raises:
+        ValueError: for an invalid axis or a non-positive gap.
+    """
     if axis not in ('x', 'y') or gap <= 0:
         raise ValueError('axis must be x/y and gap must be positive')
     a, b = normalize(a), normalize(b)
@@ -39,10 +67,19 @@ def combine(a: Packing, b: Packing, axis: str = 'x', gap: float = 1e-8) -> Packi
 
 def candidate_sides(seeds: dict[int, Packing], n: int, max_block: int = 80,
                     max_grid_widths: int = 5):
-    """Yield (estimated side, parent_n, grid_columns, axis, parent, grid).
+    """Enumerate block compositions for n: a stored packing of k squares plus a grid of n - k.
 
-    Cheap analytic bounding-box evaluation avoids building/validating 1000-square
-    packings for every candidate. Only the winning candidate is constructed.
+    Only bounding-box arithmetic is done; nothing is built or validated here.
+
+    Args:
+        seeds (dict[int, Packing]): available packings by size.
+        n (int): target size, >= 2.
+        max_block (int): largest k tried. Defaults to 80.
+        max_grid_widths (int): grid widths tried around sqrt(n - k), on each side.
+            Defaults to 5.
+
+    Yields:
+        tuple: (estimated side, k, grid columns, axis "x" or "y", parent packing, n - k).
     """
     if n < 2 or max_block < 1 or max_grid_widths < 1:
         return
@@ -66,7 +103,19 @@ def candidate_sides(seeds: dict[int, Packing], n: int, max_block: int = 80,
 
 def best_candidate(seeds: dict[int, Packing], n: int, current_side: float,
                    max_block: int = 80, max_grid_widths: int = 5):
-    """Construct at most one candidate, only when an analytic improvement exists."""
+    """Build the best block composition for n, if it beats the current side.
+
+    Args:
+        seeds (dict[int, Packing]): available packings by size.
+        n (int): target size.
+        current_side (float): side to beat (by more than 1e-7).
+        max_block (int): largest stored block tried. Defaults to 80.
+        max_grid_widths (int): grid widths tried per block. Defaults to 5.
+
+    Returns:
+        tuple[Packing, int, int, str] | None: (packing, parent n, grid columns, axis), or
+            None if no composition is estimated to be better. The packing is not validated.
+    """
     best = None
     for entry in candidate_sides(seeds, n, max_block, max_grid_widths):
         if entry[0] < current_side - 1e-7 and (best is None or entry[0] < best[0]):

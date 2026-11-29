@@ -22,7 +22,16 @@ QUARTER = math.pi / 2
 
 
 def _arrays(source: str | None, portfolio: str, ns):
-    """{n: array (x, y, angle in radians)} from a submission CSV or the portfolio."""
+    """Load packings as arrays (x, y, angle in radians) from a submission CSV or the portfolio.
+
+    Args:
+        source (str | None): submission CSV, or None to use the portfolio.
+        portfolio (str): portfolio folder (missing n fall back to the grid).
+        ns (set[int]): puzzles wanted.
+
+    Returns:
+        dict[int, numpy.ndarray]: n -> (n, 3) array.
+    """
     out = {}
     if source:
         from squarepak.importers.csv_import import read_rows
@@ -40,6 +49,19 @@ def _arrays(source: str | None, portfolio: str, ns):
 
 
 def facts(n: int, a: np.ndarray) -> dict:
+    """Measure one packing for gallery.csv.
+
+    Args:
+        n (int): puzzle size.
+        a (numpy.ndarray): (n, 3) array of x, y, angle (radians).
+
+    Returns:
+        dict: n, side, score_term, sqrt_n, waste (side^2 - n), tilted (squares turned
+            > 0.001 degrees), slight (0.001-1 degrees), clear (> 1 degree), upright_line
+            (longest line of upright squares) and line_dir (its direction), at_grid (side
+            is the plain grid side), karakus (Karakus lower bound), frac (fractional part
+            of the side), and the bounding-box origin x0, y0.
+    """
     from squarepak.optimizers.insert import karakus_bound, line_block
     c, s_ = np.cos(a[:, 2]), np.sin(a[:, 2])
     e = 0.5 * (np.abs(c) + np.abs(s_))
@@ -59,7 +81,14 @@ def facts(n: int, a: np.ndarray) -> dict:
 
 
 def render(job) -> dict:
-    """Draw one packing to png_path; returns its facts."""
+    """Draw one packing to a PNG (no window): green upright, blue slightly turned, plasma tilted.
+
+    Args:
+        job (tuple): (n: int, a: numpy.ndarray (n, 3), png_path: str, dpi: int).
+
+    Returns:
+        dict: the packing's facts (see facts) plus image (the PNG file name).
+    """
     n, a, png_path, dpi = job
     import matplotlib
     matplotlib.use('Agg')
@@ -83,6 +112,14 @@ def render(job) -> dict:
     cmap, blues = colormaps['plasma'], colormaps['Blues']
 
     def face(g):
+        """Fill colour for a square turned g degrees from upright.
+
+        Args:
+            g (float): tilt in degrees, 0 ... 45.
+
+        Returns:
+            tuple[float, float, float, float]: RGBA colour.
+        """
         if g <= 1e-3:
             return (0.29, 0.70, 0.56, 1.0)                               # upright: green
         if g <= 1.0:                                                     # slightly turned: light to mid blue
@@ -111,6 +148,16 @@ def render(job) -> dict:
 
 
 def run(args) -> None:
+    """Run gallery: one image per puzzle, gallery.csv with the facts, and index.html.
+
+    Args:
+        args (argparse.Namespace): n (puzzle list or ranges), input (submission CSV or None
+            for the portfolio), portfolio (folder), output_dir (folder), dpi (int) and
+            workers (int, drawing processes).
+
+    Returns:
+        None. Writes the images, gallery.csv and index.html to output_dir.
+    """
     from squarepak.optimizers.insert import parse_bands
     ns = [n for n in parse_bands(args.n) if 1 <= n <= 1000]
     t0 = time.time()

@@ -9,6 +9,23 @@ from squarepak.validation.checks import validate
 def anneal(start:Packing,iterations:int=3000,seed:int=42,
            translation_step:float=0.10,rotation_step:float=0.05,
            start_temperature:float=0.03,end_temperature:float=0.0001)->Packing:
+    """Simulated annealing on one packing: random moves of one square, valid moves only.
+
+    Args:
+        start (Packing): a valid starting packing.
+        iterations (int): number of moves tried. Defaults to 3000.
+        seed (int): random seed. Defaults to 42.
+        translation_step (float): largest shift per move. Defaults to 0.10.
+        rotation_step (float): largest turn per move, radians. Defaults to 0.05.
+        start_temperature (float): initial temperature (side units). Defaults to 0.03.
+        end_temperature (float): final temperature (geometric schedule). Defaults to 0.0001.
+
+    Returns:
+        Packing: the smallest-side valid packing seen (start if nothing was better).
+
+    Raises:
+        ValueError: if the starting packing is invalid.
+    """
     if not validate(start).valid: raise ValueError('Initial packing invalid')
     rng=random.Random(seed)
     current=start

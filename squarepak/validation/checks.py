@@ -1,3 +1,4 @@
+"""Exact feasibility checks for a packing (finite values, no overlaps) and its side."""
 from dataclasses import dataclass
 import math
 from squarepak.models import Packing
@@ -5,11 +6,32 @@ from squarepak.geometry.core import bounds, overlap
 
 @dataclass(frozen=True)
 class ValidationResult:
+    """Outcome of validate().
+
+    Attributes:
+        valid (bool): True if the packing has no problems.
+        side (float): enclosing side (inf if it could not be computed).
+        issues (tuple[str, ...]): human-readable problems (at most 10 overlaps are listed).
+    """
     valid: bool
     side: float
     issues: tuple[str,...]
 
 def validate(p: Packing, tolerance: float = 1e-10) -> ValidationResult:
+    """Check a packing: non-empty, finite coordinates and angles, and no two squares overlapping.
+
+    Uses an axis-aligned sweep line to find candidate pairs and the separating-axis test
+    (squarepak.geometry.core.overlap) on those only.
+
+    Args:
+        p (Packing): the packing.
+        tolerance (float): gap allowance passed to the overlap test. Defaults to 1e-10;
+            use 0.0 for the strict check before saving or exporting.
+
+    Returns:
+        ValidationResult: valid flag, side and issues. A side below sqrt(n) is also reported
+            as an issue (it cannot be geometrically right).
+    """
     issues=[]
     if p.n < 1:
         return ValidationResult(False, math.inf, ("Empty packing",))

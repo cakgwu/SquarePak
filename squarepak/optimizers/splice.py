@@ -51,8 +51,17 @@ MATCH_ANG = 0.01
 # --------------------------------------------------------------------------- donors
 
 def load_donors(paths, log=print) -> list[tuple[str, dict[int, np.ndarray]]]:
-    """Donor sources: a submission CSV, a folder of CSVs, a folder of nNNN.npz (Living Atlas), or a
-    folder of search-insert near-misses (nNNN.npz with array a). Returns [(name, {n: array})]."""
+    """Load donor packings for splicing.
+
+    Args:
+        paths (Iterable[str | Path] | None): a submission CSV, a folder of CSVs, a folder of
+            nNNN.npz (Living Atlas), or a folder of search-insert near-misses (nNNN.npz with
+            array a). Missing or unreadable sources are reported and skipped.
+        log (Callable[[str], None]): output function. Defaults to print.
+
+    Returns:
+        list[tuple[str, dict[int, numpy.ndarray]]]: (source name, {n: (n, 3) array}) per source.
+    """
     out = []
     for p in paths or []:
         p = Path(p)
@@ -72,13 +81,30 @@ def load_donors(paths, log=print) -> list[tuple[str, dict[int, np.ndarray]]]:
 
 
 def _from_csv(path: Path) -> dict[int, np.ndarray]:
-    """Rows of a submission CSV per n, without checking them: a donor that overlaps slightly is still a
-    useful source of arrangements (every splice is checked exactly before it can be saved)."""
+    """Rows of a submission CSV per n, without checking them.
+
+    A donor that overlaps slightly is still a useful source of arrangements (every splice
+    is checked exactly before it can be saved).
+
+    Args:
+        path (Path): the CSV.
+
+    Returns:
+        dict[int, numpy.ndarray]: n -> (n, 3) array (complete puzzles only).
+    """
     from squarepak.importers.csv_import import read_rows
     return {n: np.asarray(rows, float) for n, rows in read_rows(path).items() if rows}
 
 
 def _from_npz_dir(folder: Path) -> dict[int, np.ndarray]:
+    """Packings from a folder of .npz files (Living Atlas nNNN.npz or search-insert near-misses).
+
+    Args:
+        folder (Path): the folder; unreadable files are skipped.
+
+    Returns:
+        dict[int, numpy.ndarray]: n -> (n, 3) array.
+    """
     from squarepak.importers.txt_import import parse_npz
     got = {}
     for f in sorted(folder.glob('n*.npz')):
@@ -99,6 +125,14 @@ def _from_npz_dir(folder: Path) -> dict[int, np.ndarray]:
 # --------------------------------------------------------------------------- alignment
 
 def origin(a: np.ndarray) -> np.ndarray:
+    """Shift an array packing so its bounding box starts at (0, 0).
+
+    Args:
+        a (numpy.ndarray): (n, 3) x, y, angle.
+
+    Returns:
+        numpy.ndarray: the shifted copy.
+    """
     b = np.asarray(a, float).copy()
     xmin, ymin, _, _ = _bbox(b)
     b[:, 0] -= xmin
@@ -107,12 +141,28 @@ def origin(a: np.ndarray) -> np.ndarray:
 
 
 def side_arr(a: np.ndarray) -> float:
+    """Enclosing side of an array packing.
+
+    Args:
+        a (numpy.ndarray): (n, 3) x, y, angle.
+
+    Returns:
+        float: max(width, height) of the bounding box.
+    """
     xmin, ymin, xmax, ymax = _bbox(a)
     return max(xmax - xmin, ymax - ymin)
 
 
 def symmetries(b: np.ndarray):
-    """The 8 images of packing b under the symmetries of its box (name, array), each at the origin."""
+    """The 8 images of a packing under the symmetries of its box, each shifted to the origin.
+
+    Args:
+        b (numpy.ndarray): (n, 3) packing.
+
+    Yields:
+        tuple[str, numpy.ndarray]: (name, e.g. "id", "mx", "my", "r180", or with "+T" for
+            the transposed version, image array).
+    """
     b = origin(b)
     L = side_arr(b)
     x, y, t = b[:, 0], b[:, 1], b[:, 2]
@@ -123,12 +173,29 @@ def symmetries(b: np.ndarray):
 
 
 def _ang_diff(t1, t2):
+    """Difference between angles modulo 90 degrees (0 ... 45 degrees, in radians).
+
+    Args:
+        t1 (array-like): angles.
+        t2 (array-like): angles.
+
+    Returns:
+        numpy.ndarray: |t1 - t2| folded into [0, pi/4].
+    """
     d = (np.asarray(t1) - np.asarray(t2)) % QUARTER
     return np.minimum(d, QUARTER - d)
 
 
 def match(a: np.ndarray, b: np.ndarray):
-    """Boolean arrays: which squares of a and of b have a partner in the other (same centre and angle)."""
+    """Which squares of a and of b have a partner in the other (centres within MATCH_POS, angles within MATCH_ANG).
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        b (numpy.ndarray): (m, 3) packing in the same frame.
+
+    Returns:
+        tuple[numpy.ndarray, numpy.ndarray]: boolean masks (n,) for a and (m,) for b.
+    """
     ta = cKDTree(a[:, :2])
     d, j = ta.query(b[:, :2])
     ok_b = (d < MATCH_POS) & (_ang_diff(b[:, 2], a[j, 2]) < MATCH_ANG)
@@ -138,7 +205,15 @@ def match(a: np.ndarray, b: np.ndarray):
 
 
 def align(a: np.ndarray, b: np.ndarray):
-    """B under the symmetry that matches most of A: (name, aligned b, matched fraction)."""
+    """The symmetry of b that matches the most squares of a.
+
+    Args:
+        a (numpy.ndarray): (n, 3) your packing.
+        b (numpy.ndarray): (n, 3) donor packing.
+
+    Returns:
+        tuple[str, numpy.ndarray, float]: (symmetry name, aligned b, fraction of b's squares matched).
+    """
     best = None
     for name, bb in symmetries(b):
         ok_a, ok_b = match(a, bb)
@@ -149,12 +224,28 @@ def align(a: np.ndarray, b: np.ndarray):
 
 
 def clusters(points: np.ndarray, radius: float = 2.0) -> list[np.ndarray]:
-    """Groups of points within `radius` of each other (single linkage)."""
+    """Groups of points within radius of each other (single linkage, union-find).
+
+    Args:
+        points (numpy.ndarray): (m, 2) points.
+        radius (float): linking distance. Defaults to 2.0.
+
+    Returns:
+        list[numpy.ndarray]: the points of each group.
+    """
     if len(points) == 0:
         return []
     parent = list(range(len(points)))
 
     def find(i):
+        """Union-find root of point i (with path halving).
+
+        Args:
+            i (int): point index.
+
+        Returns:
+            int: index of the group's root.
+        """
         while parent[i] != i:
             parent[i] = parent[parent[i]]
             i = parent[i]
@@ -170,7 +261,17 @@ def clusters(points: np.ndarray, radius: float = 2.0) -> list[np.ndarray]:
 # --------------------------------------------------------------------------- splices
 
 def window_splice(a, b, lo, hi):
-    """A outside the rectangle lo..hi plus B inside it, if that makes len(a) squares; else None."""
+    """A outside the rectangle lo..hi plus B inside it, if both have the same number of centres inside.
+
+    Args:
+        a (numpy.ndarray): (n, 3) your packing.
+        b (numpy.ndarray): (n, 3) aligned donor.
+        lo (numpy.ndarray): (2,) lower-left corner of the window.
+        hi (numpy.ndarray): (2,) upper-right corner.
+
+    Returns:
+        numpy.ndarray | None: the (n, 3) splice, or None if the counts differ or the window is empty.
+    """
     ina = np.all((a[:, :2] >= lo) & (a[:, :2] <= hi), axis=1)
     inb = np.all((b[:, :2] >= lo) & (b[:, :2] <= hi), axis=1)
     if ina.sum() != inb.sum() or inb.sum() == 0:
@@ -179,8 +280,18 @@ def window_splice(a, b, lo, hi):
 
 
 def cut_splices(a, b, max_cuts: int = 6):
-    """A on one side of a vertical or horizontal line and B on the other, at lines where both have
-    the same number of centres on each side."""
+    """A on one side of a vertical or horizontal line and B on the other, at lines where both have the same count on each side.
+
+    Only lines between 15 % and 85 % of the squares are used.
+
+    Args:
+        a (numpy.ndarray): (n, 3) your packing.
+        b (numpy.ndarray): (n, 3) aligned donor.
+        max_cuts (int): lines tried per axis. Defaults to 6.
+
+    Returns:
+        list[tuple[str, numpy.ndarray]]: (name such as "cutx=12.34 A|B", splice array).
+    """
     out = []
     for axis in (0, 1):
         ca, cb = np.sort(a[:, axis]), np.sort(b[:, axis])
@@ -200,7 +311,19 @@ def cut_splices(a, b, max_cuts: int = 6):
 
 
 def make_splices(a: np.ndarray, b: np.ndarray, rng, max_windows: int = 64, max_cuts: int = 6):
-    """All splices of A and aligned donor B: [(name, array)]."""
+    """All splices of A with an aligned donor B: windows around differing regions, plus straight cuts.
+
+    Args:
+        a (numpy.ndarray): (n, 3) your packing.
+        b (numpy.ndarray): (n, 3) aligned donor.
+        rng (numpy.random.Generator): random source (for unions of clusters).
+        max_windows (int): largest number of window splices. Defaults to 64.
+        max_cuts (int): lines tried per axis. Defaults to 6.
+
+    Returns:
+        tuple[list[tuple[str, numpy.ndarray]], int, float]: (splices, number of differing
+            regions, fraction of B matched).
+    """
     ok_a, ok_b = match(a, b)
     diff = np.vstack([a[~ok_a, :2], b[~ok_b, :2]])
     groups = clusters(diff)
@@ -236,7 +359,29 @@ def make_splices(a: np.ndarray, b: np.ndarray, rng, max_windows: int = 64, max_c
 # --------------------------------------------------------------------------- search
 
 def splice_one(n: int, a: np.ndarray, cur: float, donors, args, pool: Workers, relaxer, rng, log=print):
-    """Search splices of A (side cur) with every donor packing of n; returns (packing, side, how) or None."""
+    """Search splices of A (side cur) with every donor packing of n.
+
+    Each splice gets a direct LP; the batch is relaxed (GPU, optional loosen-then-squeeze)
+    at cur - gap and the best are polished and LP-finished; the best valid result below cur
+    of each round is kept.
+
+    Args:
+        n (int): puzzle size.
+        a (numpy.ndarray): (n, 3) your packing.
+        cur (float): your side.
+        donors (list): output of load_donors.
+        args (argparse.Namespace): gap, batch, steps, jitter, polish, lp_finish,
+            max_windows, max_cuts, keep_going, minutes, job_limit, squeeze_seconds,
+            log_every and loosen.
+        pool (Workers): CPU workers.
+        relaxer (Relaxer | CpuRelaxer | None): relaxer for the batch.
+        rng (numpy.random.Generator): random source.
+        log (Callable[[str], None]): output function. Defaults to print.
+
+    Returns:
+        tuple[tuple[Packing, float, str] | None, int]: ((packing, side, how) of the best
+            improvement or None, rounds run).
+    """
     L_t = cur - args.gap
     cap = cur - 1e-9
     cands = []
@@ -322,6 +467,20 @@ def splice_one(n: int, a: np.ndarray, cur: float, donors, args, pool: Workers, r
 
 
 def run(args) -> None:
+    """Run search-splice on the chosen puzzles; dry run unless --apply.
+
+    Args:
+        args (argparse.Namespace): portfolio, n (puzzle list or ranges; default 400-1000),
+            donors, backend, precision, gap, batch, steps, jitter, polish, lp_finish,
+            max_windows, max_cuts, keep_going, minutes, job_limit, squeeze_seconds, workers,
+            seed, log_every, loosen, output and apply.
+
+    Returns:
+        None. Prints each improvement, writes a CSV report and, with --apply, saves.
+
+    Raises:
+        SystemExit: if no donors could be loaded.
+    """
     port = load_portfolio(args.portfolio)
     targets = [int(x) for x in parse_bands(args.n or '400-1000')]
     targets = [n for n in targets if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n and n in port]

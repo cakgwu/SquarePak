@@ -11,6 +11,26 @@ COLUMNS = ["id", "n", "square_id", "x", "y", "angle"]
 
 def export_csv(packings: dict[int, Packing], path: str | Path,
                only_improved: bool = False, safety_gap: float = 1e-10) -> int:
+    """Write a Kaggle submission CSV (id, n, square_id, x, y, angle) from a portfolio.
+
+    Every packing is validated, shifted to non-negative coordinates and expanded about the
+    origin by the factor (1 + safety_gap), so exact contacts become tiny gaps that survive
+    decimal rounding. Coordinates are written with 17 significant digits. The file is read
+    back afterwards as an audit.
+
+    Args:
+        packings (dict[int, Packing]): portfolio, keyed by n (1 ... 1000).
+        path (str | Path): output CSV; parent folders are created.
+        only_improved (bool): skip puzzles no better than the plain grid. Defaults to False.
+        safety_gap (float): relative expansion, >= 0. Defaults to 1e-10.
+
+    Returns:
+        int: number of rows written (one per square).
+
+    Raises:
+        ValueError: for a negative safety_gap, a key that does not match the packing size,
+            an invalid packing, or a failed read-back audit.
+    """
     if safety_gap < 0: raise ValueError("safety_gap must be nonnegative")
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -42,5 +62,13 @@ def export_csv(packings: dict[int, Packing], path: str | Path,
     return count
 
 def audit_csv(path: str | Path) -> tuple[int, int]:
+    """Parse a submission CSV and count what it contains.
+
+    Args:
+        path (str | Path): the CSV file.
+
+    Returns:
+        tuple[int, int]: (number of puzzles, total number of squares).
+    """
     parsed = parse_csv(path)
     return len(parsed), sum(p.n for p in parsed.values())

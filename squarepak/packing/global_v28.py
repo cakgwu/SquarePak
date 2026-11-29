@@ -7,6 +7,16 @@ from squarepak.validation.checks import validate
 
 @dataclass
 class SearchStats:
+    """Counters and best result of search_global.
+
+    Attributes:
+        attempted (int): arrangements generated.
+        valid (int): arrangements that passed validation.
+        invalid (int): arrangements that failed validation.
+        best_side (float): smallest valid side found (inf if none).
+        best_family (str): label of the arrangement family that gave best_side.
+        packing (Packing | None): the best packing, or None.
+    """
     attempted: int = 0
     valid: int = 0
     invalid: int = 0
@@ -16,6 +26,18 @@ class SearchStats:
 
 
 def _candidate(rows, offsets, angle=0.0, clearance=1e-9, source='shelves'):
+    """Build a shelf arrangement: rows of upright (or uniformly turned) squares.
+
+    Args:
+        rows (list[int]): squares per row, bottom to top.
+        offsets (list[float]): horizontal start of each row.
+        angle (float): angle of every square, radians. Defaults to 0.0.
+        clearance (float): relative spacing between neighbours. Defaults to 1e-9.
+        source (str): provenance label. Defaults to "shelves".
+
+    Returns:
+        Packing: the arrangement (not validated).
+    """
     squares=[]
     for y,(count, offset) in enumerate(zip(rows,offsets)):
         for x in range(count):
@@ -24,7 +46,16 @@ def _candidate(rows, offsets, angle=0.0, clearance=1e-9, source='shelves'):
 
 
 def _row_profiles(n, width, variants):
-    """Entirely independent row partitions with staggered boundary profiles."""
+    """Generate row partitions of n squares at a given width, with different row offsets.
+
+    Args:
+        n (int): number of squares.
+        width (int): squares in a full row.
+        variants (int): how many offset patterns to try per partition.
+
+    Yields:
+        tuple[list[int], list[float], str]: (rows, offsets, family label).
+    """
     height=(n+width-1)//width
     if height < 1: return
     # Full rows and one short row, at bottom, top or middle.
@@ -52,10 +83,22 @@ def _row_profiles(n, width, variants):
 
 
 def search_global(n, incumbent_side=math.inf, width_span=8, variants=4, clearance=1e-9):
-    """Generate and strictly SAT-check independent complete arrangements.
+    """Generate and strictly validate complete shelf arrangements for n around width sqrt(n).
 
-    This is a conservative global constructor, not a guarantee of improvement.
-    It intentionally does not copy incumbent coordinates.
+    A conservative constructor: it does not reuse stored coordinates and may find nothing.
+
+    Args:
+        n (int): puzzle size, 1 ... 1000.
+        incumbent_side (float): skip arrangements not smaller than this. Defaults to inf.
+        width_span (int): row widths tried on each side of sqrt(n), >= 0. Defaults to 8.
+        variants (int): offset patterns per partition, >= 1. Defaults to 4.
+        clearance (float): relative spacing, in (0, 1e-4]. Defaults to 1e-9.
+
+    Returns:
+        SearchStats: counters and the best valid packing found.
+
+    Raises:
+        ValueError: for n out of range or invalid search parameters.
     """
     if not 1<=n<=1000: raise ValueError('n must be 1..1000')
     if width_span<0 or variants<1 or not 0<clearance<=1e-4: raise ValueError('Invalid search parameters')

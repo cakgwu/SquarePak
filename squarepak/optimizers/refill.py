@@ -58,11 +58,26 @@ KINDS = {'none': 1.0, 'reangle_small': 3.0, 'reangle_rational': 1.0, 'shift': 2.
 
 
 def _amod(t):
+    """Distance of an angle from upright, modulo 90 degrees (0 ... 45 degrees, in radians).
+
+    Args:
+        t (array-like): angles, radians.
+
+    Returns:
+        numpy.ndarray: the distances.
+    """
     return np.abs(((np.asarray(t) + Q / 2) % Q) - Q / 2)
 
 
 def corners(a: np.ndarray) -> np.ndarray:
-    """(k, 4, 2) corner points of squares a (k, 3)."""
+    """Corner points of unit squares.
+
+    Args:
+        a (numpy.ndarray): (k, 3) x, y, angle.
+
+    Returns:
+        numpy.ndarray: (k, 4, 2) corners.
+    """
     a = np.atleast_2d(np.asarray(a, float))
     c, s = np.cos(a[:, 2]) * 0.5, np.sin(a[:, 2]) * 0.5
     dx = np.stack([-c + s, c + s, c - s, -c - s], 1)
@@ -71,11 +86,28 @@ def corners(a: np.ndarray) -> np.ndarray:
 
 
 def half_extent(t):
+    """Half-width of the bounding box of unit squares at angle t.
+
+    Args:
+        t (array-like): angles, radians.
+
+    Returns:
+        numpy.ndarray: 0.5 x (|cos t| + |sin t|).
+    """
     return 0.5 * (np.abs(np.cos(t)) + np.abs(np.sin(t)))
 
 
 def separation(px, py, core: np.ndarray) -> np.ndarray:
-    """Separating-axis gap between an upright unit square at (px, py) and each core square (negative = overlap)."""
+    """Separating-axis gap between an upright unit square at (px, py) and each core square.
+
+    Args:
+        px (float): upright square centre x.
+        py (float): upright square centre y.
+        core (numpy.ndarray): (k, 3) tilted squares.
+
+    Returns:
+        numpy.ndarray: (k,) gaps; negative means overlap, 0 means touching.
+    """
     dx, dy = core[:, 0] - px, core[:, 1] - py
     a = core[:, 2]
     c, s = np.cos(a), np.sin(a)
@@ -85,7 +117,17 @@ def separation(px, py, core: np.ndarray) -> np.ndarray:
 
 
 def _strip_range(poly: np.ndarray, lo: float, hi: float, axis: int):
-    """Min and max of coordinate 1-axis over the convex polygon restricted to lo <= coord[axis] <= hi."""
+    """Range of one coordinate over a convex polygon, restricted to a strip of the other coordinate.
+
+    Args:
+        poly (numpy.ndarray): (4, 2) polygon corners.
+        lo (float): strip start.
+        hi (float): strip end.
+        axis (int): 0 if the strip is in x (returns the y range), 1 if in y (returns the x range).
+
+    Returns:
+        tuple[float, float] | None: (min, max), or None if the polygon misses the strip.
+    """
     o = 1 - axis
     vals = [p[o] for p in poly if lo - 1e-12 <= p[axis] <= hi + 1e-12]
     for k in range(4):
@@ -98,8 +140,19 @@ def _strip_range(poly: np.ndarray, lo: float, hi: float, axis: int):
 
 
 def _free_intervals(polys, idx, v, axis, lo, hi):
-    """Free stretches of the line coord[axis] = v (an upright square's centre line) between lo and hi:
-    the parts of [lo - 0.5, hi + 0.5] not blocked by the core squares idx inside the strip v +- 0.5."""
+    """Free stretches of an upright square's centre line, between lo and hi, not blocked by the given core squares.
+
+    Args:
+        polys (numpy.ndarray): (k, 4, 2) core polygons.
+        idx (Iterable[int]): core squares to consider.
+        v (float): the centre line position (x if axis is 0, else y).
+        axis (int): 0 for a vertical line, 1 for a horizontal line.
+        lo (float): window start (centre coordinate).
+        hi (float): window end.
+
+    Returns:
+        list[tuple[float, float]]: free (start, end) edge ranges along the line.
+    """
     blocks = []
     for j in idx:
         r = _strip_range(polys[j], v - 0.5, v + 0.5, axis)
@@ -117,9 +170,21 @@ def _free_intervals(polys, idx, v, axis, lo, hi):
 
 
 def candidates(L: float, core: np.ndarray, steps: int = 4) -> np.ndarray:
-    """Upright candidate centres: wall-anchored grids, plus staircase positions flush against the core's
-    exact edges (up to `steps` deep). Staircase lines come from each core square's own extent and are only
-    followed in a window around that square, so the candidate count grows with the core, not with L^2 x core."""
+    """Upright candidate centres for the refill.
+
+    The integer grids anchored on each wall, plus staircase positions pushed flush against
+    the core's exact edges (up to steps deep). Staircase lines come from each core square's
+    own extent and are only followed in a window around that square, so the count grows with
+    the core, not with L^2 x core. Candidates that hit the core or a wall are dropped.
+
+    Args:
+        L (float): box side.
+        core (numpy.ndarray): (k, 3) tilted squares.
+        steps (int): staircase depth. Defaults to 4.
+
+    Returns:
+        numpy.ndarray: (m, 2) candidate centres.
+    """
     m = int(math.floor(L - 1 + 1e-9))
     wall = np.unique(np.round(np.concatenate([0.5 + np.arange(m + 1), L - 0.5 - np.arange(m + 1)]), 12))
     wall = wall[(wall >= 0.5 - TOL) & (wall <= L - 0.5 + TOL)]
@@ -161,7 +226,16 @@ def candidates(L: float, core: np.ndarray, steps: int = 4) -> np.ndarray:
 
 
 def _greedy(P, rest, E):
-    """Fallback for very large or unsolved leftovers: repeatedly take the candidate with fewest live neighbours."""
+    """Fallback set for very large or unsolved leftovers: repeatedly take the candidate with the fewest neighbours.
+
+    Args:
+        P (numpy.ndarray): (m, 2) all candidates.
+        rest (numpy.ndarray): indices of the undecided candidates.
+        E (numpy.ndarray): (q, 2) overlapping pairs among them.
+
+    Returns:
+        numpy.ndarray: chosen candidate indices (into P).
+    """
     loc = {v: k for k, v in enumerate(rest)}
     nb = [[] for _ in rest]
     for i, j in E:
@@ -179,11 +253,22 @@ def _greedy(P, rest, E):
 
 
 def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.0, max_vars: int = 2000):
-    """Largest set of non-overlapping upright squares among centres P (touching allowed).
-    Simplicial reduction, then an exact MILP on what is left (HiGHS, time-limited: the best set found
-    in time is used). More than max_vars undecided candidates (V2.26.1), or no MILP solution in time:
-    a greedy set instead, since HiGHS can overrun its time limit on very large leftovers.
-    Returns the chosen centres."""
+    """Largest set of non-overlapping upright squares among candidate centres (touching allowed).
+
+    Simplicial reduction first (a candidate whose overlapping candidates all overlap each
+    other is always in some largest set), then an exact MILP (HiGHS, time-limited) on what
+    is left. More than max_vars undecided candidates (V2.26.1), or no MILP solution in time,
+    use a greedy set instead, since HiGHS can overrun its time limit on very large leftovers.
+
+    Args:
+        P (numpy.ndarray): (m, 2) candidate centres.
+        need (int | None): squares needed (for reporting; the largest set is returned). Defaults to None.
+        seconds (float): MILP time limit. Defaults to 10.0.
+        max_vars (int): largest MILP size. Defaults to 2000.
+
+    Returns:
+        numpy.ndarray: (j, 2) chosen centres.
+    """
     if not len(P):
         return P
     pairs = cKDTree(P).query_pairs(1.0, p=np.inf, output_type='ndarray')
@@ -253,7 +338,14 @@ def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.
 # --------------------------------------------------------------------------- core changes
 
 def groups(core: np.ndarray) -> list[np.ndarray]:
-    """Core squares grouped by angle (same angle modulo 90 degrees, within 0.01 rad)."""
+    """Core squares grouped by angle (same angle modulo 90 degrees, within 0.01 rad).
+
+    Args:
+        core (numpy.ndarray): (k, 3) tilted squares.
+
+    Returns:
+        list[numpy.ndarray]: index arrays, largest group first.
+    """
     out, left = [], list(range(len(core)))
     while left:
         i = left[0]
@@ -264,6 +356,16 @@ def groups(core: np.ndarray) -> list[np.ndarray]:
 
 
 def _rotate(a, sel, th):
+    """Turn the selected squares rigidly about their mean centre by th, in place.
+
+    Args:
+        a (numpy.ndarray): (k, 3) squares (modified).
+        sel (numpy.ndarray): boolean mask.
+        th (float): angle, radians.
+
+    Returns:
+        None.
+    """
     cx, cy = a[sel, 0].mean(), a[sel, 1].mean()
     dx, dy = a[sel, 0] - cx, a[sel, 1] - cy
     c, s = math.cos(th), math.sin(th)
@@ -273,6 +375,17 @@ def _rotate(a, sel, th):
 
 
 def _row(a, i0, dr):
+    """The row of same-angle squares through square i0 along direction dr.
+
+    Args:
+        a (numpy.ndarray): (k, 3) squares.
+        i0 (int): a square in the row.
+        dr (float): row direction, radians.
+
+    Returns:
+        tuple[numpy.ndarray, numpy.ndarray, float, float]: (row mask, position of every
+            square along the direction relative to i0, direction x, direction y).
+    """
     ux, uy = math.cos(dr), math.sin(dr)
     rx, ry = a[:, 0] - a[i0, 0], a[:, 1] - a[i0, 1]
     along, perp = rx * ux + ry * uy, -rx * uy + ry * ux
@@ -281,7 +394,24 @@ def _row(a, i0, dr):
 
 
 def change_core(core: np.ndarray, L: float, rng, kind: str):
-    """One change to the tilted core. Returns (new core, note) or (None, why)."""
+    """Apply one change to the tilted core (see the module description for the kinds).
+
+    The changed core is moved back inside the box as a whole if it pokes out.
+
+    Args:
+        core (numpy.ndarray): (k, 3) tilted squares.
+        L (float): box side.
+        rng (numpy.random.Generator): random source.
+        kind (str): one of KINDS.
+
+    Returns:
+        tuple[numpy.ndarray | None, str]: (changed core, description), or (None, reason) if
+            the change is impossible (no core, no rational slope near, group too small, core
+            wider than the box).
+
+    Raises:
+        ValueError: for an unknown kind.
+    """
     a = np.array(core, float)
     if kind == 'none':
         return a, 'none'
@@ -356,12 +486,31 @@ def change_core(core: np.ndarray, L: float, rng, kind: str):
 
 
 def split(a: np.ndarray, upright_tol_deg: float):
+    """Split a packing into the tilted core and the upright squares.
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        upright_tol_deg (float): squares turned less than this many degrees count as upright.
+
+    Returns:
+        tuple[numpy.ndarray, numpy.ndarray]: (core, uprights).
+    """
     tilt = np.degrees(_amod(a[:, 2])) > upright_tol_deg
     return a[tilt], a[~tilt]
 
 
 def refill_worker(args):
-    """One start: change the core, refill the uprights. Returns (array of n or None, info)."""
+    """Worker job: change the core, then refill the upright squares exactly.
+
+    Args:
+        args (tuple): (a: (n, 3) your packing at the origin, n: int, L: float refill box side
+            (>= your side), kind: str core change, tol_deg: float upright tolerance,
+            fill_seconds: float MILP limit, seed: int[, max_milp: int = 2000]).
+
+    Returns:
+        tuple[numpy.ndarray | None, dict]: ((n, 3) start of core plus uprights, or None if the
+            change failed or the refill fell short; info dict with kind, note, core, need and got).
+    """
     a, n, L, kind, tol_deg, fill_seconds, seed, max_milp = (tuple(args) + (2000,))[:8]
     rng = np.random.default_rng(seed)
     a = np.asarray(a, float)                       # your packing in [0, side]; L >= side is the refill box
@@ -389,6 +538,14 @@ def refill_worker(args):
 
 
 def _side(a):
+    """Enclosing side of an array packing.
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+
+    Returns:
+        float: the side.
+    """
     h = half_extent(a[:, 2])
     return max(np.ptp(np.r_[a[:, 0] - h, a[:, 0] + h]), np.ptp(np.r_[a[:, 1] - h, a[:, 1] + h]))
 
@@ -396,6 +553,18 @@ def _side(a):
 # --------------------------------------------------------------------------- search
 
 def parse_kinds(text: str | None) -> dict:
+    """Core-change weights from --kinds.
+
+    Args:
+        text (str | None): e.g. "reangle_small:3,taper:2" (a name without weight counts 1);
+            None or empty gives the defaults (KINDS).
+
+    Returns:
+        dict[str, float]: change name -> weight.
+
+    Raises:
+        ValueError: for an unknown change name.
+    """
     if not text:
         return dict(KINDS)
     w = {}
@@ -409,6 +578,29 @@ def parse_kinds(text: str | None) -> dict:
 
 
 def refill_one(n, cur, base, args, pool, relaxer, rng, log=print):
+    """Run search-refill on one puzzle for --minutes.
+
+    Each round makes --batch starts on the CPU workers (change + refill at your side plus a
+    random slack), relaxes the complete ones together (GPU, loosen-then-squeeze), and gives
+    the --lp-finish lowest energies the exact LP; a result below your side is kept.
+
+    Args:
+        n (int): puzzle size.
+        cur (float): your side.
+        base (numpy.ndarray): (n, 3) your packing at the origin.
+        args (argparse.Namespace): kinds, upright_tol, batch, fill_slack, fill_seconds,
+            max_milp, gap, loosen, steps, lr_start, lr_end, lp_finish, keep_going, minutes,
+            job_limit and log_every.
+        pool (Workers): CPU workers.
+        relaxer (Relaxer | CpuRelaxer): relaxer for the starts.
+        rng (numpy.random.Generator): random source.
+        log (Callable[[str], None]): output function. Defaults to print.
+
+    Returns:
+        tuple[tuple[Packing, float, str] | None, int, dict]: ((packing, side, how) of the
+            best improvement or None, rounds run, counters starts, filled, short (squares
+            short -> count) and lp).
+    """
     kinds = parse_kinds(getattr(args, 'kinds', None))
     names = [k for k, v in kinds.items() if v > 0]
     pw = np.array([kinds[k] for k in names], float)
@@ -472,6 +664,15 @@ def refill_one(n, cur, base, args, pool, relaxer, rng, log=print):
 
 
 def run(args) -> None:
+    """Run search-refill on the chosen puzzles; dry run unless --apply.
+
+    Args:
+        args (argparse.Namespace): portfolio, n, backend, precision, the refill options (see
+            refill_one), lp_turn_seconds, workers, seed, output and apply.
+
+    Returns:
+        None. Prints progress and each improvement, writes a CSV report and, with --apply, saves.
+    """
     from squarepak.optimizers.ga import CpuRelaxer
     port = load_portfolio(args.portfolio)
     targets = [n for n in (int(x) for x in parse_bands(args.n)) if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]

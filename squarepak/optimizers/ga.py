@@ -10,7 +10,7 @@ penetration energy, GPU or CPU), the exact fixed-angle LP and polish-angles' ang
 For one puzzle n at a time:
 
   * Islands (--islands, default 8) sit on a ring. Each holds --pop packings and works at its own box
-    side L_i, starting at your current side; it tolerates small overlaps.
+    side L_i, starting --start-below (2e-4) below your current side; it tolerates small overlaps.
   * Starts: your packing (lightly nudged), n+1..n+4 packings with squares removed (from the portfolio
     and --donors), and diagonal-mirror starts (half the squares, plus their mirror images across the
     diagonal; --mirror islands keep every child exactly symmetric before it is relaxed).
@@ -21,7 +21,9 @@ For one puzzle n at a time:
   * All children of all islands are relaxed together (one batch, each at its island's side).
   * Selection: the --elite lowest energies, then by energy every packing that differs enough from
     those kept (8 x 8 grid of square counts and tilt; --diversity), until --pop are kept.
-  * When an island's best is overlap-free (energy below --soft x n) its side shrinks by --shrink.
+  * When an island's best is overlap-free its side shrinks by --shrink. V2.26.2: "overlap-free" is
+    calibrated per puzzle as --floor-factor x the energy your own packing relaxes to at your side
+    (printed in the log), because on large puzzles the relax never reaches a fixed 1e-10 x n.
   * Every --legal-every generations each island's best goes through the exact fixed-angle LP; a
     result below your current side is checked exactly and kept. The island's side follows the LP.
   * Restarts: an island that has not halved its energy in --stall generations, or whose side is more
@@ -63,6 +65,17 @@ MOVE_WEIGHTS = {'row_slide': 4.56, 'band_reangle': 3.98, 'jiggle_small': 3.07, '
 
 
 def parse_weights(text: str | None) -> dict:
+    """Move weights: the defaults (MOVE_WEIGHTS) with changes from --move-weights.
+
+    Args:
+        text (str | None): e.g. "row_slide:6,region_swap:0"; None keeps the defaults.
+
+    Returns:
+        dict[str, float]: move name -> weight.
+
+    Raises:
+        ValueError: for an unknown move name.
+    """
     w = dict(MOVE_WEIGHTS)
     for tok in str(text or '').split(','):
         if ':' in tok:
@@ -75,15 +88,43 @@ def parse_weights(text: str | None) -> dict:
 
 
 def _amod(t):
-    """Distance of an angle from upright, modulo 90 degrees (0 ... 45 degrees, in radians)."""
+    """Distance of an angle from upright, modulo 90 degrees (0 ... 45 degrees, in radians).
+
+    Args:
+        t (array-like): angles, radians.
+
+    Returns:
+        numpy.ndarray: the distances.
+    """
     return np.abs(((np.asarray(t) + Q / 2) % Q) - Q / 2)
 
 
 def _same(t, t0):
+    """Whether angles t equal t0 modulo 90 degrees (within SAME = 0.01 rad).
+
+    Args:
+        t (array-like): angles.
+        t0 (float): reference angle.
+
+    Returns:
+        numpy.ndarray: boolean mask.
+    """
     return _amod(np.asarray(t) - t0) < SAME
 
 
 def _rotate(a, sel, cx, cy, th):
+    """Turn the selected squares rigidly about (cx, cy) by th, in place (positions and angles).
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing (modified).
+        sel (numpy.ndarray): boolean mask or indices of the squares to turn.
+        cx (float): centre x.
+        cy (float): centre y.
+        th (float): angle, radians.
+
+    Returns:
+        None.
+    """
     dx, dy = a[sel, 0] - cx, a[sel, 1] - cy
     c, s = np.cos(th), np.sin(th)
     a[sel, 0] = cx + c * dx - s * dy
@@ -94,11 +135,37 @@ def _rotate(a, sel, cx, cy, th):
 # --------------------------------------------------------------------------- moves (one per child)
 
 def mutate(a: np.ndarray, L: float, rng, kind: str, pick) -> np.ndarray:
-    """One move on a copy of a (n, 3). pick() returns a square index (overlap-targeted or random)."""
+    """Apply one move to a copy of a packing.
+
+    Moves: jiggle_small / jiggle_big (one square), cluster_small / cluster_big (2-8
+    neighbours), twist (a swirl fading with distance), row_slide (a row of same-angle
+    squares slides along itself), band_reangle (every square of one tilt turns by up to 1.2
+    degrees), region_mirror, region_swap, rotate45 (1-9 squares turn by 45 degrees), join4
+    (4 neighbours snap into a 2 x 2 block), block_rotate (a same-angle patch of 4-40 squares
+    turns rigidly), arm_extend (an upright square turns and joins the end of a tilted row).
+
+    Args:
+        a (numpy.ndarray): (n, 3) parent.
+        L (float): the island's box side.
+        rng (numpy.random.Generator): random source.
+        kind (str): move name (a key of MOVE_WEIGHTS).
+        pick (Callable[[], int]): returns a square index (overlap-targeted or random).
+
+    Returns:
+        numpy.ndarray: the changed copy (it may overlap; the relax fixes that).
+
+    Raises:
+        ValueError: for an unknown move.
+    """
     a = np.array(a, float)
     n = len(a)
 
     def centre():
+        """A point near a picked square (within 0.5 in x and y).
+
+        Returns:
+            numpy.ndarray: (2,) point.
+        """
         return a[pick(), :2] + rng.uniform(-0.5, 0.5, 2)
 
     if kind in ('jiggle_small', 'jiggle_big'):
@@ -202,8 +269,21 @@ def mutate(a: np.ndarray, L: float, rng, kind: str, pick) -> np.ndarray:
 
 
 def crossover(a: np.ndarray, mate: np.ndarray, L: float, rng, ratio: float) -> np.ndarray:
-    """The k squares nearest (Chebyshev) a random point of the child are replaced by the k squares
-    nearest a random point of the mate, turned by a multiple of 90 degrees and possibly mirrored."""
+    """Replace the k squares of the child nearest a random point with the k squares of the mate nearest another random point.
+
+    The mate's squares are turned by a multiple of 90 degrees, possibly mirrored, and moved
+    so the two groups share a centre. k is random, 2 ... ratio x n.
+
+    Args:
+        a (numpy.ndarray): (n, 3) child (copy of a parent).
+        mate (numpy.ndarray): (n, 3) mate.
+        L (float): box side.
+        rng (numpy.random.Generator): random source.
+        ratio (float): largest share of squares replaced.
+
+    Returns:
+        numpy.ndarray: the new child.
+    """
     a = np.array(a, float)
     n = len(a)
     k = int(rng.integers(2, max(2, int(ratio * n)) + 1))
@@ -227,14 +307,29 @@ def crossover(a: np.ndarray, mate: np.ndarray, L: float, rng, ratio: float) -> n
 # --------------------------------------------------------------------------- mirror symmetry
 
 def mirror_of(a: np.ndarray) -> np.ndarray:
-    """(x, y, angle) -> (y, x, -angle): the reflection across the diagonal y = x of the box."""
+    """Reflection across the box diagonal y = x: (x, y, angle) -> (y, x, -angle).
+
+    Args:
+        a (numpy.ndarray): (..., 3) squares.
+
+    Returns:
+        numpy.ndarray: the reflected squares.
+    """
     a = np.asarray(a, float)
     return np.stack([a[..., 1], a[..., 0], -a[..., 2]], -1)
 
 
 def mirror_start(base: np.ndarray, L: float):
-    """Half of the squares (those furthest below the diagonal) and their mirror images; for odd n one
-    square on the diagonal at 0 or 45 degrees. Returns (array, partner) with partner[i] = mirror of i."""
+    """A diagonal-mirror start: the n//2 squares furthest below the diagonal plus their mirror images (and one square on the diagonal if n is odd).
+
+    Args:
+        base (numpy.ndarray): (n, 3) packing to take the half from.
+        L (float): box side.
+
+    Returns:
+        tuple[numpy.ndarray, numpy.ndarray]: ((n, 3) symmetric start, partner index per
+            square: partner[i] is the mirror image of i; a diagonal square is its own partner).
+    """
     b = np.asarray(base, float)
     n = len(b)
     d = b[:, 0] - b[:, 1]
@@ -256,7 +351,16 @@ def mirror_start(base: np.ndarray, L: float):
 
 
 def symmetrize(a: np.ndarray, partner: np.ndarray, changed: np.ndarray) -> np.ndarray:
-    """Copy each changed square's mirror image onto its partner (squares on the diagonal are put back on it)."""
+    """Copy each changed square's mirror image onto its partner (squares on the diagonal are put back on it).
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        partner (numpy.ndarray): (n,) partner indices from mirror_start.
+        changed (numpy.ndarray): (n,) boolean mask of squares a move changed.
+
+    Returns:
+        numpy.ndarray: the symmetric copy.
+    """
     a = np.array(a, float)
     for i in np.nonzero(changed)[0]:
         j = partner[i]
@@ -271,7 +375,16 @@ def symmetrize(a: np.ndarray, partner: np.ndarray, changed: np.ndarray) -> np.nd
 # --------------------------------------------------------------------------- selection
 
 def features(a: np.ndarray, L: float, cells: int = 8) -> np.ndarray:
-    """8 x 8 grid: square count per cell (relative to the mean) and mean tilt per cell (in units of 45 degrees)."""
+    """Diversity features: square count per cell of a grid (relative to the mean) and mean tilt per cell (in units of 45 degrees).
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        L (float): box side.
+        cells (int): grid size per axis. Defaults to 8.
+
+    Returns:
+        numpy.ndarray: (2 x cells^2,) feature vector.
+    """
     n = len(a)
     ix = np.clip((a[:, 0] / L * cells).astype(int), 0, cells - 1)
     iy = np.clip((a[:, 1] / L * cells).astype(int), 0, cells - 1)
@@ -283,8 +396,22 @@ def features(a: np.ndarray, L: float, cells: int = 8) -> np.ndarray:
 
 
 def select(P: np.ndarray, E: np.ndarray, L: float, pop: int, elite: int, diversity: float):
-    """Indices to keep: the `elite` lowest energies, then (by energy) each packing at least `diversity`
-    (mean absolute feature difference) from all kept, then the lowest energies left until `pop` are kept."""
+    """Survivors of an island.
+
+    The elite lowest energies, then (by energy) each packing at least `diversity` away
+    (mean absolute feature difference) from all kept, then the lowest energies left.
+
+    Args:
+        P (numpy.ndarray): (m, n, 3) parents and children.
+        E (numpy.ndarray): (m,) energies (non-finite ones are dropped).
+        L (float): box side.
+        pop (int): survivors wanted.
+        elite (int): lowest energies always kept.
+        diversity (float): minimum feature distance.
+
+    Returns:
+        list[int]: indices of the survivors.
+    """
     order = [k for k in np.argsort(E) if np.isfinite(E[k])]
     kept = order[:elite]
     F = {k: features(P[k], L) for k in order}
@@ -302,8 +429,17 @@ def select(P: np.ndarray, E: np.ndarray, L: float, pop: int, elite: int, diversi
 
 
 def overlap_weights(a: np.ndarray, L: float) -> np.ndarray:
-    """Weight of each square for overlap targeting: its deepest overlap (pairs or walls), spread to the
-    squares within 1.5 of it, so the squares that block an overlapping one are picked too."""
+    """Weight of each square for overlap targeting: its deepest overlap, spread to the squares within 1.5 of it.
+
+    So the squares that block an overlapping one are picked too.
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing (the island's best).
+        L (float): box side.
+
+    Returns:
+        numpy.ndarray: (n,) weights (all 0 if nothing overlaps).
+    """
     v = square_violation(a, L, H0)
     if not np.any(v > 0):
         return np.zeros(len(a))
@@ -318,12 +454,40 @@ def overlap_weights(a: np.ndarray, L: float) -> np.ndarray:
 # --------------------------------------------------------------------------- relaxers
 
 class CpuRelaxer:
-    """The same Adam relax on the CPU workers, one copy per job, each at its own side."""
+    """The relaxer interface on the CPU workers: one cpu_relax_worker job per copy, each at its own side.
+
+    Attributes:
+        pool (Workers): CPU workers.
+        limit (float | None): seconds per job.
+        log (Callable[[str], None]): output function for restarts.
+    """
 
     def __init__(self, pool: Workers, limit: float | None, log):
+        """Create the relaxer.
+
+        Args:
+            pool (Workers): CPU workers.
+            limit (float | None): seconds per job.
+            log (Callable[[str], None]): output function.
+        """
         self.pool, self.limit, self.log = pool, limit, log
 
     def relax(self, Zs, L, h0, steps=300, lr0=0.005, lr_min=1e-7, **_):
+        """Relax every copy on the CPU (same interface as Relaxer.relax).
+
+        Args:
+            Zs (numpy.ndarray): (B, n, 3) copies.
+            L (float | numpy.ndarray): box side, one or one per copy.
+            h0 (float): half side of the squares.
+            steps (int): Adam steps. Defaults to 300.
+            lr0 (float): starting learning rate. Defaults to 0.005.
+            lr_min (float): final learning rate. Defaults to 1e-7.
+            **_: ignored (callback, every).
+
+        Returns:
+            tuple[numpy.ndarray, numpy.ndarray]: (relaxed copies, energies; a copy whose job
+                failed is returned unchanged with energy inf).
+        """
         Ls = np.broadcast_to(np.asarray(L, float), (len(Zs),))
         res, _ = gather(self.pool, [self.pool.submit(cpu_relax_worker, (z, float(l), h0, steps, lr0, lr_min))
                                     for z, l in zip(Zs, Ls)], self.limit, self.log, 'GA CPU relax')
@@ -335,7 +499,30 @@ class CpuRelaxer:
 # --------------------------------------------------------------------------- islands
 
 class Island:
+    """One island of the GA: a population working at its own box side.
+
+    Attributes:
+        idx (int): position on the ring.
+        mirror (bool): children are kept mirror-symmetric across the diagonal.
+        L (float): current box side.
+        P (numpy.ndarray): (pop, n, 3) population.
+        E (numpy.ndarray): (pop,) energies at L.
+        partner (numpy.ndarray | None): mirror partners (mirror islands only).
+        label (str): how the island was started.
+        age (int): generations since the last start.
+        ref_E (float): energy at the last halving (for the stall rule).
+        since (int): generations since the best energy last halved.
+        weights (numpy.ndarray | None): overlap-targeting weights.
+        rerelax (bool): re-relax the members next generation (after the side changed).
+        lp_side (float): last exact LP side of the island's best.
+    """
     def __init__(self, idx: int, mirror: bool):
+        """Create an empty island.
+
+        Args:
+            idx (int): position on the ring.
+            mirror (bool): keep children mirror-symmetric.
+        """
         self.idx, self.mirror = idx, mirror
         self.L = math.inf
         self.P = None                 # (pop, n, 3)
@@ -351,14 +538,35 @@ class Island:
 
     @property
     def best(self):
+        """The member with the lowest energy.
+
+        Returns:
+            numpy.ndarray: (n, 3) packing.
+        """
         return self.P[int(np.argmin(self.E))]
 
     @property
     def best_E(self):
+        """The lowest energy in the population.
+
+        Returns:
+            float: the energy.
+        """
         return float(np.min(self.E))
 
 
 def _nudge(a, rng, pos=(0.002, 0.01), deg=(0.2, 1.0)):
+    """Copy of a packing with every square moved and turned a little in a random direction.
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        rng (numpy.random.Generator): random source.
+        pos (tuple[float, float]): (min, max) move size. Defaults to (0.002, 0.01).
+        deg (tuple[float, float]): (min, max) turn in degrees. Defaults to (0.2, 1.0).
+
+    Returns:
+        numpy.ndarray: the nudged copy.
+    """
     a = np.array(a, float)
     n = len(a)
     a[:, :2] += rng.uniform(*pos, (n, 2)) * rng.choice([-1, 1], (n, 2))
@@ -367,8 +575,23 @@ def _nudge(a, rng, pos=(0.002, 0.01), deg=(0.2, 1.0)):
 
 
 def new_start(isl: Island, base: np.ndarray, parents, L: float, pop: int, rng):
-    """Fill an island with a fresh population: a mirror start for mirror islands, otherwise your
-    packing nudged, or an n+k packing with k squares removed."""
+    """Fill an island with a fresh population and reset its counters.
+
+    A mirror start for mirror islands; otherwise (50/50) an n+k parent with k squares
+    removed, or your packing nudged. The start is fitted into the L box and copied pop
+    times with small nudges.
+
+    Args:
+        isl (Island): the island (modified).
+        base (numpy.ndarray): (n, 3) your (or the best) packing.
+        parents (list[tuple[str, int, numpy.ndarray]]): (name, k, (n + k, 3) array) per parent.
+        L (float): box side to start at.
+        pop (int): population size.
+        rng (numpy.random.Generator): random source.
+
+    Returns:
+        None.
+    """
     from squarepak.optimizers.inherit import make_start
     n = len(base)
     isl.partner = None
@@ -400,7 +623,28 @@ def new_start(isl: Island, base: np.ndarray, parents, L: float, pop: int, rng):
 
 
 def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, relaxer, rng, log=print, viewer=None):
-    """Returns ((packing, side, how) or None, generations, stats)."""
+    """Run the island GA on one puzzle for --minutes.
+
+    Args:
+        n (int): puzzle size.
+        cur (float): your side.
+        base (numpy.ndarray): (n, 3) your packing at the origin.
+        parents (list[tuple[str, int, numpy.ndarray]]): n+1 ... n+4 parents.
+        args (argparse.Namespace): islands, mirror, pop, children, elite, diversity,
+            crossover, cross_ratio, targeting, move_weights, soft, floor_factor,
+            start_below, shrink, stall, legal_every, steps, lr_start, lr_end, minutes,
+            job_limit, frames_every and log_every.
+        pool (Workers): CPU workers (LP finishes).
+        relaxer (Relaxer | CpuRelaxer): relaxer for the children.
+        rng (numpy.random.Generator): random source.
+        log (Callable[[str], None]): output function. Defaults to print.
+        viewer (LiveView | None): frame writer, or None. Defaults to None.
+
+    Returns:
+        tuple[tuple[Packing, float, str] | None, int, dict]: ((packing, side, how) of the
+            best find or None, generations run, counters children, lp, restarts, released,
+            finds and moves (new island bests per move)).
+    """
     weights = parse_weights(getattr(args, 'move_weights', None))
     kinds = [k for k, w in weights.items() if w > 0]
     pw = np.array([weights[k] for k in kinds], float)
@@ -433,6 +677,15 @@ def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, r
     gen = 0
 
     def consider(arr, how):
+        """Keep an LP result if it validates and beats the best side so far.
+
+        Args:
+            arr (numpy.ndarray): (n, 3) arrangement.
+            how (str): how it was made.
+
+        Returns:
+            bool: True if it was kept.
+        """
         nonlocal best, best_side
         p, side = _valid(arr, f'ga-{n}|{how}')
         if p is not None and side < best_side - 1e-12:
@@ -444,6 +697,15 @@ def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, r
         return False
 
     def draw(improved=False, how=''):
+        """Save a frame: best so far (left) and the best member of the smallest-box island (right).
+
+        Args:
+            improved (bool): this frame marks an improvement. Defaults to False.
+            how (str): how the improvement was made. Defaults to "".
+
+        Returns:
+            None.
+        """
         if viewer is None:
             return
         isl = min(islands, key=lambda s: (s.L, s.best_E))
@@ -470,6 +732,15 @@ def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, r
             wsum = float(w.sum())
 
             def pick(_w=w, _s=wsum):
+                """A square index for a move: overlap-targeted with probability --targeting, else uniform.
+
+                Args:
+                    _w (numpy.ndarray): the island's overlap weights (bound at definition).
+                    _s (float): their sum (bound at definition).
+
+                Returns:
+                    int: square index.
+                """
                 if _s > 0 and rng.random() < args.targeting:
                     return int(rng.choice(n, p=_w / _s))
                 return int(rng.integers(n))
@@ -572,6 +843,15 @@ def ga_one(n: int, cur: float, base: np.ndarray, parents, args, pool: Workers, r
 
 
 def run(args) -> None:
+    """Run search-ga on the chosen puzzles; dry run unless --apply.
+
+    Args:
+        args (argparse.Namespace): portfolio, n, donors, backend, precision, the GA options
+            (see ga_one), lp_turn_seconds, workers, seed, frames, frames_every, output and apply.
+
+    Returns:
+        None. Prints progress and each improvement, writes a CSV report and, with --apply, saves.
+    """
     port = load_portfolio(args.portfolio)
     targets = [n for n in (int(x) for x in parse_bands(args.n)) if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
     donors = load_donors(args.donors) if args.donors else []

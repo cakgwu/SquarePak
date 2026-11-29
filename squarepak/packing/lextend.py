@@ -24,6 +24,14 @@ GAP = 1e-9
 
 
 def _normalized(p: Packing) -> tuple[list[Square], float]:
+    """Shift a packing's squares so the bounding box starts at (0, 0), and measure its side.
+
+    Args:
+        p (Packing): the packing.
+
+    Returns:
+        tuple[list[Square], float]: (shifted squares, side).
+    """
     xs, ys = [], []
     for s in p.squares:
         e = 0.5 * (abs(math.cos(s.angle)) + abs(math.sin(s.angle)))
@@ -35,11 +43,30 @@ def _normalized(p: Packing) -> tuple[list[Square], float]:
 
 
 def count_for(n0: int, s0: float, m: int) -> int:
+    """Number of squares in an L-extension: n0 + m*floor(s0) + m*floor(s0 + m).
+
+    Args:
+        n0 (int): squares in the core packing.
+        s0 (float): side of the core packing.
+        m (int): width of the added L strip, >= 1.
+
+    Returns:
+        int: the extended packing's n.
+    """
     return n0 + m * math.floor(s0) + m * math.floor(s0 + m)
 
 
 def l_extend(p: Packing, m: int, gap: float = GAP) -> Packing:
-    """P in the corner plus m-wide grid strips on the right and top."""
+    """Place P in the corner and add m-wide grid strips on the right and on top.
+
+    Args:
+        p (Packing): the core packing.
+        m (int): strip width in squares, >= 1.
+        gap (float): space between P and the strips. Defaults to GAP (1e-9).
+
+    Returns:
+        Packing: the extended packing, side about s0 + m (not validated here).
+    """
     base, s0 = _normalized(p)
     rows = math.floor(s0)
     cols = math.floor(s0 + m)
@@ -55,7 +82,17 @@ def l_extend(p: Packing, m: int, gap: float = GAP) -> Packing:
 
 def best_extensions(portfolio: dict[int, Packing], rounds: int = 3, max_n: int = 1000,
                     verbose: bool = False) -> dict[int, Packing]:
-    """Return validated L-extensions that beat the portfolio (by direct count n)."""
+    """Find L-extensions that beat the portfolio, repeating so extensions can be extended again.
+
+    Args:
+        portfolio (dict[int, Packing]): current packings by n.
+        rounds (int): extension passes. Defaults to 3.
+        max_n (int): largest n to build. Defaults to 1000.
+        verbose (bool): print how many packings each round built. Defaults to False.
+
+    Returns:
+        dict[int, Packing]: validated packings that beat the portfolio, by n.
+    """
     cur = dict(portfolio)
     sides = {n: enclosing_side(p) for n, p in cur.items()}
     found: dict[int, Packing] = {}

@@ -15,10 +15,35 @@ from squarepak.validation.checks import validate
 
 
 def _score(port, lo, hi):
+    """Sum of the score terms of the portfolio over n = lo ... hi.
+
+    Args:
+        port (dict[int, Packing]): packings for every n in the range.
+        lo (int): first n.
+        hi (int): last n.
+
+    Returns:
+        float: the partial score.
+    """
     return sum(enclosing_side(port[n]) / math.sqrt(n) - 1 for n in range(lo, hi + 1))
 
 
 def run(args) -> None:
+    """Run the squeeze command: monotone fill and/or per-puzzle squeeze passes over a range of n.
+
+    Args:
+        args (argparse.Namespace): start_n and end_n (puzzle range), portfolio (folder),
+            monotone (bool, first take the best larger packing with squares removed), passes
+            (int, squeeze passes), order (puzzle order within a pass), time_per_n (seconds
+            per puzzle), seeds (starts per neighbour packing), seed (random seed), workers
+            (int, processes), output (report file), verbose (bool) and apply (bool, save).
+
+    Returns:
+        None. Prints each improvement and, with --apply, saves them.
+
+    Raises:
+        ValueError: for an invalid puzzle range.
+    """
     if not 1 <= args.start_n <= args.end_n <= 1000:
         raise ValueError('Invalid puzzle range')
     stored = load_portfolio(args.portfolio)
@@ -56,7 +81,11 @@ def run(args) -> None:
                   f'about {eta:.0f} min', flush=True)
 
             def stream():
-                """Yield (n, result) as each puzzle finishes."""
+                """Yield (n, result) for every target puzzle as it finishes (parallel if workers > 1).
+
+                Yields:
+                    tuple[int, object]: (n, the improve()/improve_worker() result for that n).
+                """
                 if workers > 1:
                     with ProcessPoolExecutor(max_workers=workers) as ex:
                         futures = {ex.submit(improve_worker, (

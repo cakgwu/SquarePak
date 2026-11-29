@@ -14,6 +14,15 @@ from squarepak.packing.constructive import constructive_seed
 
 @dataclass(frozen=True)
 class SearchResult:
+    """Outcome of search().
+
+    Attributes:
+        packing (Packing): best validated packing (normalized).
+        starts (int): starts run.
+        evaluations (int): energy evaluations.
+        feasible (int): states that passed the exact check.
+        improved (bool): whether the result is smaller than the start.
+    """
     packing: Packing
     starts: int
     evaluations: int
@@ -22,10 +31,17 @@ class SearchResult:
 
 
 def _energy(z, weight):
-    """Continuous penalty: bounding square side + squared SAT penetration.
+    """Continuous penalty: enclosing side + weight x sum of squared pair penetrations.
 
-    SAT penetration is zero when any separating axis exists. For a colliding
-    pair, the smallest axis penetration is a useful (non-smooth) proxy.
+    Penetration is zero when a separating axis exists; for an overlapping pair the
+    smallest axis penetration is used (a non-smooth proxy).
+
+    Args:
+        z (numpy.ndarray): (n, 3) state.
+        weight (float): penalty weight.
+
+    Returns:
+        float: the energy.
     """
     n = z.shape[0]
     xy=z[:,:2]; angle=z[:,2]
@@ -52,12 +68,44 @@ def _energy(z, weight):
 
 
 def _packing(z, source):
+    """Turn an (n, 3) state into a Packing.
+
+    Args:
+        z (numpy.ndarray): rows x, y, angle.
+        source (str): provenance label.
+
+    Returns:
+        Packing: the packing.
+    """
     return Packing.from_squares((Square(float(x),float(y),float(a)) for x,y,a in z),source)
 
 
 def search(start: Packing, starts=8, iterations=2500, seed=2026,
            penalty=12.0, translation=0.28, rotation=0.18,
            refine=False, max_n=80):
+    """CPU multi-start annealing on the penalty energy (moves of one square, of groups, and compression).
+
+    Starts: the given packing, the grid, a perturbed copy, and the constructive seed in
+    turn. Only exactly validated states can become the result; optional SLSQP rotation
+    refinement at the end.
+
+    Args:
+        start (Packing): a valid packing, 1 <= n <= max_n.
+        starts (int): number of starts, >= 1. Defaults to 8.
+        iterations (int): moves per start, >= 1. Defaults to 2500.
+        seed (int): random seed. Defaults to 2026.
+        penalty (float): overlap weight, > 0. Defaults to 12.0.
+        translation (float): initial move size, > 0. Defaults to 0.28.
+        rotation (float): initial turn size, radians, > 0. Defaults to 0.18.
+        refine (bool): run refine_rotations on the result. Defaults to False.
+        max_n (int): largest n allowed (CPU cost). Defaults to 80.
+
+    Returns:
+        SearchResult: the best packing and counters.
+
+    Raises:
+        ValueError: for an invalid start, n above max_n, or invalid settings.
+    """
     if not validate(start,tolerance=0.0).valid: raise ValueError('Start must be feasible')
     if not 1 <= start.n <= max_n: raise ValueError('n exceeds configured CPU search limit')
     if starts<1 or iterations<1 or penalty<=0 or translation<=0 or rotation<=0:

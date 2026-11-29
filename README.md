@@ -1,4 +1,4 @@
-# SquarePak V2.26.2
+# SquarePak V2.26.3
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
@@ -222,6 +222,7 @@ Command notes:
 | V2.26.0 | `search-refill` (tilted-core changes + exact upright refill, after Deotte's FTMC + MILP refill notebook); README title shows the version | — |
 | V2.26.1 | Fixed: `search-refill` rounds lost most of their starts when one exact refill ran past the job limit (the MILP could overrun its own time limit with `--upright-tol 0.001`, up to 600,000 rows). Now more than `--max-milp` (2000) undecided candidates, or no MILP solution in time, use a greedy fill; refills on 409/410/491 take 0.6-2.5 s. `--job-limit` default 300 s for search-refill. Note: `--upright-tol 0.001` cannot rebuild these packings (5-9 squares short on 409, 410, 491), keep the default 0.5 | — |
 | V2.26.2 | Fixed: `search-ga` never searched below your side on large puzzles. Its islands shrink only when their best packing counts as overlap-free, and the fixed threshold (1e-10 x n) was never reached: after 300 Adam steps your own n=456 packing relaxes to ~6e-07, and a box 2e-4 smaller relaxes to the same energy, so energy could not tell them apart. Now: 1500 steps and lr-end 1e-9 by default (n=456: ~1e-08 at your side, 2.2e-08 at 2e-4 below, 5e-07 at 1e-3 below); the threshold is calibrated per puzzle from your own packing relaxed at your side (`--floor-factor`, default 1); islands start 2e-4 below your side (`--start-below`); the log prints the floor. Check on n=456 (CPU): islands hold at 2e-4 below, best LP side within 3.2e-5 of yours (was 9e-4) | — |
+| V2.26.3 | Code documentation: every module, class, method and function has a docstring (Google style: what it does, Args with types and defaults, Returns, Raises), and every command and option has --help text (defaults shown). No code was changed: each file was checked against the previous version with docstrings and help texts removed | — |
 
 Notes:
 

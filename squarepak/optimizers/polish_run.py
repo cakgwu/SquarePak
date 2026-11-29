@@ -25,7 +25,14 @@ from squarepak.validation.checks import validate
 
 
 def parse_n(spec: str) -> list[int]:
-    """'335', '335,592' or ranges like '330-1000' (and mixtures)."""
+    """Parse a puzzle list: "335", "335,592", ranges like "330-1000", or mixtures.
+
+    Args:
+        spec (str): the list text.
+
+    Returns:
+        list[int]: puzzle sizes in the order given (ranges expanded).
+    """
     out = []
     for part in str(spec).split(','):
         part = part.strip()
@@ -44,7 +51,14 @@ class _Hung(Exception):
 
 
 def _kill(pool):
-    """Stop every worker process of a pool at once (a hung LP does not stop by itself)."""
+    """Stop every worker process of a pool at once (a hung LP does not stop by itself).
+
+    Args:
+        pool (concurrent.futures.ProcessPoolExecutor): the pool.
+
+    Returns:
+        None.
+    """
     for proc in list(getattr(pool, '_processes', {}).values()):
         try:
             proc.kill()
@@ -54,7 +68,15 @@ def _kill(pool):
 
 
 def _single(job, limit):
-    """Run one puzzle in its own one-worker pool; returns (result, what) with what in ok/crashed/hung."""
+    """Run one puzzle in its own one-worker pool, with a time limit.
+
+    Args:
+        job (tuple): arguments for polish_worker.
+        limit (float): seconds before the puzzle counts as hung.
+
+    Returns:
+        tuple[object, str]: (the polish_worker result or None, "ok", "crashed" or "hung").
+    """
     pool = ProcessPoolExecutor(max_workers=1)
     try:
         return pool.submit(polish_worker, job).result(timeout=limit), 'ok'
@@ -68,6 +90,22 @@ def _single(job, limit):
 
 
 def run(args) -> None:
+    """Run polish-angles: one puzzle per CPU worker for --minutes; save smaller validated packings with --apply.
+
+    Puzzles come from --n, --all, --top-gaps K or --seeds K. If a worker process dies, the
+    puzzles that were running are retried one at a time in their own worker; a puzzle still
+    running after the hang limit is stopped and skipped (its saved packing is unchanged).
+
+    Args:
+        args (argparse.Namespace): portfolio, n, all, top_gaps, seeds, minutes, workers,
+            seed, margin, deltas, bin_deg, trust, single_upright, hang_limit, output and apply.
+
+    Returns:
+        None. Prints each result and writes a CSV report to --output.
+
+    Raises:
+        SystemExit: if no puzzles were chosen.
+    """
     port = load_portfolio(args.portfolio)
     if args.seeds:
         from squarepak.optimizers.seeds import rank_seeds
@@ -106,9 +144,26 @@ def run(args) -> None:
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'saved'])
 
         def job(n):
+            """polish_worker arguments for puzzle n.
+
+            Args:
+                n (int): puzzle size.
+
+            Returns:
+                tuple: (n, array, seconds, seed, margin, options).
+            """
             return (n, to_arrays(port[n]), args.minutes * 60, args.seed + n, getattr(args, 'margin', None), opts)
 
         def handle(n, result):
+            """Report one finished puzzle and save it if it validates and is smaller.
+
+            Args:
+                n (int): puzzle size.
+                result (tuple): polish_worker output (n, array, side, log lines).
+
+            Returns:
+                None.
+            """
             totals['done'] += 1
             _, arr, L, lines = result
             old = enclosing_side(port[n])

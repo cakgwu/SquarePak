@@ -33,12 +33,31 @@ HALF = 0.5
 
 
 def _half_width(theta, alpha):
+    """Half-width of unit squares at angle theta measured along direction alpha.
+
+    Args:
+        theta (numpy.ndarray | float): square angles, radians.
+        alpha (numpy.ndarray | float): direction angles, radians.
+
+    Returns:
+        numpy.ndarray | float: 0.5 x (|cos(theta - alpha)| + |sin(theta - alpha)|).
+    """
     d = theta - alpha
     return HALF * (np.abs(np.cos(d)) + np.abs(np.sin(d)))
 
 
 def _choose_axes(P, T, pairs):
-    """For each pair, the edge normal (of i or j) with the largest separation gap."""
+    """For each pair, the edge normal (of i or j) with the largest separation gap.
+
+    Args:
+        P (numpy.ndarray): (n, 2) centres.
+        T (numpy.ndarray): (n,) angles.
+        pairs (numpy.ndarray): (m, 2) square index pairs.
+
+    Returns:
+        tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]: per pair the axis angle, the
+            sign of j's side along it (+1/-1) and the current gap.
+    """
     i, j = pairs[:, 0], pairs[:, 1]
     d = P[j] - P[i]
     best_gap = np.full(len(pairs), -np.inf)
@@ -55,7 +74,18 @@ def _choose_axes(P, T, pairs):
 
 
 def lp_step(P, T, trust=0.25, radius_extra=0.15):
-    """One LP: minimise L over centres (angles fixed). Returns (P_new, L) or None."""
+    """One LP: minimise the side L over the centres, angles fixed, each pair separated along its chosen axis by MARGIN.
+
+    Args:
+        P (numpy.ndarray): (n, 2) current centres.
+        T (numpy.ndarray): (n,) fixed angles.
+        trust (float): largest move per square in x and y. Defaults to 0.25.
+        radius_extra (float): extra distance for the candidate pair search. Defaults to 0.15.
+
+    Returns:
+        tuple[numpy.ndarray, float] | None: (new centres (n, 2), side L) or None if the LP
+            failed (for example infeasible from an overlapping start).
+    """
     n = len(P)
     tree = cKDTree(P)
     pairs = np.array(sorted(tree.query_pairs(math.sqrt(2) + 2 * trust + radius_extra)), dtype=np.int64)
@@ -99,7 +129,19 @@ def lp_step(P, T, trust=0.25, radius_extra=0.15):
 
 
 def lp_solve(P, T, iters=8, trust=0.25, tol=1e-12):  # noqa: D401
-    """Repeat LP steps (re-choosing axes) until the side stops falling."""
+    """Repeat LP steps, re-choosing the separating axes, until the side stops falling.
+
+    Args:
+        P (numpy.ndarray): (n, 2) centres.
+        T (numpy.ndarray): (n,) fixed angles.
+        iters (int): largest number of LP steps. Defaults to 8.
+        trust (float): move limit per step. Defaults to 0.25.
+        tol (float): smallest decrease that counts as progress. Defaults to 1e-12.
+
+    Returns:
+        tuple[numpy.ndarray, float] | None: (best centres, best side) or None if the first
+            step failed.
+    """
     best = None
     for _ in range(iters):
         out = lp_step(P, T, trust=trust)
@@ -115,7 +157,15 @@ def lp_solve(P, T, iters=8, trust=0.25, tol=1e-12):  # noqa: D401
 
 
 def angle_classes(T, bin_deg=0.5):
-    """Group squares by angle (folded into [-45, 45) degrees), bins of bin_deg."""
+    """Group squares by angle (folded into [-45, 45) degrees) in bins of bin_deg.
+
+    Args:
+        T (numpy.ndarray): (n,) angles, radians.
+        bin_deg (float): bin width in degrees. Defaults to 0.5.
+
+    Returns:
+        list[numpy.ndarray]: index arrays, largest group first.
+    """
     f = (np.degrees(T) + 45) % 90 - 45
     keys = np.round(f / bin_deg).astype(int)
     out = {}
@@ -131,9 +181,26 @@ TRUST = 0.25
 
 def polish(a, seconds=120.0, rng=None, log=None, deltas=DELTAS, bin_deg=BIN_DEG, trust=TRUST,
            single_upright=False):
-    """Translation LP, then class-wise and single-square angle trials, within `seconds`.
+    """Translation LP, then class-wise and single-square angle trials, within a time limit.
 
-    a: (n, 3) array of x, y, theta. Returns (best array, best side)."""
+    For each turn size in deltas (largest first), every angle group, then every tilted
+    square (plus, with single_upright, every upright square within 1.6 of a tilted one), is
+    turned by +delta and -delta; a turn is kept if the LP side gets smaller.
+
+    Args:
+        a (numpy.ndarray): (n, 3) x, y, angle.
+        seconds (float): time limit. Defaults to 120.0.
+        rng (numpy.random.Generator | None): random order of single squares. Defaults to None (seed 0).
+        log (Callable[[str], None] | None): progress output. Defaults to None.
+        deltas (tuple[float, ...]): turn sizes in radians. Defaults to DELTAS
+            (2e-3, 5e-4, 1e-4, 2e-5).
+        bin_deg (float): angle group width, degrees. Defaults to BIN_DEG (0.5).
+        trust (float): LP move limit. Defaults to TRUST (0.25).
+        single_upright (bool): also turn uprights next to tilted squares. Defaults to False.
+
+    Returns:
+        tuple[numpy.ndarray, float]: (best (n, 3) array, its side); (a, inf) if the first LP failed.
+    """
     rng = rng or np.random.default_rng(0)
     t_end = time.time() + seconds
     P, T = a[:, :2].copy(), a[:, 2].copy()
@@ -178,9 +245,16 @@ def polish(a, seconds=120.0, rng=None, log=None, deltas=DELTAS, bin_deg=BIN_DEG,
 
 
 def polish_worker(args):
-    """Process-pool entry: (n, array, seconds, seed[, margin[, options]]) -> (n, array, side, log lines).
+    """Process-pool entry for polish-angles.
 
-    options: dict with any of deltas, bin_deg, trust, single_upright."""
+    Args:
+        args (tuple): (n: int, a: array (n, 3), seconds: float, seed: int[, margin: float
+            or None[, options: dict]]). options may hold deltas, bin_deg, trust and
+            single_upright. A margin sets the module-wide pair gap MARGIN in this worker.
+
+    Returns:
+        tuple[int, numpy.ndarray, float, list[str]]: (n, best array, side, log lines).
+    """
     global MARGIN
     n, a, seconds, seed = args[:4]
     if len(args) > 4 and args[4] is not None:

@@ -14,6 +14,15 @@ from squarepak.optimizers.contact_v25 import _graph, _cluster
 
 @dataclass(frozen=True)
 class RepairResult:
+    """Outcome of refine_repair.
+
+    Attributes:
+        packing (Packing): best packing found.
+        attempted (int): destroy/repair attempts.
+        accepted (int): attempts that improved the side (plus a successful polish).
+        status (str): "improved" or "no improvement".
+        diagnostics (tuple[str, ...]): log lines.
+    """
     packing: Packing
     attempted: int
     accepted: int
@@ -21,11 +30,31 @@ class RepairResult:
     diagnostics: tuple[str, ...]
 
 def _box(squares):
+    """Bounding box of a list of squares ((0, 0, 0, 0) if empty).
+
+    Args:
+        squares (list[Square]): the squares.
+
+    Returns:
+        tuple[float, float, float, float]: (xmin, ymin, xmax, ymax).
+    """
     if not squares:return (0.,0.,0.,0.)
     return bounds(Packing.from_squares(squares))
 
 def _anchors(placed, original, side, rng, limit):
     # Centers at a square's edge and corners, plus existing locations.
+    """Candidate centres for re-inserting a removed square: next to edges and corners of placed squares.
+
+    Args:
+        placed (list[Square]): squares already placed.
+        original (Square): the removed square (its old position is always a candidate).
+        side (float): current side (limits how far candidates may be).
+        rng (random.Random): random source for the diverse tail of the list.
+        limit (int): candidates to return.
+
+    Returns:
+        list[tuple[float, float]]: candidate centres, most compact first.
+    """
     coords={(round(original.x,8),round(original.y,8))}
     if not placed:return [(original.x,original.y)]
     xmin,ymin,xmax,ymax=_box(placed)
@@ -53,6 +82,19 @@ def _anchors(placed, original, side, rng, limit):
     return candidates
 
 def _insert(placed, square, side, rng, candidate_limit, rotations):
+    """Collision-free placements of one square among the placed ones.
+
+    Args:
+        placed (list[Square]): squares already placed.
+        square (Square): the square to insert (its angle is always tried).
+        side (float): current side.
+        rng (random.Random): random source.
+        candidate_limit (int): anchor positions tried.
+        rotations (bool): also try 0, 45, -45 and 90 degrees.
+
+    Yields:
+        Square: each placement that does not overlap a placed square.
+    """
     angles=[square.angle]
     if rotations:
         angles.extend((0.,math.pi/4,-math.pi/4,math.pi/2))
@@ -68,6 +110,19 @@ def _insert(placed, square, side, rng, candidate_limit, rotations):
             yield cand
 
 def _repair(start, removed, beam_width, candidate_limit, rotations, rng):
+    """Beam-search re-insertion of the removed squares (two insertion orders).
+
+    Args:
+        start (Packing): the current packing.
+        removed (Iterable[int]): indices of the squares taken out.
+        beam_width (int): partial states kept per step.
+        candidate_limit (int): placements tried per square.
+        rotations (bool): allow other angles on re-insertion.
+        rng (random.Random): random source.
+
+    Returns:
+        Packing | None: the best validated packing smaller than start, or None.
+    """
     original=start.squares
     remaining={i:s for i,s in enumerate(original) if i not in removed}
     base=list(remaining.values())
@@ -110,6 +165,29 @@ def _repair(start, removed, beam_width, candidate_limit, rotations, rng):
 def refine_repair(start: Packing, *, groups=12,remove_count=3,beam_width=8,
                   candidates=60,rotations=False,seed=27,polish=False,
                   polish_groups=3,polish_maxiter=40):
+    """Destroy-and-repair search: remove a few neighbouring squares and re-insert them elsewhere.
+
+    Changes contact topology, which local refiners cannot do. Optionally polishes an
+    improvement with refine_feasible.
+
+    Args:
+        start (Packing): a valid packing.
+        groups (int): destroy attempts. Defaults to 12.
+        remove_count (int): squares removed per attempt. Defaults to 3.
+        beam_width (int): beam width of the re-insertion. Defaults to 8.
+        candidates (int): placements tried per square. Defaults to 60.
+        rotations (bool): allow other angles on re-insertion. Defaults to False.
+        seed (int): random seed. Defaults to 27.
+        polish (bool): run refine_feasible after an improvement. Defaults to False.
+        polish_groups (int): clusters for the polish. Defaults to 3.
+        polish_maxiter (int): SLSQP iterations for the polish. Defaults to 40.
+
+    Returns:
+        RepairResult: the best packing and counters.
+
+    Raises:
+        ValueError: for an invalid start or non-positive settings.
+    """
     if not validate(start,tolerance=0.).valid:raise ValueError('initial packing invalid')
     if min(groups,remove_count,beam_width,candidates)<1:raise ValueError('positive search settings required')
     rng=random.Random(seed)

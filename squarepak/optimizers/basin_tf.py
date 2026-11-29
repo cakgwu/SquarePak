@@ -19,7 +19,11 @@ from squarepak.optimizers.basin_core import batched_energy, padded_pairs, NumpyO
 
 
 def setup_gpu() -> list:
-    """Let TensorFlow grow GPU memory as needed instead of taking all 24 GB at once."""
+    """Let TensorFlow grow GPU memory as needed instead of taking all of it at once.
+
+    Returns:
+        list: the visible GPU devices (empty if none).
+    """
     gpus = tf.config.list_physical_devices('GPU')
     for g in gpus:
         try:
@@ -30,24 +34,62 @@ def setup_gpu() -> list:
 
 
 class TFOps:
+    """TensorFlow versions of the array operations used by batched_energy (see NumpyOps).
+
+    Attributes:
+        cos, sin, abs: element-wise TensorFlow functions.
+    """
     cos = staticmethod(tf.cos)
     sin = staticmethod(tf.sin)
     abs = staticmethod(tf.abs)
 
     @staticmethod
     def gather(x, idx):
+        """Per-copy gather: element idx[b, k] of row b.
+
+        Args:
+            x (tf.Tensor): (B, n).
+            idx (tf.Tensor): (B, P) int32.
+
+        Returns:
+            tf.Tensor: (B, P).
+        """
         return tf.gather(x, idx, batch_dims=1)
 
     @staticmethod
     def min_of(terms):
+        """Element-wise minimum of a list of equally shaped tensors.
+
+        Args:
+            terms (list[tf.Tensor]): tensors of shape (B, P).
+
+        Returns:
+            tf.Tensor: (B, P) minimum.
+        """
         return tf.reduce_min(tf.stack(terms, axis=0), axis=0)
 
     @staticmethod
     def relu(x):
+        """max(x, 0) element-wise.
+
+        Args:
+            x (tf.Tensor): any shape.
+
+        Returns:
+            tf.Tensor: same shape.
+        """
         return tf.nn.relu(x)
 
     @staticmethod
     def sum_last(x):
+        """Sum over the last axis.
+
+        Args:
+            x (tf.Tensor): (B, k).
+
+        Returns:
+            tf.Tensor: (B,).
+        """
         return tf.reduce_sum(x, axis=-1)
 
 
@@ -55,7 +97,17 @@ _STEP_CACHE: dict = {}
 
 
 def _step_fn(h0: float, dtype):
-    """One compiled Adam step: (Z, m, v) -> (Z, m, v, E). Traced once per (h0, dtype)."""
+    """One compiled Adam step for the batched energy, traced once per (h0, dtype) and cached.
+
+    Args:
+        h0 (float): half side of the squares.
+        dtype (tf.DType): tf.float32 or tf.float64.
+
+    Returns:
+        Callable: step(Z, m, v, pi, pj, mask, L, lr, t) -> (Z, m, v, E), where m and v are
+            Adam's moment estimates, t the 1-based step number and E the per-copy energy
+            before the step.
+    """
     key = (round(h0, 15), dtype)
     if key in _STEP_CACHE:
         return _STEP_CACHE[key]
@@ -72,6 +124,22 @@ def _step_fn(h0: float, dtype):
 
     @tf.function(input_signature=spec)
     def step(Z, m, v, pi, pj, mask, L, lr, t):
+        """Adam update of all copies at once.
+
+        Args:
+            Z (tf.Tensor): (B, n, 3) positions and angles.
+            m (tf.Tensor): first moment, same shape.
+            v (tf.Tensor): second moment, same shape.
+            pi (tf.Tensor): (B, P) pair first indices.
+            pj (tf.Tensor): (B, P) pair second indices.
+            mask (tf.Tensor): (B, P) 1/0 pair mask.
+            L (tf.Tensor): (B,) box sides.
+            lr (tf.Tensor): learning rate (scalar).
+            t (tf.Tensor): 1-based step number (scalar).
+
+        Returns:
+            tuple[tf.Tensor, tf.Tensor, tf.Tensor, tf.Tensor]: (new Z, new m, new v, energy before the step).
+        """
         with tf.GradientTape() as tape:
             tape.watch(Z)
             E = batched_energy(TFOps, Z, pi, pj, mask, L, h0)
@@ -89,7 +157,17 @@ def _step_fn(h0: float, dtype):
 
 
 def energy_tf(Zs: np.ndarray, L: float, h0: float, dtype=tf.float64):
-    """Batched energy and gradient on TensorFlow (used by the self-test)."""
+    """Batched energy and its gradient with TensorFlow (used by the self-test).
+
+    Args:
+        Zs (numpy.ndarray): (B, n, 3) packings.
+        L (float): box side.
+        h0 (float): half side of the squares.
+        dtype (tf.DType): precision. Defaults to tf.float64.
+
+    Returns:
+        tuple: (energies (B,), gradient (B, n, 3), (pi, pj, mask) pairs used).
+    """
     pi, pj, mask, _ = padded_pairs(Zs)
     Z = tf.constant(Zs, dtype)
     with tf.GradientTape() as tape:
@@ -102,28 +180,66 @@ def energy_tf(Zs: np.ndarray, L: float, h0: float, dtype=tf.float64):
 
 
 def relaxer_for(precision: int = 32) -> 'Relaxer':
-    """The GPU relaxer in 32-bit (default, fastest) or 64-bit floats (V2.20.7, --precision 64).
+    """The GPU relaxer in 32-bit (fastest) or 64-bit floats (V2.20.7, --precision 64).
 
-    64-bit keeps about 16 significant digits instead of about 7, so Adam steps far below 1e-6 still
-    move squares; an RTX 3090 does 64-bit arithmetic at 1/64 of its 32-bit rate, but this relax is
-    mostly element-by-element memory work, so the real slowdown is much smaller (see --self-test)."""
+    64-bit keeps about 16 significant digits instead of about 7, so Adam steps far below
+    1e-6 still move squares; an RTX 3090 does 64-bit arithmetic at 1/64 of its 32-bit rate,
+    but this relax is mostly element-by-element memory work, so the real slowdown is much
+    smaller (see --self-test).
+
+    Args:
+        precision (int): 32 or 64. Defaults to 32.
+
+    Returns:
+        Relaxer: a relaxer using tf.float32 or tf.float64.
+
+    Raises:
+        ValueError: for any other precision.
+    """
     if int(precision) not in (32, 64):
         raise ValueError(f'precision must be 32 or 64, not {precision}')
     return Relaxer(tf.float64 if int(precision) == 64 else tf.float32)
 
 
 class Relaxer:
-    """Relax B copies of one packing at a fixed side L on the GPU."""
+    """Relax B packings at once on the GPU: Adam on the overlap energy inside a box.
+
+    Attributes:
+        dtype (tf.DType): tf.float32 or tf.float64.
+        np_dtype (type): the matching NumPy dtype.
+    """
 
     def __init__(self, dtype=tf.float32):
+        """Create a relaxer.
+
+        Args:
+            dtype (tf.DType): tf.float32 (default) or tf.float64.
+        """
         self.dtype = dtype
         self.np_dtype = np.float32 if dtype == tf.float32 else np.float64
 
     def relax(self, Zs: np.ndarray, L: float, h0: float, steps: int = 1500,
               lr0: float = 0.02, lr_min: float = 2e-5, refresh: int = 250,
               callback=None, every: int = 100):
-        """callback(step, Z, E), if given, is called every `every` steps with NumPy copies
-        of the positions and the per-copy energies (used by search-insert --watch)."""
+        """Run Adam on B packings with a cosine learning-rate schedule; candidate pairs are refreshed regularly.
+
+        Args:
+            Zs (numpy.ndarray): (B, n, 3) starting packings.
+            L (float | numpy.ndarray): box side, one for all copies or one per copy (V2.25).
+            h0 (float): half side of the squares (0.5 = exact unit squares).
+            steps (int): Adam steps. Defaults to 1500.
+            lr0 (float): learning rate at the start. Defaults to 0.02.
+            lr_min (float): learning rate at the end. Defaults to 2e-5.
+            refresh (int): steps between candidate-pair updates. Defaults to 250.
+            callback (Callable | None): callback(step, Z, E) with NumPy copies of the positions
+                and per-copy energies, called every `every` steps (search-insert --watch).
+                Defaults to None.
+            every (int): steps between callbacks. Defaults to 100.
+
+        Returns:
+            tuple[numpy.ndarray, numpy.ndarray]: (final packings (B, n, 3) in float64, final
+                energy per copy (B,)).
+        """
         step = _step_fn(h0, self.dtype)
         B = len(Zs)
         Z = tf.constant(Zs, self.dtype)
@@ -149,7 +265,16 @@ class Relaxer:
 
 
 def self_test(precision: int = 32) -> bool:
-    """Run on the user's machine: GPU visible, TF energy/gradient == NumPy, relax works."""
+    """Check this machine: GPU visible, TensorFlow energy and gradient equal the NumPy code, relax works and its speed.
+
+    Prints each check with PASS or FAIL.
+
+    Args:
+        precision (int): 32 or 64, the relaxer precision to time. Defaults to 32.
+
+    Returns:
+        bool: True if every check passed.
+    """
     from squarepak.optimizers.squeeze import energy_grad, solve_at, to_arrays, _fit_into
     from squarepak.packing.grid import grid
     ok = True

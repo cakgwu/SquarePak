@@ -9,6 +9,18 @@ from squarepak.portfolio.store import save_best
 COLUMNS = ["id", "n", "square_id", "x", "y", "angle"]
 
 def parse_csv(path: str | Path) -> dict[int, Packing]:
+    """Read a competition-schema CSV strictly: any bad row or puzzle raises.
+
+    Args:
+        path (str | Path): CSV with columns id, n, square_id, x, y, angle (angle in radians).
+
+    Returns:
+        dict[int, Packing]: one validated packing per n (source "csv:<file name>").
+
+    Raises:
+        ValueError: for missing columns, a repeated id or square_id, n or square_id out of
+            range, a non-finite value, an incomplete puzzle, or a puzzle that fails validation.
+    """
     groups: dict[int, dict[int, Square]] = {}
     ids: set[int] = set()
     with Path(path).open(newline="", encoding="utf-8-sig") as handle:
@@ -36,6 +48,15 @@ def parse_csv(path: str | Path) -> dict[int, Packing]:
     return result
 
 def import_csv(path: str | Path, portfolio: str | Path) -> tuple[int, int]:
+    """Parse a CSV strictly and save every packing that beats the portfolio.
+
+    Args:
+        path (str | Path): competition-schema CSV.
+        portfolio (str | Path): portfolio folder.
+
+    Returns:
+        tuple[int, int]: (puzzles read, puzzles saved because they were strictly better).
+    """
     packings = parse_csv(path)
     improved = sum(save_best(p, portfolio) for p in packings.values())
     return len(packings), improved
@@ -44,10 +65,21 @@ def import_csv(path: str | Path, portfolio: str | Path) -> tuple[int, int]:
 # --------------------------------------------------------------------------- V2.19.2: import-csv command
 
 def read_rows(path: str | Path) -> dict[int, list[tuple[float, float, float]]]:
-    """Competition-schema rows grouped by n, without stopping on a bad puzzle.
+    """Read a competition-schema CSV leniently, grouping rows by n.
 
-    Returns {n: rows in square_id order}; puzzles with missing, repeated or
-    non-finite squares are left out (reported by run_csv)."""
+    Unlike parse_csv, a bad puzzle does not stop the file: it is marked and the rest is read.
+
+    Args:
+        path (str | Path): CSV with columns id, n, square_id, x, y, angle.
+
+    Returns:
+        dict[int, list[tuple[float, float, float]] | None]: for each n, its (x, y, angle) rows
+            in square_id order, or None if the puzzle has missing, repeated, out-of-range or
+            non-finite squares.
+
+    Raises:
+        ValueError: if the required columns are missing.
+    """
     groups: dict[int, dict[int, tuple[float, float, float]]] = {}
     bad: set[int] = set()
     with Path(path).open(newline="", encoding="utf-8-sig") as handle:
@@ -77,7 +109,22 @@ def read_rows(path: str | Path) -> dict[int, list[tuple[float, float, float]]]:
 
 
 def run_csv(args) -> None:
-    """import-csv: best packing per n from one CSV or a folder of them; dry run unless --apply."""
+    """Run import-csv: take the best packing per n from one CSV or a folder of CSVs.
+
+    Each puzzle is dilated by --gap about its centre (so exact contacts become small gaps),
+    validated exactly, and compared with the portfolio. Dry run unless --apply.
+
+    Args:
+        args (argparse.Namespace): input (CSV file or folder, searched recursively),
+            portfolio (folder), gap (float, relative dilation), apply (bool, save
+            improvements) and verbose (bool, also report rejected and non-improving puzzles).
+
+    Returns:
+        None. Results are printed and, with --apply, saved.
+
+    Raises:
+        SystemExit: if a folder holds no .csv files.
+    """
     from squarepak.geometry.core import enclosing_side
     from squarepak.importers.txt_import import _to_packing
     from squarepak.portfolio.store import load_portfolio

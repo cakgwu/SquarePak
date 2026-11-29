@@ -1,9 +1,19 @@
+"""Static image of one packing (matplotlib)."""
 import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon,Rectangle
 from squarepak.geometry.core import vertices,bounds
 from squarepak.models import Packing
 
 def save_plot(p:Packing,path:str)->None:
+    """Draw a packing with its enclosing square and save it as an image.
+
+    Args:
+        p (Packing): the packing.
+        path (str): image file to write (format from the extension, e.g. .png).
+
+    Returns:
+        None.
+    """
     fig,ax=plt.subplots(figsize=(7,7))
     for s in p.squares:
         ax.add_patch(Polygon(vertices(s),closed=True,facecolor='#6ca6d9',edgecolor='#19324d',linewidth=.6))

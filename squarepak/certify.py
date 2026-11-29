@@ -36,12 +36,30 @@ DILATIONS = tuple(float(f'{k}e{e}') for e in range(-15, -7) for k in (1, 2, 5)) 
 
 
 def as_float64(rows: list[dict]) -> list[dict]:
-    """The rows as Kaggle sees them after reading the CSV as float64."""
+    """The rows as Kaggle sees them after reading the CSV as float64.
+
+    Args:
+        rows (list[dict]): puzzle rows with string fields x, y and angle.
+
+    Returns:
+        list[dict]: copies with x, y and angle replaced by repr(float(value)).
+    """
     return [dict(r, x=repr(float(r['x'])), y=repr(float(r['y'])), angle=repr(float(r['angle']))) for r in rows]
 
 
 def check(m, n: int, rows: list[dict]):
-    """Official check on the strings and on their float64 reading; (score, L, reason) of the stricter."""
+    """Check one puzzle with the official metric, on the strings and on their float64 reading.
+
+    Args:
+        m (module): the loaded official metric module (evaluate_single_puzzle).
+        n (int): puzzle size.
+        rows (list[dict]): the puzzle's rows (n, square_id, x, y, angle as strings).
+
+    Returns:
+        tuple[float, float, str]: (score term, side, reason) of the stricter reading; reason
+            is "ok", the metric's message, or "float64: <message>" if only the float64
+            reading fails.
+    """
     _, sc, L, reason = m.evaluate_single_puzzle(n, rows)
     if reason != 'ok':
         return sc, L, reason
@@ -52,6 +70,14 @@ def check(m, n: int, rows: list[dict]):
 
 
 def _load_metric(path: str):
+    """Load Kaggle's metric file once per process and cache it.
+
+    Args:
+        path (str): path to metric/kaggle_metric.py.
+
+    Returns:
+        module: the loaded metric module.
+    """
     global _METRIC
     if _METRIC is None:
         spec = importlib.util.spec_from_file_location('kaggle_metric_official', path)
@@ -62,6 +88,14 @@ def _load_metric(path: str):
 
 
 def _read(path: str) -> dict[int, list[dict]]:
+    """Read a submission CSV into rows grouped by n (string fields kept as written).
+
+    Args:
+        path (str): the CSV file.
+
+    Returns:
+        dict[int, list[dict]]: n -> rows with keys n, square_id, x, y, angle.
+    """
     puzzles: dict[int, list[dict]] = defaultdict(list)
     with open(path, newline='', encoding='utf-8') as fh:
         for row in csv.DictReader(fh):
@@ -71,6 +105,15 @@ def _read(path: str) -> dict[int, list[dict]]:
 
 
 def _dilate(rows: list[dict], gap: float) -> list[dict]:
+    """Scale a puzzle's centres about its bounding-box centre by (1 + gap); angles unchanged.
+
+    Args:
+        rows (list[dict]): the puzzle's rows.
+        gap (float): relative dilation, e.g. 1e-15.
+
+    Returns:
+        list[dict]: new rows with x and y written with 17 significant digits.
+    """
     xs = [float(r['x']) for r in rows]
     ys = [float(r['y']) for r in rows]
     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
@@ -80,6 +123,15 @@ def _dilate(rows: list[dict], gap: float) -> list[dict]:
 
 
 def _job(args):
+    """Worker job: check one puzzle and, with fix, try the dilation ladder until both readings pass.
+
+    Args:
+        args (tuple): (metric_path: str, n: int, rows: list[dict], fix: bool).
+
+    Returns:
+        dict: n, score, L (side), reason, rows (the fixed rows or None), gap (dilation used,
+            0.0 if none) and seconds.
+    """
     metric_path, n, rows, fix = args
     m = _load_metric(metric_path)
     t = time.time()
@@ -98,6 +150,17 @@ def _job(args):
 
 
 def run(args) -> None:
+    """Run certify: check every puzzle of a submission with the official metric; optionally fix and write.
+
+    Args:
+        args (argparse.Namespace): metric (path to the official metric file), input
+            (submission CSV), workers (int, processes), fix (bool, repair failing puzzles
+            with the smallest dilation that passes), output (certified CSV to write, or
+            None) and report (per-puzzle CSV report, or None).
+
+    Returns:
+        None. Prints each problem and the official total.
+    """
     _load_metric(args.metric)                      # fail fast if mpmath is missing
     puzzles = _read(args.input)
     print(f'Certifying {len(puzzles)} puzzles from {args.input} with {args.metric} '

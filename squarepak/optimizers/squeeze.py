@@ -42,23 +42,55 @@ PAIR_RADIUS = math.sqrt(2.0) + 0.35   # centre distance that can still overlap, 
 # --------------------------------------------------------------------------- arrays
 
 def to_arrays(p: Packing) -> np.ndarray:
-    """(n, 3) array of x, y, angle."""
+    """A packing as an array.
+
+    Args:
+        p (Packing): the packing.
+
+    Returns:
+        numpy.ndarray: (n, 3) x, y, angle (radians).
+    """
     return np.array([(s.x, s.y, s.angle) for s in p.squares], dtype=float)
 
 
 def _half_extent(t: np.ndarray, h0: float) -> np.ndarray:
-    """Half-width of the axis-aligned bounding box of a square of half-side h0."""
+    """Half-width of the axis-aligned bounding box of squares of half side h0.
+
+    Args:
+        t (numpy.ndarray): angles, radians.
+        h0 (float): half side (0.5 for unit squares).
+
+    Returns:
+        numpy.ndarray: h0 x (|cos t| + |sin t|).
+    """
     return h0 * (np.abs(np.cos(t)) + np.abs(np.sin(t)))
 
 
 def _bbox(a: np.ndarray, h0: float = 0.5):
+    """Axis-aligned bounding box of an array packing.
+
+    Args:
+        a (numpy.ndarray): (n, 3) x, y, angle.
+        h0 (float): half side of the squares. Defaults to 0.5.
+
+    Returns:
+        tuple[float, float, float, float]: (xmin, ymin, xmax, ymax).
+    """
     w = _half_extent(a[:, 2], h0)
     return ((a[:, 0] - w).min(), (a[:, 1] - w).min(),
             (a[:, 0] + w).max(), (a[:, 1] + w).max())
 
 
 def from_arrays(a: np.ndarray, source: str) -> Packing:
-    """Shift to the origin and fold angles into [-pi/4, pi/4)."""
+    """Turn an array into a Packing: shift the bounding box to the origin and fold angles into [-45, 45) degrees.
+
+    Args:
+        a (numpy.ndarray): (n, 3) x, y, angle.
+        source (str): provenance label.
+
+    Returns:
+        Packing: the packing (not validated).
+    """
     xmin, ymin, _, _ = _bbox(a)
     t = (a[:, 2] + math.pi / 4) % HALF_PI - math.pi / 4
     return Packing.from_squares(
@@ -69,6 +101,15 @@ def from_arrays(a: np.ndarray, source: str) -> Packing:
 # --------------------------------------------------------------------------- energy
 
 def _pairs(a: np.ndarray, radius: float) -> np.ndarray:
+    """Index pairs of squares whose centres are within radius (KD-tree).
+
+    Args:
+        a (numpy.ndarray): (n, 3) array.
+        radius (float): centre distance limit.
+
+    Returns:
+        numpy.ndarray: (P, 2) int64 pairs, i < j.
+    """
     if len(a) < 2:
         return np.zeros((0, 2), dtype=np.int64)
     p = cKDTree(a[:, :2]).query_pairs(radius, output_type='ndarray')
@@ -76,7 +117,18 @@ def _pairs(a: np.ndarray, radius: float) -> np.ndarray:
 
 
 def _pair_terms(a: np.ndarray, pairs: np.ndarray, h0: float):
-    """Penetration p (P,) for each pair plus what is needed for its gradient."""
+    """Penetration of each pair along its best separating axis, plus the pieces its gradient needs.
+
+    Args:
+        a (numpy.ndarray): (n, 3) array.
+        pairs (numpy.ndarray): (P, 2) pairs.
+        h0 (float): half side of the squares.
+
+    Returns:
+        tuple of numpy.ndarray, each (P,): penetration (positive = overlap), owner square of
+            the axis, other square, axis x and y, centre offsets dx and dy, projected distance
+            d, and cos/sin of the relative angle.
+    """
     i, j = pairs[:, 0], pairs[:, 1]
     # Four candidate axes: two edge normals of i, two of j.
     owner = np.stack([i, i, j, j])                      # (4, P)
@@ -99,6 +151,18 @@ def _pair_terms(a: np.ndarray, pairs: np.ndarray, h0: float):
 
 
 def energy_grad(z: np.ndarray, n: int, L: float, pairs: np.ndarray, h0: float):
+    """Overlap energy and its analytic gradient for L-BFGS (pairs plus the walls of [0, L]^2).
+
+    Args:
+        z (numpy.ndarray): flat variables: all x, then all y, then all angles (length 3n).
+        n (int): number of squares.
+        L (float): box side.
+        pairs (numpy.ndarray): (P, 2) candidate pairs.
+        h0 (float): half side of the squares.
+
+    Returns:
+        tuple[float, numpy.ndarray]: (energy, gradient in the same flat layout as z).
+    """
     a = z.reshape(3, n).T
     g = np.zeros((n, 3))
     e = 0.0
@@ -138,7 +202,16 @@ def energy_grad(z: np.ndarray, n: int, L: float, pairs: np.ndarray, h0: float):
 
 
 def max_violation(a: np.ndarray, L: float, h0: float) -> float:
-    """Largest inflated penetration or wall violation (<= 0 means none)."""
+    """Largest penetration (pairs or walls) for squares of half side h0; <= 0 means none.
+
+    Args:
+        a (numpy.ndarray): (n, 3) array.
+        L (float): box side.
+        h0 (float): half side of the squares.
+
+    Returns:
+        float: the worst violation.
+    """
     worst = -math.inf
     pairs = _pairs(a, PAIR_RADIUS)
     if len(pairs):
@@ -151,11 +224,18 @@ def max_violation(a: np.ndarray, L: float, h0: float) -> float:
 
 
 def _feasible(a: np.ndarray, L: float, eps: float) -> bool:
-    """Inflated squares (half-side h0 = (1+eps)/2) shrink to unit squares.
+    """Proof of feasibility with inflated squares: if squares of half side (1 + eps)/2 violate by less than eps/2, unit squares fit with no overlap.
 
-    Every SAT overlap along an axis drops by at least eps, and every wall
-    violation by at least eps/2, so inflated violation < eps/2 implies the true
-    unit squares neither overlap nor leave [0, L]^2.
+    Every overlap along an axis drops by at least eps, and every wall violation by at
+    least eps/2, when the squares shrink back to unit size.
+
+    Args:
+        a (numpy.ndarray): (n, 3) array.
+        L (float): box side.
+        eps (float): inflation.
+
+    Returns:
+        bool: True if the unit squares neither overlap nor leave [0, L]^2.
     """
     return max_violation(a, L, 0.5 * (1 + eps)) < 0.5 * eps
 
@@ -164,13 +244,32 @@ def _feasible(a: np.ndarray, L: float, eps: float) -> bool:
 
 @dataclass
 class SolveStats:
+    """Counters for solve_at.
+
+    Attributes:
+        evaluations (int): energy evaluations.
+        chunks (int): L-BFGS chunks run.
+    """
     evaluations: int = 0
     chunks: int = 0
 
 
 def solve_at(a0: np.ndarray, L: float, eps: float = 2e-7, chunk: int = 150,
              max_chunks: int = 30, stats: SolveStats | None = None):
-    """Minimise the penalty inside [0, L]^2. Return feasible array or None."""
+    """Minimise the inflated-square overlap energy inside [0, L]^2 with L-BFGS, in chunks, until provably feasible.
+
+    Args:
+        a0 (numpy.ndarray): (n, 3) start.
+        L (float): box side.
+        eps (float): inflation of the squares, the safety margin. Defaults to 2e-7.
+        chunk (int): L-BFGS iterations per chunk (pairs are refreshed between chunks).
+            Defaults to 150.
+        max_chunks (int): largest number of chunks. Defaults to 30.
+        stats (SolveStats | None): counters to update. Defaults to None.
+
+    Returns:
+        numpy.ndarray | None: a feasible (n, 3) array, or None if the energy stalled above 0.
+    """
     n = len(a0)
     h0 = 0.5 * (1 + eps)
     z = a0.T.ravel().copy()
@@ -195,6 +294,15 @@ def solve_at(a0: np.ndarray, L: float, eps: float = 2e-7, chunk: int = 150,
 
 
 def _check(a: np.ndarray, source: str) -> Packing | None:
+    """Strictly validate an array packing.
+
+    Args:
+        a (numpy.ndarray): (n, 3) array.
+        source (str): provenance label.
+
+    Returns:
+        Packing | None: the packing if valid, else None.
+    """
     p = from_arrays(a, source)
     return p if validate(p, tolerance=0.0).valid else None
 
@@ -203,6 +311,17 @@ def _check(a: np.ndarray, source: str) -> Packing | None:
 
 @dataclass
 class SqueezeResult:
+    """Outcome of squeeze().
+
+    Attributes:
+        packing (Packing | None): best validated packing (None if none was found).
+        start_side (float): side of the input.
+        best_side (float): side of packing (inf if none).
+        accepted_steps (int): successful side reductions.
+        attempts (int): sides tried.
+        seconds (float): wall time.
+        log (list): progress lines.
+    """
     packing: Packing | None
     start_side: float
     best_side: float
@@ -213,7 +332,15 @@ class SqueezeResult:
 
 
 def _fit_into(a: np.ndarray, L: float) -> np.ndarray:
-    """Scale centres about the bounding-box origin so the packing targets side L."""
+    """Scale the centres about the bounding box so the packing targets side L (angles unchanged).
+
+    Args:
+        a (numpy.ndarray): (n, 3) array.
+        L (float): target side.
+
+    Returns:
+        numpy.ndarray: the scaled copy, bounding box starting near the origin.
+    """
     xmin, ymin, xmax, ymax = _bbox(a)
     side = max(xmax - xmin, ymax - ymin)
     b = a.copy()
@@ -229,12 +356,23 @@ def _fit_into(a: np.ndarray, L: float) -> np.ndarray:
 def squeeze(p: Packing, start_step: float | None = None, min_step: float = 2e-6,
             time_limit: float = 60.0, jitter: float = 0.0, retries: int = 0,
             seed: int = 0, eps: float = 2e-7, target: float | None = None) -> SqueezeResult:
-    """Bisect the container side downward from a valid packing.
+    """Shrink the box side by bisection from a valid packing: try a smaller side, keep it if solve_at proves it feasible.
 
-    target: if given, the first attempt is made directly at this side (used by
-    neighbor transfer, where the start is not feasible at the incumbent side).
-    Returns the best exactly validated packing found (or None if no attempt
-    succeeded when target is given).
+    Args:
+        p (Packing): the packing.
+        start_step (float | None): first side reduction; default max(1e-3, 0.004 x side).
+        min_step (float): stop when the step falls below this. Defaults to 2e-6.
+        time_limit (float): seconds. Defaults to 60.0.
+        jitter (float): random noise added before a retry. Defaults to 0.0.
+        retries (int): retries with jitter at a failed side. Defaults to 0.
+        seed (int): random seed. Defaults to 0.
+        eps (float): inflation used by solve_at. Defaults to 2e-7.
+        target (float | None): if given, the first attempt is made directly at this side
+            (neighbor transfer, where the start does not fit the incumbent side). Defaults to None.
+
+    Returns:
+        SqueezeResult: the best validated packing (None if target was given and nothing
+            succeeded) and counters.
     """
     rng = np.random.default_rng(seed)
     t0 = time.time()
@@ -289,7 +427,16 @@ def squeeze(p: Packing, start_step: float | None = None, min_step: float = 2e-6,
 # --------------------------------------------------------------------------- neighbor transfer
 
 def removal_seeds(parent: Packing, count: int, seed: int = 0) -> list[Packing]:
-    """Parent with one square removed. Prefer squares at corners and walls."""
+    """The parent packing with one square removed, for several choices (corner and wall squares first).
+
+    Args:
+        parent (Packing): the n+1 packing.
+        count (int): how many variants.
+        seed (int): random seed for the remaining choices. Defaults to 0.
+
+    Returns:
+        list[Packing]: variants with n = parent.n - 1.
+    """
     a = to_arrays(parent)
     xmin, ymin, xmax, ymax = _bbox(a)
     w = _half_extent(a[:, 2], 0.5)
@@ -310,7 +457,16 @@ def removal_seeds(parent: Packing, count: int, seed: int = 0) -> list[Packing]:
 
 
 def insertion_seeds(parent: Packing, count: int, resolution: float = 0.08) -> list[Packing]:
-    """Parent with one square added at the emptiest points of its box."""
+    """The parent packing with one square added at the emptiest points of its box (upright and at 45 degrees).
+
+    Args:
+        parent (Packing): the n-1 packing.
+        count (int): how many variants.
+        resolution (float): grid spacing for the empty-point search. Defaults to 0.08.
+
+    Returns:
+        list[Packing]: variants with n = parent.n + 1 (they may overlap until squeezed).
+    """
     a = to_arrays(parent)
     xmin, ymin, xmax, ymax = _bbox(a)
     side = max(xmax - xmin, ymax - ymin)
@@ -336,6 +492,18 @@ def insertion_seeds(parent: Packing, count: int, resolution: float = 0.08) -> li
 
 @dataclass
 class TransferResult:
+    """Outcome of improve().
+
+    Attributes:
+        n (int): puzzle size.
+        incumbent_side (float): side before.
+        best_side (float): best side found.
+        packing (Packing | None): the improved packing, or None.
+        method (str): "self", "remove" (from n+1) or "insert" (from n-1), with "+squeeze"
+            when the result was squeezed further.
+        tried (int): squeezes run.
+        seconds (float): wall time.
+    """
     n: int
     incumbent_side: float
     best_side: float
@@ -348,16 +516,42 @@ class TransferResult:
 def improve(n: int, portfolio: dict[int, Packing], time_limit: float = 120.0,
             seeds_per_neighbor: int = 6, self_squeeze: bool = True,
             seed: int = 0) -> TransferResult:
-    """Try self-squeeze, then n+1 removal, then n-1 insertion, within a time budget."""
+    """Improve puzzle n within a time budget: squeeze it, then squeeze n+1 minus a square, then n-1 plus a square.
+
+    Args:
+        n (int): puzzle size.
+        portfolio (dict[int, Packing]): packings for n-1, n and n+1 (others ignored).
+        time_limit (float): seconds. Defaults to 120.0.
+        seeds_per_neighbor (int): variants tried per neighbour. Defaults to 6.
+        self_squeeze (bool): squeeze n itself first. Defaults to True.
+        seed (int): random seed. Defaults to 0.
+
+    Returns:
+        TransferResult: the best result (packing None if nothing improved).
+    """
     t0 = time.time()
     inc = portfolio.get(n)
     inc_side = enclosing_side(inc) if inc is not None else float(math.ceil(math.sqrt(n)))
     best = TransferResult(n, inc_side, inc_side, None)
 
     def remaining() -> float:
+        """Seconds left in the time budget.
+
+        Returns:
+            float: time_limit minus elapsed time.
+        """
         return time_limit - (time.time() - t0)
 
     def consider(res: SqueezeResult, method: str):
+        """Keep a squeeze result if it has n squares and beats the best so far.
+
+        Args:
+            res (SqueezeResult): the squeeze result.
+            method (str): label for the result.
+
+        Returns:
+            None.
+        """
         best.tried += 1
         if res.packing is not None and res.packing.n == n and res.best_side < best.best_side - 1e-9:
             best.best_side, best.packing, best.method = res.best_side, res.packing, method
@@ -392,11 +586,17 @@ def improve(n: int, portfolio: dict[int, Packing], time_limit: float = 120.0,
 # --------------------------------------------------------------------------- monotone fill
 
 def monotone_fill(portfolio: dict[int, Packing], max_n: int = 1000) -> dict[int, Packing]:
-    """Enforce side(n) <= side(n+1) by dropping one square from a better n+1.
+    """Enforce side(n) <= side(n+1) by dropping one square from a better n+1 packing.
 
-    Removing a square never creates an overlap and never enlarges the bounding
-    box, so every result is valid by construction (and is re-validated anyway).
-    Runs top-down so improvements cascade. Returns only the changed entries.
+    Removing a square never creates an overlap and never enlarges the box, so every result
+    is valid by construction (and is re-validated anyway). Runs top-down so improvements cascade.
+
+    Args:
+        portfolio (dict[int, Packing]): packings by n.
+        max_n (int): largest n. Defaults to 1000.
+
+    Returns:
+        dict[int, Packing]: only the changed entries.
     """
     changed: dict[int, Packing] = {}
     sides = {n: enclosing_side(p) for n, p in portfolio.items()}
@@ -422,7 +622,14 @@ def monotone_fill(portfolio: dict[int, Packing], max_n: int = 1000) -> dict[int,
 
 
 def improve_worker(args) -> TransferResult:
-    """Process-pool entry point; receives only the n-1, n, n+1 packings."""
+    """Process-pool entry for improve(); receives only the n-1, n and n+1 packings.
+
+    Args:
+        args (tuple): (n, local portfolio dict, time_limit, seeds_per_neighbor, seed).
+
+    Returns:
+        TransferResult: the result of improve().
+    """
     n, local, time_limit, seeds_per_neighbor, seed = args
     return improve(n, local, time_limit=time_limit,
                    seeds_per_neighbor=seeds_per_neighbor, seed=seed)

@@ -43,6 +43,14 @@ START = {'redesign': 1}             # other shapes start at index 3 (0.02)
 
 
 def build_worker(args):
+    """Worker job: build one blueprint layout.
+
+    Args:
+        args (tuple): (bp: Blueprint, L: float box side, n: int, tol: float, base: array or None).
+
+    Returns:
+        tuple[numpy.ndarray | None, int, Blueprint]: (layout or None, squares that fit, bp).
+    """
     bp, L, n, tol, base = args
     try:
         a, m = construct(bp, L, n, tol, base=base)
@@ -52,7 +60,16 @@ def build_worker(args):
 
 
 def finish_worker(args):
-    """Polish a layout at L, validate exactly, squeeze, then LP-polish. Returns (side, array) or None."""
+    """Worker job: make a layout exactly feasible at L, validate, squeeze, then LP-polish.
+
+    Args:
+        args (tuple): (a: (n, 3) layout, L: float, seconds: float squeeze time, seed: int[,
+            lp_seconds: float, 0 = one LP solve only]).
+
+    Returns:
+        tuple[float, numpy.ndarray] | None: (side, array) of the best valid result, or None
+            if the layout could not be made feasible at L.
+    """
     a, L, seconds, seed, lp_seconds = (tuple(args) + (0.0,))[:5]
     sol = solve_at(a, L, eps=EPS, max_chunks=25)
     if sol is None:
@@ -84,11 +101,41 @@ def finish_worker(args):
 
 
 def _energy(a, L):
+    """Sum of squared per-square overlap depths of a layout at side L.
+
+    Args:
+        a (numpy.ndarray): (n, 3) layout.
+        L (float): box side.
+
+    Returns:
+        float: the energy.
+    """
     from squarepak.optimizers.basin_core import square_violation
     return float(np.sum(square_violation(a, L) ** 2))
 
 
 def search_one(n, start, args, pool, relaxer, rng, writer, viewer=None, log=print):
+    """Blueprint search on one puzzle for --minutes; keeps an archive of the best blueprints per shape.
+
+    Each round picks a shape and a side a little above the best (the margin adapts per
+    shape), builds --candidates blueprints (60 % mutations of archived ones), relaxes the
+    layouts that hold n squares (GPU) and finishes the best --polish on the CPU workers.
+
+    Args:
+        n (int): puzzle size.
+        start (Packing): starting packing.
+        args (argparse.Namespace): minutes, shapes, candidates, polish, tol, steps,
+            squeeze_seconds and the other search-band options.
+        pool (concurrent.futures.Executor): CPU workers.
+        relaxer (Relaxer | None): GPU relaxer, or None for the CPU backend.
+        rng (numpy.random.Generator): random source.
+        writer (csv.writer): report writer.
+        viewer (LiveView | None): live picture, or None. Defaults to None.
+        log (Callable[[str], None]): output function. Defaults to print.
+
+    Returns:
+        tuple[float, float]: (starting side, best side found).
+    """
     best_p = start
     best_L = enclosing_side(start)
     first_L = best_L
@@ -180,6 +227,19 @@ def search_one(n, start, args, pool, relaxer, rng, writer, viewer=None, log=prin
 
 
 def run(args) -> None:
+    """Run search-band on the chosen puzzles; dry run unless --apply.
+
+    Args:
+        args (argparse.Namespace): portfolio, n, top_gaps, seeds, list, backend, precision,
+            shapes, candidates, polish, tol, steps, squeeze_seconds, minutes, workers, seed,
+            watch, watch_frames, output and apply.
+
+    Returns:
+        None.
+
+    Raises:
+        SystemExit: if no puzzles were chosen.
+    """
     port = load_portfolio(args.portfolio)
     if args.seeds:
         from squarepak.optimizers.seeds import rank_seeds, print_table

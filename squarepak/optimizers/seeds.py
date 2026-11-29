@@ -23,15 +23,44 @@ PROVEN = {2, 3, 5, 6, 7, 8, 10, 13, 14, 15, 24, 34, 35, 46, 47, 48}
 
 
 def current_sides(port, max_n: int = 1000) -> dict[int, float]:
+    """Side of every puzzle 1 ... max_n (the grid side where the portfolio has none).
+
+    Args:
+        port (dict[int, Packing]): portfolio by n.
+        max_n (int): last puzzle. Defaults to 1000.
+
+    Returns:
+        dict[int, float]: n -> side.
+    """
     return {n: (enclosing_side(port[n]) if n in port else float(math.ceil(math.sqrt(n))))
             for n in range(1, max_n + 1)}
 
 
 def seed_gain(n0: int, s_new: float, sides: dict[int, float], max_n: int = 1000):
-    """Score gain and puzzles improved if seed n0 had side s_new (after extend + fill)."""
+    """Score gain, and puzzles improved, if seed n0 had side s_new (after L-extension and monotone fill).
+
+    Args:
+        n0 (int): the seed puzzle.
+        s_new (float): hypothetical new side of n0.
+        sides (dict[int, float]): current sides of all puzzles.
+        max_n (int): last puzzle counted. Defaults to 1000.
+
+    Returns:
+        tuple[float, list[int]]: (total score gain, puzzles that would improve).
+    """
     gain, improved = 0.0, []
 
     def credit(lo: int, hi: int, side: float):
+        """Add the gain for puzzles lo ... hi if a packing of the given side would beat them.
+
+        Args:
+            lo (int): first puzzle.
+            hi (int): last puzzle.
+            side (float): side available for these puzzles.
+
+        Returns:
+            None. Updates gain and improved in the enclosing function.
+        """
         nonlocal gain
         for n in range(max(lo, 2), min(hi, max_n) + 1):
             if side < sides[n] - 1e-9:
@@ -51,6 +80,20 @@ def seed_gain(n0: int, s_new: float, sides: dict[int, float], max_n: int = 1000)
 
 def rank_seeds(port, reference: dict[int, dict], probe: float = 0.005,
                seed_max_n: int = 1000, max_n: int = 1000, include_records: bool = False) -> list[dict]:
+    """Rank seed puzzles by the total gain if each reached the best-known side.
+
+    Args:
+        port (dict[int, Packing]): portfolio by n.
+        reference (dict[int, dict]): best-known sides, n -> {"best": side, ...}.
+        probe (float): assumed improvement for puzzles already at the record. Defaults to 0.005.
+        seed_max_n (int): largest seed considered. Defaults to 1000.
+        max_n (int): last puzzle counted. Defaults to 1000.
+        include_records (bool): also rank puzzles already at the record. Defaults to False.
+
+    Returns:
+        list[dict]: rows with n, side, best_known, behind, delta, gain, feeds (puzzles fed)
+            and largest (largest puzzle fed), best gain first.
+    """
     sides = current_sides(port, max_n)
     rows = []
     for n0 in range(2, min(seed_max_n, max_n) + 1):
@@ -73,6 +116,16 @@ def rank_seeds(port, reference: dict[int, dict], probe: float = 0.005,
 
 
 def print_table(rows: list[dict], k: int, probe: float) -> None:
+    """Print the seed ranking table.
+
+    Args:
+        rows (list[dict]): output of rank_seeds.
+        k (int): how many rows to print.
+        probe (float): the probe value, for the explanation line.
+
+    Returns:
+        None.
+    """
     print('Seed ranking: total score gain if this puzzle reached the best-known side (delta),\n'
           'counting the puzzle itself plus every larger puzzle search-extend could grow from it.\n'
           f'Puzzles already at the record are listed only with --include-records (delta {probe}).')

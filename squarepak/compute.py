@@ -1,5 +1,19 @@
 """Optional TensorFlow 2.10 GPU detection; no torch dependency."""
 def device_info(backend: str = "auto") -> dict:
+    """Report which compute backend is available (TensorFlow GPU or CPU).
+
+    Args:
+        backend (str): "auto" (use the GPU if TensorFlow sees one), "cpu" (do not probe), or
+            "tensorflow" (require a TensorFlow GPU). Defaults to "auto".
+
+    Returns:
+        dict: keys requested, selected ("cpu" or "tensorflow"), cuda_available (bool),
+            gpu_name (str or None) and tensorflow_version (str or None).
+
+    Raises:
+        ValueError: for an unknown backend name.
+        RuntimeError: if "tensorflow" was requested but TensorFlow or its GPU is missing.
+    """
     result = {"requested": backend, "selected": "cpu", "cuda_available": False,
               "gpu_name": None, "tensorflow_version": None}
     if backend == "cpu":

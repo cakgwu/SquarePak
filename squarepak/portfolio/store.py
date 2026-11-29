@@ -7,6 +7,21 @@ from squarepak.geometry.core import normalize
 from squarepak.validation.checks import validate
 
 def save_best(p: Packing, directory: str|Path) -> bool:
+    """Save a packing to the portfolio only if it is valid and strictly smaller than the stored one.
+
+    The packing is normalized, validated, and written atomically (temp file, then rename) to
+    <directory>/n_<NNNN>.json.
+
+    Args:
+        p (Packing): the candidate packing.
+        directory (str | Path): portfolio folder; created if missing.
+
+    Returns:
+        bool: True if it was saved, False if the stored packing is as good or better.
+
+    Raises:
+        ValueError: if the packing fails validation.
+    """
     p=normalize(p)
     check=validate(p)
     if not check.valid: raise ValueError(f"Invalid packing: {check.issues}")
@@ -24,10 +39,29 @@ def save_best(p: Packing, directory: str|Path) -> bool:
     return True
 
 def load(path:str|Path)->Packing:
+    """Read one portfolio JSON file.
+
+    Args:
+        path (str | Path): an n_<NNNN>.json file.
+
+    Returns:
+        Packing: the stored packing.
+
+    Raises:
+        ValueError: if the number of squares does not match the file's n.
+    """
     d=json.loads(Path(path).read_text(encoding='utf-8'))
     p=Packing.from_squares((Square(**s) for s in d['squares']),d.get('source','imported'))
     if p.n!=d['n']: raise ValueError(f"n mismatch in {path}")
     return p
 
 def load_portfolio(directory:str|Path)->dict[int,Packing]:
+    """Read every n_*.json file of a portfolio folder.
+
+    Args:
+        directory (str | Path): portfolio folder.
+
+    Returns:
+        dict[int, Packing]: packings keyed by n (empty if the folder has none).
+    """
     return {p.n:p for f in sorted(Path(directory).glob('n_*.json')) for p in [load(f)]}

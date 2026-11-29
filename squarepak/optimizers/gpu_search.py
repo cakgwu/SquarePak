@@ -14,6 +14,16 @@ from squarepak.validation.checks import validate
 
 @dataclass(frozen=True)
 class GPUResult:
+    """Outcome of search_gpu.
+
+    Attributes:
+        packing (Packing): best validated packing (the start if none was better).
+        device (str): TensorFlow device used, "/GPU:0" or "/CPU:0".
+        evaluations (int): batch x steps.
+        certified (int): checkpoint states that passed the exact float64 check.
+        best_side (float): side of packing.
+        elapsed_seconds (float): wall time.
+    """
     packing: Packing
     device: str
     evaluations: int
@@ -23,6 +33,11 @@ class GPUResult:
 
 
 def gpu_available():
+    """Whether TensorFlow is installed and sees a GPU.
+
+    Returns:
+        bool: True if at least one GPU is visible.
+    """
     try:
         import tensorflow as tf
         return bool(tf.config.list_physical_devices('GPU'))
@@ -33,10 +48,27 @@ def gpu_available():
 def search_gpu(start: Packing, batch=128, steps=2000, seed=2026,
                learning_rate=0.015, penalty=25.0, check_every=100,
                noise=0.025, require_gpu=True):
-    """Search a batch of perturbed layouts; never save infeasible states.
+    """Batched gradient search on the GPU (float32); only exactly validated states are kept.
 
-    Pairwise SAT tensors require O(batch*n*n) memory. For large n, reduce batch.
-    TF 2.10 is supported. Uses float32 on GPU and independent float64 CPU audit.
+    Pairwise overlap tensors use O(batch x n x n) memory; reduce batch for large n.
+
+    Args:
+        start (Packing): a valid starting packing.
+        batch (int): copies optimized together, >= 1 (<= 64 for n > 200). Defaults to 128.
+        steps (int): Adam steps, >= 1. Defaults to 2000.
+        seed (int): random seed. Defaults to 2026.
+        learning_rate (float): Adam learning rate, > 0. Defaults to 0.015.
+        penalty (float): weight of the overlap penalty, > 0. Defaults to 25.0.
+        check_every (int): steps between exact checks of all copies, >= 1. Defaults to 100.
+        noise (float): perturbation amplitude, decaying to 0. Defaults to 0.025.
+        require_gpu (bool): refuse to run without a GPU. Defaults to True.
+
+    Returns:
+        GPUResult: the best validated packing and counters.
+
+    Raises:
+        ValueError: for an invalid start or settings, or a batch too large for n.
+        RuntimeError: if require_gpu is True and no GPU is found.
     """
     if not validate(start, tolerance=0).valid:
         raise ValueError('Initial packing must be valid')
@@ -68,6 +100,11 @@ def search_gpu(start: Packing, batch=128, steps=2000, seed=2026,
 
         @tf.function
         def objective():
+            """Energy of every copy: side + penalty x sum of squared pair penetrations.
+
+            Returns:
+                tuple[tf.Tensor, tf.Tensor, tf.Tensor]: (energy, side, pair penalty), each of shape (batch,).
+            """
             xy=z[:,:,:2]
             theta=z[:,:,2]
             c=tf.cos(theta); s=tf.sin(theta)
@@ -93,6 +130,11 @@ def search_gpu(start: Packing, batch=128, steps=2000, seed=2026,
 
         @tf.function
         def train_step():
+            """One Adam step on the summed energy (gradients clipped to [-10, 10]).
+
+            Returns:
+                tuple[tf.Tensor, tf.Tensor]: (side, pair penalty) per copy before the step.
+            """
             with tf.GradientTape() as tape:
                 energy,side,pairs=objective()
                 loss=tf.reduce_sum(energy)

@@ -26,30 +26,84 @@ HALF_PI = math.pi / 2
 # --------------------------------------------------------------------------- ops layer
 
 class NumpyOps:
-    """The few array operations the batched energy needs, in NumPy."""
+    """The few array operations batched_energy needs, in NumPy (TFOps is the TensorFlow twin).
+
+    Attributes:
+        cos, sin, abs: element-wise NumPy functions.
+    """
     cos = staticmethod(np.cos)
     sin = staticmethod(np.sin)
     abs = staticmethod(np.abs)
 
     @staticmethod
     def gather(x, idx):                 # x (B, n), idx (B, P) -> (B, P)
+        """Per-copy gather: element idx[b, k] of row b.
+
+        Args:
+            x: array of shape (B, n).
+            idx: integer array of shape (B, P).
+
+        Returns:
+            array of shape (B, P): x[b, idx[b, k]].
+        """
         return np.take_along_axis(x, idx, axis=1)
 
     @staticmethod
     def min_of(terms):                  # list of (B, P) -> elementwise min
+        """Element-wise minimum of a list of equally shaped arrays.
+
+        Args:
+            terms (list[numpy.ndarray]): arrays of shape (B, P).
+
+        Returns:
+            numpy.ndarray: (B, P) minimum.
+        """
         return np.minimum.reduce(terms)
 
     @staticmethod
     def relu(x):
+        """max(x, 0) element-wise.
+
+        Args:
+            x (numpy.ndarray): any shape.
+
+        Returns:
+            numpy.ndarray: same shape.
+        """
         return np.maximum(x, 0.0)
 
     @staticmethod
     def sum_last(x):                    # (B, k) -> (B,)
+        """Sum over the last axis.
+
+        Args:
+            x (numpy.ndarray): (B, k).
+
+        Returns:
+            numpy.ndarray: (B,).
+        """
         return np.sum(x, axis=-1)
 
 
 def batched_energy(ops, Z, pi, pj, pmask, L, h0):
-    """Z (B, n, 3) of x, y, angle; pi/pj (B, P) pair indices; pmask (B, P) 1/0; L (B,)."""
+    """Overlap energy of B packings: squared pair penetrations plus squared wall penetrations.
+
+    For each candidate pair the penetration is the smallest overlap along the four edge
+    axes of the two squares (0 if any axis separates them); squares are treated as half
+    side h0 (0.5 for exact unit squares, slightly more to demand a margin).
+
+    Args:
+        ops (type): NumpyOps or TFOps (array backend).
+        Z (array): (B, n, 3) x, y, angle per square.
+        pi (array): (B, P) first square of each candidate pair.
+        pj (array): (B, P) second square of each candidate pair.
+        pmask (array): (B, P) 1 for real pairs, 0 for padding.
+        L (array): (B,) box side per copy (box [0, L] x [0, L]).
+        h0 (float): half side of the squares.
+
+    Returns:
+        array: (B,) energy per copy (0 means no overlaps and inside the box).
+    """
     x, y, t = Z[..., 0], Z[..., 1], Z[..., 2]
     xi, yi, ti = ops.gather(x, pi), ops.gather(y, pi), ops.gather(t, pi)
     xj, yj, tj = ops.gather(x, pj), ops.gather(y, pj), ops.gather(t, pj)
@@ -72,10 +126,18 @@ def batched_energy(ops, Z, pi, pj, pmask, L, h0):
 
 
 def padded_pairs(Zs: np.ndarray, size: int | None = None, radius: float = PAIR_RADIUS + 0.4):
-    """Per-copy candidate pairs from a KD-tree, padded to one width with a 0/1 mask.
+    """Candidate pairs per copy (centres closer than radius), padded to one width with a 0/1 mask.
 
-    Returns pi, pj (int32), mask (float64) of shape (B, P) and the width P.
-    Padding entries are the pair (0, 0) with mask 0.
+    Args:
+        Zs (numpy.ndarray): (B, n, 3) packings.
+        size (int | None): width to use if at least the largest pair count; otherwise
+            1.25 x that count (at least 8) is used. Defaults to None.
+        radius (float): centre distance below which a pair is a candidate. Defaults to
+            PAIR_RADIUS + 0.4.
+
+    Returns:
+        tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, int]: pi, pj (int32), mask
+            (float64), each (B, P), and the width P. Padding entries are pair (0, 0) with mask 0.
     """
     lists = []
     for a in Zs:
@@ -99,12 +161,34 @@ MOVES = ('jitter', 'region', 'swap', 'rotate_block', 'reinsert')
 
 
 def _region(a: np.ndarray, rng, rmin: float, rmax: float) -> np.ndarray:
+    """Squares within a random radius of a random square's centre.
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        rng (numpy.random.Generator): random source.
+        rmin (float): smallest radius.
+        rmax (float): largest radius.
+
+    Returns:
+        numpy.ndarray: indices of the squares in the disc.
+    """
     c = a[rng.integers(len(a)), :2]
     R = rng.uniform(rmin, rmax)
     return np.nonzero(np.hypot(a[:, 0] - c[0], a[:, 1] - c[1]) <= R)[0]
 
 
 def _holes(a: np.ndarray, skip: np.ndarray, count: int, rng) -> list[np.ndarray]:
+    """Points far from all squares except the skipped ones (the largest empty spots).
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        skip (numpy.ndarray): indices to ignore (the squares being moved).
+        count (int): how many points to return.
+        rng (numpy.random.Generator): random source for the sample points.
+
+    Returns:
+        list[numpy.ndarray]: up to count points (x, y), at least 0.9 apart, emptiest first.
+    """
     keep = np.ones(len(a), bool)
     keep[skip] = False
     others = a[keep, :2]
@@ -126,7 +210,20 @@ def _holes(a: np.ndarray, skip: np.ndarray, count: int, rng) -> list[np.ndarray]
 
 
 def perturb(a: np.ndarray, rng, moves: tuple[str, ...] = MOVES) -> tuple[np.ndarray, str]:
-    """Apply 1-2 random structural moves. Returns a new array and the move names."""
+    """Apply 1-2 random structural moves to a copy of a packing.
+
+    Moves: "jitter" (all squares, small noise), "region" (a disc of squares, larger noise),
+    "swap" (exchange two nearby squares of different angle), "rotate_block" (turn a disc of
+    squares together) and "reinsert" (move a few squares into the emptiest spots).
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        rng (numpy.random.Generator): random source.
+        moves (tuple[str, ...]): moves to choose from. Defaults to MOVES.
+
+    Returns:
+        tuple[numpy.ndarray, str]: (the new array, the move names joined by "+").
+    """
     b = a.copy()
     names = []
     for _ in range(1 + int(rng.random() < 0.35)):
@@ -169,7 +266,17 @@ def perturb(a: np.ndarray, rng, moves: tuple[str, ...] = MOVES) -> tuple[np.ndar
 
 
 def make_batch(best: np.ndarray, L_try: float, B: int, rng) -> tuple[np.ndarray, list[str]]:
-    """B perturbed copies of the best packing, each scaled into an L_try box."""
+    """B perturbed copies of the best packing, each scaled to fit a box of side L_try.
+
+    Args:
+        best (numpy.ndarray): (n, 3) packing.
+        L_try (float): target box side.
+        B (int): number of copies.
+        rng (numpy.random.Generator): random source.
+
+    Returns:
+        tuple[numpy.ndarray, list[str]]: ((B, n, 3) copies, the move names per copy).
+    """
     Zs = np.empty((B, len(best), 3))
     names = []
     for k in range(B):
@@ -182,7 +289,14 @@ def make_batch(best: np.ndarray, L_try: float, B: int, rng) -> tuple[np.ndarray,
 # --------------------------------------------------------------------------- CPU polish (worker processes)
 
 def polish_worker(args):
-    """float64 L-BFGS at fixed L, then the inflated-square feasibility proof (squeeze.solve_at)."""
+    """Worker job: float64 L-BFGS at fixed L, then the inflated-square feasibility proof (squeeze.solve_at).
+
+    Args:
+        args (tuple): (a: array (n, 3), L: float box side, eps: float inflation).
+
+    Returns:
+        The solve_at result, or None if it raised.
+    """
     a, L, eps = args
     try:
         return solve_at(np.asarray(a, dtype=float), L, eps=eps, max_chunks=20)
@@ -191,7 +305,18 @@ def polish_worker(args):
 
 
 def square_violation(a: np.ndarray, L: float, h0: float = 0.5) -> np.ndarray:
-    """Per-square overlap depth (pairs plus walls) for one packing, for display."""
+    """Per-square overlap depth (deepest pair or wall penetration) of one packing.
+
+    Used to colour overlapping squares and to aim moves at them.
+
+    Args:
+        a (numpy.ndarray): (n, 3) packing.
+        L (float): box side (box [0, L] x [0, L]).
+        h0 (float): half side of the squares. Defaults to 0.5.
+
+    Returns:
+        numpy.ndarray: (n,) depth per square (0 for a square with no overlap).
+    """
     a = np.asarray(a, dtype=float)
     n = len(a)
     pi, pj, mask, _ = padded_pairs(a[None])
