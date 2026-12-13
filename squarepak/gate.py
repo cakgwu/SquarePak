@@ -1,6 +1,6 @@
 """V2.24 gate: a final GREEN / RED check of a submission CSV before you upload it.
 
-Modelled on GeiserX's tools/gate.py (github.com/GeiserX/squares-in-squares): it checks,
+Modeled on GeiserX's tools/gate.py (github.com/GeiserX/squares-in-squares): it checks,
 and never submits.
 
   * format: the header is exactly id,n,square_id,x,y,angle; ids run 0, 1, 2, ... with no gap;

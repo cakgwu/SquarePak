@@ -1,4 +1,5 @@
-import math
+"""Tests for V2.26 search-refill: upright candidates, the exact refill and core changes."""
+import subprocess
 import sys
 import types
 
@@ -24,12 +25,18 @@ N11 = np.array([[0.50000000005, 3.377083592345, 0.0], [0.50000000005, 0.50000000
 
 
 def test_empty_box_refill_is_the_grid():
+    """Refilling an empty box gives the grid: 9 squares at side 3, 4 just below."""
     assert len(rf.max_upright_set(rf.candidates(3.0 + 1e-9, np.zeros((0, 3))))) == 9
     assert len(rf.max_upright_set(rf.candidates(2.999, np.zeros((0, 3))))) == 4
 
 
 @pytest.mark.parametrize('a,need', [(N5, 4), (N11, 6)])
 def test_refill_rebuilds_the_records_uprights(a, need):
+    """Refilling around the tilted core rebuilds the record's upright squares.
+
+    Args:
+        need (int): its number of upright squares.
+    """
     L = rf._side(a)
     core, up = rf.split(a, 0.5)
     U = rf.max_upright_set(rf.candidates(L + 1e-9, core))
@@ -39,6 +46,7 @@ def test_refill_rebuilds_the_records_uprights(a, need):
 
 
 def test_staircase_candidate_is_flush_to_the_band():
+    """The staircase candidates include the n = 11 square flush against the band."""
     L = rf._side(N11)
     core, _ = rf.split(N11, 0.5)
     P = rf.candidates(L + 1e-9, core)
@@ -47,6 +55,11 @@ def test_staircase_candidate_is_flush_to_the_band():
 
 @pytest.mark.parametrize('kind', sorted(rf.KINDS))
 def test_core_changes(kind):
+    """Each core change keeps the core inside the box; insert and grow add a square, taper removes some.
+
+    Args:
+        kind (str): the core change tested (parametrized over refill.KINDS).
+    """
     rng = np.random.default_rng(0)
     core, _ = rf.split(N11, 0.5)
     ok = 0
@@ -65,6 +78,15 @@ def test_core_changes(kind):
 
 
 def _args(tmp_path, **kw):
+    """search-refill settings for a small, fast run.
+
+    Returns:
+        types.SimpleNamespace: the settings, as argparse would give them.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        **kw: settings that replace the defaults.
+    """
     a = dict(n='11', minutes=0.5, batch=6, kinds='none:1,reangle_small:1', upright_tol='0.5', fill_seconds=5, fill_slack=0.02, gap=1e-5,
              loosen=0.025, backend='cpu', precision=64, steps=800, lr_start=0.01, lr_end=1e-8, lp_finish=6,
              lp_turn_seconds=0, keep_going=False, job_limit=60, workers=2, seed=0, log_every=1, apply=True,
@@ -74,6 +96,12 @@ def _args(tmp_path, **kw):
 
 
 def test_refill_recovers_a_loosened_record(tmp_path, capsys):
+    """A loosened n = 11 record is refilled to a side 0.02 smaller.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     loose = N11.copy()
     loose[:, :2] *= 1.01                                       # side 3.9059: every square 1 % apart
     p = from_arrays(loose, 'loose11')
@@ -86,6 +114,6 @@ def test_refill_recovers_a_loosened_record(tmp_path, capsys):
 
 
 def test_cli_lists_search_refill():
-    import subprocess
+    """search-refill --help lists --kinds and --upright-tol."""
     h = subprocess.run([sys.executable, '-m', 'squarepak', 'search-refill', '--help'], capture_output=True, text=True).stdout
     assert '--kinds' in h and '--upright-tol' in h

@@ -16,24 +16,58 @@ Attributes:
     DEFAULT_PORTFOLIO (str): portfolio folder used when --portfolio is not given.
 """
 import argparse
+import csv
+import math
+import time
 from pathlib import Path
-from squarepak.compute import device_info
-from squarepak.packing.grid import grid
-from squarepak.packing.constructive import constructive_seed
-from squarepak.portfolio.store import save_best, load_portfolio
-from squarepak.validation.checks import validate
-from squarepak.scoring import total_score
-from squarepak.optimizers.anneal import anneal
-from squarepak.optimizers.slp import refine_translations
-from squarepak.optimizers.rotation import refine_rotations
+
 from squarepak.analysis import write_report
-from squarepak.importers.csv_import import import_csv
-from squarepak.submission import export_csv, audit_csv
-from squarepak.visualization.plot import save_plot
+from squarepak.certify import run as run_certify
+from squarepak.compute import device_info
+from squarepak.extend_run import run as run_extend
+from squarepak.gate import run as run_gate
+from squarepak.geometry.core import enclosing_side
+from squarepak.importers.csv_import import run_csv
+from squarepak.importers.svg_import import run as run_import_svg
+from squarepak.importers.txt_import import (
+    run as run_import_txt,
+    run_cert,
+    run_npz,
+    run_yaml,
+)
+from squarepak.optimizers.anneal import anneal
+from squarepak.optimizers.band_run import run as run_band
+from squarepak.optimizers.basin import run as run_basin
+from squarepak.optimizers.contact_v25 import refine_contact
+from squarepak.optimizers.contact_v26 import refine_feasible
+from squarepak.optimizers.destroy_repair_v27 import refine_repair
 from squarepak.optimizers.discovery import discover
-from squarepak.optimizers.penalty_search import search as penalty_search
-from squarepak.optimizers.gpu_search import search_gpu, gpu_available
+from squarepak.optimizers.ga import run as run_ga
+from squarepak.optimizers.gpu_search import search_gpu
 from squarepak.optimizers.hybrid_gpu import search_hybrid
+from squarepak.optimizers.inherit import run as run_inherit
+from squarepak.optimizers.insert import run as run_insert
+from squarepak.optimizers.penalty_search import search as penalty_search
+from squarepak.optimizers.polish_run import run as run_polish
+from squarepak.optimizers.refill import run as run_refill
+from squarepak.optimizers.rotation import refine_rotations
+from squarepak.optimizers.slp import refine_translations
+from squarepak.optimizers.slp_v24 import refine_slp
+from squarepak.optimizers.soft import run as run_soft
+from squarepak.optimizers.splice import run as run_splice
+from squarepak.packing.composition import best_candidate
+from squarepak.packing.constructive import constructive_seed
+from squarepak.packing.diagonal import construct, enumerate_shapes
+from squarepak.packing.global_v28 import search_global
+from squarepak.packing.grid import grid
+from squarepak.packing.propagation import proposals
+from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.scoring import contribution, grid_contribution, total_score
+from squarepak.squeeze_run import run as run_squeeze
+from squarepak.submission import audit_csv, export_csv
+from squarepak.validation.checks import validate
+from squarepak.visualization.gallery import run as run_gallery
+from squarepak.visualization.plot import save_plot
 
 DEFAULT_PORTFOLIO = "outputs/portfolio"
 
@@ -244,7 +278,7 @@ def main():
     beam.add_argument("--start-n",type=int,default=10,help="first puzzle of the range (default: %(default)s)")
     beam.add_argument("--end-n",type=int,default=30,help="last puzzle of the range (default: %(default)s)")
     beam.add_argument("--groups",type=int,default=12,help="clusters of squares tried (default: %(default)s)")
-    beam.add_argument("--remove-count",type=int,default=3,help="neighbouring squares removed per attempt (default: %(default)s)")
+    beam.add_argument("--remove-count",type=int,default=3,help="neighboring squares removed per attempt (default: %(default)s)")
     beam.add_argument("--beam-width",type=int,default=8,help="partial states kept per re-insertion step (default: %(default)s)")
     beam.add_argument("--candidates",type=int,default=60,help="placements tried per removed square (default: %(default)s)")
     beam.add_argument("--rotations",action="store_true",help="also try 0, 45, -45 and 90 degrees when re-inserting")
@@ -420,6 +454,28 @@ def main():
     ga.add_argument("--apply",action="store_true",help="save improvements to the portfolio (without it the run is a dry run that saves nothing)")
     ga.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     ga.add_argument("--output",default="outputs/search_ga.csv",help="file to write the results to (default: %(default)s)")
+    sf = sub.add_parser("search-soft", help="V2.27 soft-to-rigid continuation (Santiago Zazo's idea): relax disks, then harden them into squares in stages on the GPU, then the exact LP; dry run unless --apply")
+    sf.add_argument("--n",required=True,help="puzzles, e.g. 412 or 405,412,491 or 400-500")
+    sf.add_argument("--minutes",type=float,default=20.,help="minutes per puzzle (default: %(default)s)")
+    sf.add_argument("--batch",type=int,default=64,help="starts per round, relaxed together on the GPU (default: %(default)s)")
+    sf.add_argument("--stages",default="0,0.35,0.75,1",help="shape stages b from 0 (disks) to 1 (squares); every shape is 1 wide with corner radius (1 - b)/2 (default: %(default)s)")
+    sf.add_argument("--steps",type=int,default=1500,help="Adam steps per stage (default: %(default)s)")
+    sf.add_argument("--hex",type=float,default=0.5,help="share of starts on a jittered hexagonal grid (the rest at random places) (default: %(default)s)")
+    sf.add_argument("--start-below",type=float,default=2e-4,help="relax in a box this much below your side (default: %(default)s)")
+    sf.add_argument("--finish",type=int,default=8,help="lowest-energy results per round given to the exact LP (default: %(default)s)")
+    sf.add_argument("--precision",type=int,choices=[32,64],default=64,help="GPU float precision in bits: 64 keeps about 16 significant digits, 32 about 7 (default: %(default)s)")
+    sf.add_argument("--lr-start",type=float,default=0.02,help="Adam learning rate at the start of each stage (cosine schedule) (default: %(default)s)")
+    sf.add_argument("--lr-end",type=float,default=1e-9,help="Adam learning rate at the end of each stage (default: %(default)s)")
+    sf.add_argument("--lp-turn-seconds",type=float,default=60.,help="polish-angles' angle turns on a find (0 = off) (default: %(default)s)")
+    sf.add_argument("--job-limit",type=float,default=180.,help="seconds one CPU job may run before the workers are restarted (the rest of that batch is dropped) (default: %(default)s)")
+    sf.add_argument("--workers",type=int,default=15,help="CPU worker processes run in parallel (default: %(default)s)")
+    sf.add_argument("--seed",type=int,default=0,help="random seed, for reproducible runs (default: %(default)s)")
+    sf.add_argument("--log-every",type=int,default=1,help="print a status line every this many rounds (default: %(default)s)")
+    sf.add_argument("--frames",default=None,help="save images to this folder: <folder>\\<output name>\\n<N>\\, every --frames-every rounds and at each improvement")
+    sf.add_argument("--frames-every",type=int,default=1,help="rounds between saved images (default: %(default)s)")
+    sf.add_argument("--apply",action="store_true",help="save improvements to the portfolio (without it the run is a dry run that saves nothing)")
+    sf.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
+    sf.add_argument("--output",default="outputs/search_soft.csv",help="file to write the results to (default: %(default)s)")
     inh = sub.add_parser("search-inherit", help="V2.22 build n from a packing of n+k with k squares removed and nearby tilted squares straightened (Ellsworth's recipe), then relax and finish exactly; dry run unless --apply")
     inh.add_argument("--n",required=True,help="puzzles, e.g. 491 or 405,407,491 or 400-500")
     inh.add_argument("--from",dest="from_k",default="1,2",help="parents n+k for these k (e.g. 1 or 1,2,3)")
@@ -557,75 +613,60 @@ def main():
     pol.add_argument("--output",default="outputs/reports/polish_angles.csv",help="file to write the results to (default: %(default)s)")
     args = parser.parse_args()
     if args.cmd == "polish-angles":
-        from squarepak.optimizers.polish_run import run as run_polish
         run_polish(args)
         return
     if args.cmd == "search-band":
-        from squarepak.optimizers.band_run import run as run_band
         run_band(args)
         return
     if args.cmd == "gate":
-        from squarepak.gate import run as run_gate
         run_gate(args)
         return
     if args.cmd == "gallery":
-        from squarepak.visualization.gallery import run as run_gallery
         run_gallery(args)
         return
     if args.cmd == "search-refill":
-        from squarepak.optimizers.refill import run as run_refill
         run_refill(args)
         return
     if args.cmd == "search-ga":
-        from squarepak.optimizers.ga import run as run_ga
         run_ga(args)
         return
+    if args.cmd == "search-soft":
+        run_soft(args)
+        return
     if args.cmd == "search-inherit":
-        from squarepak.optimizers.inherit import run as run_inherit
         run_inherit(args)
         return
     if args.cmd == "search-splice":
-        from squarepak.optimizers.splice import run as run_splice
         run_splice(args)
         return
     if args.cmd == "search-insert":
-        from squarepak.optimizers.insert import run as run_insert
         run_insert(args)
         return
     if args.cmd == "search-basin":
-        from squarepak.optimizers.basin import run as run_basin
         run_basin(args)
         return
     if args.cmd == "import-npz":
-        from squarepak.importers.txt_import import run_npz
         run_npz(args)
         return
     if args.cmd == "import-yaml":
-        from squarepak.importers.txt_import import run_yaml
         run_yaml(args)
         return
     if args.cmd == "import-cert":
-        from squarepak.importers.txt_import import run_cert
         run_cert(args)
         return
     if args.cmd == "import-txt":
-        from squarepak.importers.txt_import import run as run_import_txt
         run_import_txt(args)
         return
     if args.cmd == "search-extend":
-        from squarepak.extend_run import run as run_extend
         run_extend(args)
         return
     if args.cmd == "import-svg":
-        from squarepak.importers.svg_import import run as run_import_svg
         run_import_svg(args)
         return
     if args.cmd == "certify":
-        from squarepak.certify import run as run_certify
         run_certify(args)
         return
     if args.cmd == "search-squeeze":
-        from squarepak.squeeze_run import run as run_squeeze
         run_squeeze(args)
         return
     if args.cmd == "doctor":
@@ -803,9 +844,6 @@ def main():
         print(f"V1.9 compact repair complete: saved={improved}; "
               f"score={total_score(load_portfolio(args.portfolio)):.9f}")
     elif args.cmd == "search-diagonal":
-        import csv, math, time
-        from squarepak.packing.diagonal import enumerate_shapes, construct
-        from squarepak.scoring import grid_contribution
         if args.clearance <= 0 or args.clearance > 1e-5:
             raise ValueError("clearance must be positive and <= 1e-5")
         current = load_portfolio(args.portfolio)
@@ -860,9 +898,6 @@ def main():
               f"projected_gain={projected_gain:.9f}, applied={args.apply}, report={report_path}")
         print(f"Estimated portfolio score: {total_score(current):.9f}")
     elif args.cmd == "search-global":
-        import csv, math, time
-        from squarepak.packing.global_v28 import search_global
-        from squarepak.geometry.core import enclosing_side
         if not 1 <= args.start_n <= args.end_n <= 1000: raise ValueError("Invalid puzzle range")
         current=load_portfolio(args.portfolio)
         path=Path(args.output);path.parent.mkdir(parents=True,exist_ok=True)
@@ -900,9 +935,6 @@ def main():
               f'projected_gain={gain_total:.9f}, applied={args.apply}, report={path}')
         print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-contact":
-        import csv, math, time
-        from squarepak.optimizers.contact_v25 import refine_contact
-        from squarepak.geometry.core import enclosing_side
         if not 1 <= args.start_n <= args.end_n <= 1000:raise ValueError("Invalid puzzle range")
         current=load_portfolio(args.portfolio)
         report=Path(args.output);report.parent.mkdir(parents=True,exist_ok=True)
@@ -938,9 +970,6 @@ def main():
               f'projected_gain={total_gain:.9f}, applied={args.apply}, report={report}')
         print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-beam":
-        import csv, math, time
-        from squarepak.optimizers.destroy_repair_v27 import refine_repair
-        from squarepak.geometry.core import enclosing_side
         if not 1 <= args.start_n <= args.end_n <= 1000:raise ValueError("Invalid puzzle range")
         current=load_portfolio(args.portfolio)
         report=Path(args.output);report.parent.mkdir(parents=True,exist_ok=True)
@@ -976,9 +1005,6 @@ def main():
               f'projected_gain={total_gain:.9f}, applied={args.apply}, report={report}')
         print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-feasible":
-        import csv, math, time
-        from squarepak.optimizers.contact_v26 import refine_feasible
-        from squarepak.geometry.core import enclosing_side
         if not 1 <= args.start_n <= args.end_n <= 1000:raise ValueError("Invalid puzzle range")
         current=load_portfolio(args.portfolio)
         report=Path(args.output);report.parent.mkdir(parents=True,exist_ok=True)
@@ -1014,9 +1040,6 @@ def main():
               f'projected_gain={total_gain:.9f}, applied={args.apply}, report={report}')
         print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-slp":
-        import csv, math, time
-        from squarepak.optimizers.slp_v24 import refine_slp
-        from squarepak.geometry.core import enclosing_side
         if not 1 <= args.start_n <= args.end_n <= 1000:
             raise ValueError("Invalid SLP puzzle range")
         current=load_portfolio(args.portfolio)
@@ -1057,9 +1080,6 @@ def main():
               f'projected_gain={gain_total:.9f}, applied={args.apply}, report={path}')
         print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-composition":
-        import csv, math, time
-        from squarepak.packing.composition import best_candidate
-        from squarepak.geometry.core import enclosing_side
         if not 2 <= args.start_n <= args.end_n <= 1000 or args.max_block < 1 or args.grid_widths < 1:
             raise ValueError("Invalid composition search settings")
         current = load_portfolio(args.portfolio)
@@ -1104,9 +1124,6 @@ def main():
               f'projected_gain={gain_total:.9f}, applied={args.apply}, report={report_path}')
         print(f'Estimated portfolio score: {total_score(current):.9f}')
     elif args.cmd == "search-propagation":
-        import csv, math
-        from squarepak.packing.propagation import proposals
-        from squarepak.scoring import contribution, grid_contribution
         current=load_portfolio(args.portfolio)
         best={}
         attempted=0
@@ -1145,8 +1162,6 @@ def main():
             if row["improvement"] > 1e-10:
                 print(f"n={row['n']}: side={row['side']:.9f}, grid saving={row['improvement']:.9f}, source={row['source']}")
     elif args.cmd == "search-portfolio":
-        from squarepak.scoring import contribution,grid_contribution
-        import csv, math, time
         if not 1 <= args.start_n <= args.end_n <= 1000: raise ValueError("Invalid puzzle range")
         if args.batch < 1 or args.steps < 1 or args.check_every < 1 or args.evolve_every < 1: raise ValueError("Invalid search budget")
         if not 1 <= args.repair_top <= args.batch or args.repair_restarts < 1 or args.repair_jitter < 0: raise ValueError("Invalid repair settings")
@@ -1190,7 +1205,6 @@ def main():
         final_score=total_score(load_portfolio(args.portfolio))
         print(f"V2.0 sweep complete: score={final_score:.9f}; improvement={initial_score-final_score:.9f}; report={report_path}")
     elif args.cmd == "import-csv":
-        from squarepak.importers.csv_import import run_csv
         run_csv(args)
     elif args.cmd == "plot":
         ps=load_portfolio(args.portfolio); p=ps.get(args.n,grid(args.n))

@@ -1,5 +1,11 @@
+"""Tests for V2.10 import of Ellsworth catalog SVGs."""
 import math
-from squarepak.importers.svg_import import import_svg, _unit_cells_general, parse_transform
+
+from squarepak.importers.svg_import import (
+    _unit_cells_general,
+    import_svg,
+    parse_transform,
+)
 from squarepak.validation.checks import validate
 
 SVG5 = '''<?xml version="1.0" encoding="UTF-8"?>
@@ -20,6 +26,11 @@ SVG5 = '''<?xml version="1.0" encoding="UTF-8"?>
 
 
 def test_import_square5(tmp_path):
+    """square-5.svg imports as the valid n = 5 record.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     f = tmp_path / 'square-5.svg'
     f.write_text(SVG5, encoding='utf-8')
     r = import_svg(f)
@@ -30,6 +41,7 @@ def test_import_square5(tmp_path):
 
 
 def test_general_split_detects_thin_offset():
+    """A polygon of two cells offset by 0.0008 splits into two unit cells."""
     v9 = 0.0008
     polys = [[(0, 0), (0, 1), (1, 1), (1, 1 + v9), (2, 1 + v9), (2, v9), (1, v9), (1, 0)]]
     cells = sorted(_unit_cells_general(polys))
@@ -39,6 +51,7 @@ def test_general_split_detects_thin_offset():
 
 
 def test_transform_rotate_and_scale():
+    """parse_transform combines translate, rotate and scale."""
     a, b, c, d, e, f = parse_transform('translate(2 3) rotate(90) scale(-1)')
     assert abs(a) < 1e-12 and abs(b + 1) < 1e-12 and abs(c - 1) < 1e-12 and abs(d) < 1e-12
     assert (e, f) == (2, 3)

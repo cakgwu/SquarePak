@@ -3,7 +3,7 @@
 David Ellsworth's records on his squares-in-squares page were found this way: for example
 n = 305 "starting from the latest s(306) ... with 1 square removed and 4 straightened",
 then simulated annealing. A public Kaggle discussion of jammed large-n records adds two
-observations: starts inherited from neighbouring n land very close to the record, and one
+observations: starts inherited from neighboring n land very close to the record, and one
 competitor broke through only after throwing away starts with no rotated squares.
 
 For each target n, search-inherit makes many such starts and finishes them exactly:
@@ -28,12 +28,23 @@ import time
 from pathlib import Path
 
 import numpy as np
-from scipy.spatial import cKDTree
 
 from squarepak.optimizers.basin_core import polish_worker
-from squarepak.optimizers.insert import (staged_relax, EPS, Workers, _valid, cpu_relax_worker, gather, line_block,
-                                         lp_finish_worker, lp_turn_worker, lr_end, lr_start, parse_bands,
-                                         side_of)
+from squarepak.optimizers.insert import (
+    EPS,
+    Workers,
+    _valid,
+    cpu_relax_worker,
+    gather,
+    line_block,
+    lp_finish_worker,
+    lp_turn_worker,
+    lr_end,
+    lr_start,
+    parse_bands,
+    side_of,
+    staged_relax,
+)
 from squarepak.optimizers.splice import load_donors, origin
 from squarepak.optimizers.squeeze import _fit_into, squeeze, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
@@ -72,8 +83,8 @@ def make_start(parent: np.ndarray, k: int, straighten: int, L: float, rng):
         tuple[numpy.ndarray, str]: ((n, 3) start, tag describing what was done).
     """
     p = np.asarray(parent, float)
-    centre = p[rng.integers(len(p)), :2] + rng.normal(0, 0.5, 2)
-    order = np.argsort(np.hypot(p[:, 0] - centre[0], p[:, 1] - centre[1]))
+    center = p[rng.integers(len(p)), :2] + rng.normal(0, 0.5, 2)
+    order = np.argsort(np.hypot(p[:, 0] - center[0], p[:, 1] - center[1]))
     # remove k of the squares nearest the point (picked among the nearest 3k, so not always the same ones)
     pool = order[:max(k, 3 * k)]
     drop = rng.choice(pool, size=k, replace=False)
@@ -83,7 +94,7 @@ def make_start(parent: np.ndarray, k: int, straighten: int, L: float, rng):
     if s:
         tl = np.nonzero(tilted(a))[0]
         if len(tl):
-            d = np.hypot(a[tl, 0] - centre[0], a[tl, 1] - centre[1])
+            d = np.hypot(a[tl, 0] - center[0], a[tl, 1] - center[1])
             pick = tl[np.argsort(d)[:s]]
             a[pick, 2] = np.round(a[pick, 2] / QUARTER) * QUARTER
             s = len(pick)
@@ -271,6 +282,7 @@ def run(args) -> None:
     donors = load_donors(args.donors) if args.donors else []
     relaxer = None
     if args.backend == 'gpu':
+        # Lazy import: basin_tf loads TensorFlow (optional, slow); only GPU runs need it.
         from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
         if not setup_gpu():
             print('WARNING: TensorFlow sees no GPU; relaxing on the CPU through TensorFlow (slow). '

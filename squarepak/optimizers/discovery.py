@@ -7,11 +7,14 @@ is validated before entering the portfolio; this is a heuristic, not a guarantee
 import math
 import random
 from dataclasses import dataclass
-from squarepak.models import Packing, Square
-from squarepak.packing.grid import grid
-from squarepak.packing.constructive import constructive_seed
+
 from squarepak.geometry.core import enclosing_side
+from squarepak.models import Packing, Square
+from squarepak.optimizers.slp import refine_translations
+from squarepak.packing.constructive import constructive_seed
+from squarepak.packing.grid import grid
 from squarepak.validation.checks import validate
+
 
 @dataclass(frozen=True)
 class DiscoveryResult:
@@ -97,7 +100,6 @@ def discover(n, trials=100, seed=42, initial=None, lp=False):
             best,best_side=p,side
             improvements += 1
     if lp and n <= 150:
-        from squarepak.optimizers.slp import refine_translations
         try:
             refined = refine_translations(best)
             if validate(refined, tolerance=0.0).valid and enclosing_side(refined) < best_side-1e-10:

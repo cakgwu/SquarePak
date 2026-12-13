@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 
 from squarepak.geometry.core import enclosing_side
-from squarepak.packing.lextend import count_for, GAP
+from squarepak.packing.lextend import GAP, count_for
 
 # Sides proven optimal (Friedman / Ellsworth surveys); no search can beat them.
 PROVEN = {2, 3, 5, 6, 7, 8, 10, 13, 14, 15, 24, 34, 35, 46, 47, 48}

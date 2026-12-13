@@ -6,11 +6,14 @@ one separating axis and solve for translations minimizing container side L.
 Rotations are held constant; future SLP iterations can update active axes.
 """
 import math
+
 import numpy as np
 from scipy.optimize import linprog
-from squarepak.models import Square, Packing
-from squarepak.geometry.core import vertices, enclosing_side
+
+from squarepak.geometry.core import enclosing_side, vertices
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
+
 
 def refine_translations(start: Packing, margin: float = 1e-9) -> Packing:
     """Shrink the box by moving squares (angles fixed), keeping each pair's current separating axis.

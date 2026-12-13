@@ -1,11 +1,19 @@
+"""Tests for V2.0: the portfolio report and its command line."""
 import csv
-from squarepak.cli import main
+import sys
+
 from squarepak.analysis import write_report
+from squarepak.cli import main
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import save_best
 
 
 def test_portfolio_report(tmp_path):
+    """write_report writes one row per n and marks which puzzles are present.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     directory=tmp_path/'portfolio'
     save_best(grid(4),directory)
     output=tmp_path/'report.csv'
@@ -19,7 +27,12 @@ def test_portfolio_report(tmp_path):
 
 
 def test_v20_cli_help(monkeypatch, capsys):
-    import sys
+    """search-portfolio --help lists --repair-restarts.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): patches attributes, environment variables and sys.modules for this test only.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     monkeypatch.setattr(sys,'argv',['squarepak','search-portfolio','--help'])
     try:
         main()
@@ -29,7 +42,13 @@ def test_v20_cli_help(monkeypatch, capsys):
 
 
 def test_v20_report_cli(monkeypatch,tmp_path,capsys):
-    import sys
+    """The portfolio-report command writes its CSV and prints a summary.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): patches attributes, environment variables and sys.modules for this test only.
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     folder=tmp_path/'portfolio'
     save_best(grid(4),folder)
     out=tmp_path/'report.csv'

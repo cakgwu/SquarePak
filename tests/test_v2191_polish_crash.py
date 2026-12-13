@@ -1,3 +1,4 @@
+"""Tests for V2.19.1 and V2.19.6: polish-angles survives dying and hung workers."""
 import types
 
 from squarepak.optimizers.polish_run import parse_n, run
@@ -6,10 +7,18 @@ from squarepak.portfolio.store import save_best
 
 
 def test_parse_n_ranges():
+    """parse_n expands comma lists and ranges."""
     assert parse_n('5,8-10, 12') == [5, 8, 9, 10, 12]
 
 
 def test_run_survives_dying_worker(tmp_path, monkeypatch, capsys):
+    """A worker that dies is restarted and the run finishes.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        monkeypatch (pytest.MonkeyPatch): patches attributes, environment variables and sys.modules for this test only.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     port = tmp_path / 'port'
     for n in (5, 6, 7, 8, 10, 11):
         save_best(grid(n), str(port))
@@ -26,6 +35,13 @@ def test_run_survives_dying_worker(tmp_path, monkeypatch, capsys):
 
 
 def test_run_skips_hung_puzzle(tmp_path, monkeypatch, capsys):
+    """A puzzle past --hang-limit is skipped and the run finishes.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        monkeypatch (pytest.MonkeyPatch): patches attributes, environment variables and sys.modules for this test only.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     port = tmp_path / 'port'
     for n in (5, 6, 7, 8, 10, 11):
         save_best(grid(n), str(port))

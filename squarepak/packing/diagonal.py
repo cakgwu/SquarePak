@@ -4,8 +4,10 @@ No competitor coordinates or packing bank files are read. Shapes are enumerated
 from integer parameters; all generated configurations pass SquarePak's own SAT.
 """
 from __future__ import annotations
+
 import math
 from functools import lru_cache
+
 from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
 
@@ -53,11 +55,11 @@ def shape_side(tl: int, tr: int, br: int, bl: int, a: int, b: int) -> float | No
 def construct(shape: tuple[int, int, int, int, int, int], clearance: float = 1e-10) -> Packing:
     """Build the 45-degree construction for a shape (tl, tr, br, bl, a, b).
 
-    Centres are scaled about their mean by (1 + clearance), so exact contacts become gaps.
+    Centers are scaled about their mean by (1 + clearance), so exact contacts become gaps.
 
     Args:
         shape (tuple[int, int, int, int, int, int]): staircase sizes and block size.
-        clearance (float): relative scaling of the centres. Defaults to 1e-10.
+        clearance (float): relative scaling of the centers. Defaults to 1e-10.
 
     Returns:
         Packing: the packing (source "diagonal-45-..."), not validated here.
@@ -84,7 +86,7 @@ def construct(shape: tuple[int, int, int, int, int, int], clearance: float = 1e-
             x = (d1 * ROOT2 - side + d2 * ROOT2) / 2
             y = (d2 * ROOT2 - d1 * ROOT2 + side) / 2
             squares.append(Square(x, y, math.pi / 4))
-    # Scale centre locations only: a tiny positive gap at exact contacts.
+    # Scale center locations only: a tiny positive gap at exact contacts.
     cx = sum(s.x for s in squares) / len(squares)
     cy = sum(s.y for s in squares) / len(squares)
     packing = Packing.from_squares(
@@ -148,7 +150,7 @@ def candidates(start_n: int, end_n: int, max_corner: int = 10,
         start_n (int): first n.
         end_n (int): last n.
         max_corner (int): largest staircase size. Defaults to 10.
-        clearance (float): relative scaling of the centres. Defaults to 1e-10.
+        clearance (float): relative scaling of the centers. Defaults to 1e-10.
 
     Yields:
         tuple[int, Packing]: (n, packing) for every shape that validates with n squares.

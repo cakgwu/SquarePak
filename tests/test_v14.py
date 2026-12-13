@@ -1,17 +1,21 @@
-import csv
-import json
-import math
+"""Tests for V1.4: merging CSV sources into the portfolio, and the sweep-line validator."""
 import pytest
-from squarepak.models import Square, Packing
-from squarepak.packing.grid import grid
+
+from squarepak.models import Packing, Square
 from squarepak.packing.constructive import five_square_seed
-from squarepak.portfolio.store import save_best, load_portfolio
+from squarepak.packing.grid import grid
 from squarepak.portfolio.merge import merge_sources
+from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.submission import export_csv
 from squarepak.validation.checks import validate
 
 
 def test_merge_improves_and_preserves(tmp_path):
+    """A better CSV puzzle is merged once and the score estimate drops.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     portfolio=tmp_path/'portfolio'
     save_best(grid(5),portfolio)
     csvfile=tmp_path/'candidate.csv'
@@ -24,6 +28,11 @@ def test_merge_improves_and_preserves(tmp_path):
 
 
 def test_dry_run_does_not_write(tmp_path):
+    """A dry-run merge reports changes but writes no portfolio files.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     portfolio=tmp_path/'portfolio'
     csvfile=tmp_path/'candidate.csv'
     export_csv({5:five_square_seed()},csvfile)
@@ -33,6 +42,11 @@ def test_dry_run_does_not_write(tmp_path):
 
 
 def test_bad_source_does_not_mutate(tmp_path):
+    """A malformed source raises and leaves the portfolio unchanged.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     portfolio=tmp_path/'portfolio'
     save_best(grid(5),portfolio)
     bad=tmp_path/'bad.csv'
@@ -43,9 +57,11 @@ def test_bad_source_does_not_mutate(tmp_path):
 
 
 def test_sweep_line_detects_overlap():
+    """The sweep-line check finds two overlapping squares."""
     p=Packing.from_squares([Square(0.5,0.5),Square(0.6,0.6)])
     assert not validate(p,tolerance=0).valid
 
 
 def test_sweep_line_grid_valid():
+    """The sweep-line check accepts a 100-square grid."""
     assert validate(grid(100),tolerance=0).valid

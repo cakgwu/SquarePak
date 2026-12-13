@@ -8,17 +8,27 @@ Format:
     10.19394338 11.47346601 -0.46473232
     ...
 
-Each file holds square centres and angles in radians. The importer checks the
-count against the header, dilates about the centre by `gap` so exact contacts
+Each file holds square centers and angles in radians. The importer checks the
+count against the header, dilates about the center by `gap` so exact contacts
 become certifiable gaps, validates exactly, and only saves strict improvements.
 """
 from __future__ import annotations
 
 import math
 import re
+from fractions import Fraction
 from pathlib import Path
 
+from squarepak.geometry.core import enclosing_side
 from squarepak.models import Packing, Square
+from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.validation.checks import validate
+
+try:
+    import yaml
+except ImportError:  # PyYAML is optional: only import-yaml needs it
+    yaml = None
+import numpy as np
 
 
 def parse_txt(path: str | Path) -> tuple[int, float | None, list[tuple[float, float, float]]]:
@@ -63,7 +73,7 @@ def parse_txt(path: str | Path) -> tuple[int, float | None, list[tuple[float, fl
 def import_txt(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | None, str]:
     """Import one Couzo n<N>.txt file as a packing.
 
-    Angles are folded into [-45, 45) degrees, the packing is dilated about its centre by
+    Angles are folded into [-45, 45) degrees, the packing is dilated about its center by
     (1 + gap) and shifted to start at the origin.
 
     Args:
@@ -137,9 +147,6 @@ def _run(args, pattern: str, importer) -> None:
     Raises:
         SystemExit: if no matching files with n <= 1000 are found.
     """
-    from squarepak.geometry.core import enclosing_side
-    from squarepak.portfolio.store import load_portfolio, save_best
-    from squarepak.validation.checks import validate
     root = Path(args.input_dir)
     files = sorted(root.rglob(pattern)) if args.recursive else sorted(root.glob(pattern))
     files = [f for f in files if (m := re.search(r'(?:^|[^A-Za-z0-9])n-?(\d+)', f.name)) and int(m.group(1)) <= 1000]
@@ -202,7 +209,6 @@ def parse_cert(path: str | Path) -> tuple[int, float | None, list[tuple[float, f
     Raises:
         ValueError: for an empty file or the wrong number of values.
     """
-    from fractions import Fraction
     toks: list[str] = []
     for line in Path(path).read_text(encoding='utf-8').splitlines():
         line = line.strip()
@@ -237,10 +243,10 @@ def import_cert(path: str | Path, gap: float = 1e-9) -> tuple[int, Packing | Non
 
 
 def _to_packing(rows, gap: float, source: str) -> Packing:
-    """Turn (x, y, angle) rows into a packing: fold angles, dilate about the centre, shift to the origin.
+    """Turn (x, y, angle) rows into a packing: fold angles, dilate about the center, shift to the origin.
 
     Args:
-        rows (list[tuple[float, float, float]]): square centres and angles (radians).
+        rows (list[tuple[float, float, float]]): square centers and angles (radians).
         gap (float): relative dilation; exact contacts become gaps of about gap x distance.
         source (str): provenance label for the packing.
 
@@ -273,7 +279,6 @@ def _num(v) -> float:
     Raises:
         ValueError: if the string is not a fraction or decimal.
     """
-    from fractions import Fraction
     if isinstance(v, (int, float)):
         return float(v)
     return float(Fraction(str(v).strip()))
@@ -282,7 +287,7 @@ def _num(v) -> float:
 def parse_yaml_witness(path: str | Path) -> tuple[int, float | None, list[tuple[float, float, float]]]:
     """Read a jlevy/squares packing.squares:Witness/v2 YAML file.
 
-    Supported square forms: "corners" (4 points), or a centre ("center"/"centre") with an
+    Supported square forms: "corners" (4 points), or a center ("center"/"center") with an
     "angle" (unit from coordinates.angle_unit, radians by default) or a "basis" /
     "direction" vector. Scalars must be rational or decimal strings.
 
@@ -294,9 +299,11 @@ def parse_yaml_witness(path: str | Path) -> tuple[int, float | None, list[tuple[
             (x, y, angle in radians) rows).
 
     Raises:
+        ImportError: if PyYAML is not installed.
         ValueError: if square_size is not 1 or a square uses an unsupported form.
     """
-    import yaml
+    if yaml is None:
+        raise ImportError('import-yaml needs PyYAML: pip install pyyaml')
     doc = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
     w = doc.get('witness', doc)
     n = int(w['n'])
@@ -371,7 +378,7 @@ def run_yaml(args) -> None:
 # --------------------------------------------------------------------------- Living Atlas .npz (V2.19.3)
 
 def parse_npz(path: str | Path) -> tuple[int, float, list[tuple[float, float, float]]]:
-    """Read a Living Atlas nNNN.npz file: arrays xy (n, 2) centres, th (n,) radians, optional L (side).
+    """Read a Living Atlas nNNN.npz file: arrays xy (n, 2) centers, th (n,) radians, optional L (side).
 
     Loaded with allow_pickle=False, so a file can only hold plain arrays.
 
@@ -384,7 +391,6 @@ def parse_npz(path: str | Path) -> tuple[int, float, list[tuple[float, float, fl
     Raises:
         ValueError: for missing arrays, mismatched shapes or non-finite values.
     """
-    import numpy as np
     with np.load(Path(path), allow_pickle=False) as d:
         missing = {'xy', 'th'} - set(d.files)
         if missing:

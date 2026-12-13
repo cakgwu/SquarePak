@@ -4,11 +4,14 @@ No competitor packing bank is imported. Existing SquarePak portfolio configurati
 are the only seeds. Each proposed layout is validated before portfolio updates.
 """
 from __future__ import annotations
+
 import math
 from dataclasses import dataclass
+
+from squarepak.geometry.core import bounds, enclosing_side, normalize, vertices
 from squarepak.models import Packing, Square
-from squarepak.geometry.core import bounds, enclosing_side, normalize
 from squarepak.validation.checks import validate
+
 
 @dataclass(frozen=True)
 class Proposal:
@@ -59,7 +62,6 @@ def _extreme_indices(p: Packing, limit: int) -> list[int]:
     Returns:
         list[int]: square indices, nearest the edge first (empty if p has <= 1 square).
     """
-    from squarepak.geometry.core import vertices
     if p.n <= 1: return []
     vv=[vertices(s) for s in p.squares]
     xmin,ymin,xmax,ymax=bounds(p)

@@ -12,7 +12,7 @@ to shrink. search-insert works the other way round, band by band:
      says side L_t is impossible.
   3. Make a batch of copies of the parent in an L_t box (either spread evenly or
      left in its corner) with one extra square dropped into one of the emptiest
-     spots, some with the neighbours of that spot shaken loose.
+     spots, some with the neighbors of that spot shaken loose.
   4. Relax the batch at side L_t (GPU Adam, or the CPU only with --backend cpu),
      then polish the lowest-energy copies in float64 on the CPU workers
      (squeeze.solve_at, inflated squares) and check them with the exact validator.
@@ -26,10 +26,13 @@ from __future__ import annotations
 
 import csv
 import math
-import time
 import os
-from concurrent.futures import CancelledError, ProcessPoolExecutor
-from concurrent.futures import TimeoutError as FuturesTimeout
+import time
+from concurrent.futures import (
+    CancelledError,
+    ProcessPoolExecutor,
+    TimeoutError as FuturesTimeout,
+)
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
@@ -37,12 +40,24 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from squarepak.geometry.core import enclosing_side
+from squarepak.importers import csv_import
 from squarepak.optimizers.basin_core import perturb, polish_worker
-from squarepak.optimizers.squeeze import (PAIR_RADIUS, _bbox, _fit_into, _pairs, energy_grad, from_arrays,
-                                          squeeze, to_arrays)
+from squarepak.optimizers.lp_polish import lp_solve, polish
+from squarepak.optimizers.polish_run import _kill
+from squarepak.optimizers.squeeze import (
+    PAIR_RADIUS,
+    _bbox,
+    _fit_into,
+    _pairs,
+    energy_grad,
+    from_arrays,
+    squeeze,
+    to_arrays,
+)
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.validation.checks import validate
+from squarepak.visualization.live import LiveView
 
 EPS = 2e-7
 QUARTER = math.pi / 4
@@ -162,7 +177,7 @@ def parse_bands(text: str) -> list[int]:
 # --------------------------------------------------------------------------- building trial copies
 
 def empty_spots(a: np.ndarray, L: float, count: int, res: float = 0.1) -> list[tuple[np.ndarray, float]]:
-    """The emptiest points of the [0, L]^2 box (far from every centre), at least 1 apart.
+    """The emptiest points of the [0, L]^2 box (far from every center), at least 1 apart.
 
     Args:
         a (numpy.ndarray): (n, 3) packing.
@@ -171,7 +186,7 @@ def empty_spots(a: np.ndarray, L: float, count: int, res: float = 0.1) -> list[t
         res (float): grid resolution. Defaults to 0.1.
 
     Returns:
-        list[tuple[numpy.ndarray, float]]: (point, distance to the nearest centre), emptiest first.
+        list[tuple[numpy.ndarray, float]]: (point, distance to the nearest center), emptiest first.
     """
     g = np.arange(0.5, L - 0.5 + 1e-9, res)
     if len(g) == 0:
@@ -190,7 +205,7 @@ def empty_spots(a: np.ndarray, L: float, count: int, res: float = 0.1) -> list[t
 
 
 def _placed(parent: np.ndarray, L: float, mode: str) -> np.ndarray:
-    """The parent inside an L box: spread evenly (scaled about the centre) or left in its corner.
+    """The parent inside an L box: spread evenly (scaled about the center) or left in its corner.
 
     Args:
         parent (numpy.ndarray): (n, 3) packing.
@@ -249,7 +264,7 @@ def make_insert_batch(parent: np.ndarray, L: float, B: int, rng, shake_radius=(1
         a = np.vstack([base, [q[0], q[1], ang]])
         tag = [mode]
         if rng.random() < shake_share:
-            # Shake the neighbours of the spot loose so the relax can reorganise them.
+            # Shake the neighbors of the spot loose so the relax can reorganize them.
             d = np.hypot(a[:-1, 0] - q[0], a[:-1, 1] - q[1])
             idx = np.nonzero(d < rng.uniform(shake_radius[0], shake_radius[1]))[0]
             a[idx, :2] += rng.normal(0, shake_strength, (len(idx), 2))
@@ -375,7 +390,6 @@ class Workers:
         Returns:
             None.
         """
-        from squarepak.optimizers.polish_run import _kill
         _kill(self.pool)
         self.pool = ProcessPoolExecutor(max_workers=self.k)
         self.resets += 1
@@ -386,7 +400,6 @@ class Workers:
         Returns:
             None.
         """
-        from squarepak.optimizers.polish_run import _kill
         _kill(self.pool)
 
     def __enter__(self):
@@ -455,7 +468,7 @@ def lp_finish_worker(args):
     """Fixed-angle LP finish (as in polish-angles) on a nearly fitting copy.
 
     With every angle fixed and one separating axis per nearby pair, the smallest side over
-    all centre positions is a linear program, so a leftover overlap of 1e-5 is removed
+    all center positions is a linear program, so a leftover overlap of 1e-5 is removed
     exactly instead of by a slowly converging penalty.
 
     Args:
@@ -470,7 +483,6 @@ def lp_finish_worker(args):
     a, cap = args
     if os.environ.get('SQUAREPAK_TEST_INSERT_HANG') == '1':     # test hook: simulate a hung LP
         time.sleep(10 ** 6)
-    from squarepak.optimizers.lp_polish import lp_solve
     a = np.asarray(a, float)
     try:
         out = lp_solve(a[:, :2].copy(), a[:, 2].copy(), iters=12)
@@ -499,7 +511,6 @@ def lp_turn_worker(args):
             near-miss can be kept (V2.20.5).
     """
     a, cap, seconds, seed = args
-    from squarepak.optimizers.lp_polish import polish
     a = np.asarray(a, float)
     try:
         b, L = polish(a, seconds=seconds, rng=np.random.default_rng(seed))
@@ -702,8 +713,8 @@ def line_block(a: np.ndarray, tol_deg: float = 1e-3):
         c = np.sort(a[up, col])
         if len(c) == 0:
             continue
-        # a line at y crosses every upright square with |y_i - y| < 0.5, so the centres in a window of
-        # width just under 1 that starts at a centre are all crossed by one line
+        # a line at y crosses every upright square with |y_i - y| < 0.5, so the centers in a window of
+        # width just under 1 that starts at a center are all crossed by one line
         cnt = np.searchsorted(c, c + 1.0 - 2e-9, side='left') - np.arange(len(c))
         k = int(cnt.max())
         if k > best[1]:
@@ -1027,8 +1038,7 @@ def run(args) -> None:
         folder = getattr(args, 'near_dir', None) or 'outputs/insert_near'
         against = getattr(args, 'near_against', None)
         if against:
-            from squarepak.importers.csv_import import parse_csv
-            current = {n: enclosing_side(p) for n, p in parse_csv(against).items()}
+            current = {n: enclosing_side(p) for n, p in csv_import.parse_csv(against).items()}
             src = against
         else:
             port0 = load_portfolio(args.portfolio)
@@ -1062,6 +1072,7 @@ def run(args) -> None:
 
     relaxer = None
     if args.backend == 'gpu':
+        # Lazy import: basin_tf loads TensorFlow (optional, slow); only GPU runs need it.
         from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
         if not setup_gpu():
             print('WARNING: TensorFlow sees no GPU; the gpu backend will run on the CPU (slow). '
@@ -1089,7 +1100,6 @@ def run(args) -> None:
               f'{args.watch_steps if args.watch else int(getattr(args, "frames_steps", 1000) or 1000)} '
               f'Adam steps, plus each fit', flush=True)
     if args.watch or frames_root is not None:
-        from squarepak.visualization.live import LiveView
         viewer = LiveView(every=1, save_dir=args.watch_frames, title='SquarePak search-insert',
                           show=bool(args.watch))
     rng = np.random.default_rng(args.seed)

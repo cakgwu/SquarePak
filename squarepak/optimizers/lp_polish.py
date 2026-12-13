@@ -1,12 +1,12 @@
 """V2.19 fixed-angle LP polish with angle classes (polish-angles, search-band --lp).
 
 With every square's angle fixed and one separating axis chosen for each nearby
-pair, "no overlap" becomes linear in the centres:
+pair, "no overlap" becomes linear in the centers:
 
     s * (c_j - c_i) . a  >=  r_i(a) + r_j(a) + margin
 
 where a is the chosen axis (an edge normal of i or j), s the side j is on and
-r(a) a square's half-width along a. Walls are linear too, so minimising the side
+r(a) a square's half-width along a. Walls are linear too, so minimizing the side
 L is a linear program. Any solution of it is a valid packing, because each pair
 is separated by its axis. Solving, re-choosing the axes at the new positions and
 solving again converges to a translation optimum for those angles.
@@ -21,6 +21,7 @@ suggestion in the chaydavs/squares-in-squares research notes; see README.
 from __future__ import annotations
 
 import math
+import os
 import time
 
 import numpy as np
@@ -50,7 +51,7 @@ def _choose_axes(P, T, pairs):
     """For each pair, the edge normal (of i or j) with the largest separation gap.
 
     Args:
-        P (numpy.ndarray): (n, 2) centres.
+        P (numpy.ndarray): (n, 2) centers.
         T (numpy.ndarray): (n,) angles.
         pairs (numpy.ndarray): (m, 2) square index pairs.
 
@@ -74,16 +75,16 @@ def _choose_axes(P, T, pairs):
 
 
 def lp_step(P, T, trust=0.25, radius_extra=0.15):
-    """One LP: minimise the side L over the centres, angles fixed, each pair separated along its chosen axis by MARGIN.
+    """One LP: minimize the side L over the centers, angles fixed, each pair separated along its chosen axis by MARGIN.
 
     Args:
-        P (numpy.ndarray): (n, 2) current centres.
+        P (numpy.ndarray): (n, 2) current centers.
         T (numpy.ndarray): (n,) fixed angles.
         trust (float): largest move per square in x and y. Defaults to 0.25.
         radius_extra (float): extra distance for the candidate pair search. Defaults to 0.15.
 
     Returns:
-        tuple[numpy.ndarray, float] | None: (new centres (n, 2), side L) or None if the LP
+        tuple[numpy.ndarray, float] | None: (new centers (n, 2), side L) or None if the LP
             failed (for example infeasible from an overlapping start).
     """
     n = len(P)
@@ -132,14 +133,14 @@ def lp_solve(P, T, iters=8, trust=0.25, tol=1e-12):  # noqa: D401
     """Repeat LP steps, re-choosing the separating axes, until the side stops falling.
 
     Args:
-        P (numpy.ndarray): (n, 2) centres.
+        P (numpy.ndarray): (n, 2) centers.
         T (numpy.ndarray): (n,) fixed angles.
         iters (int): largest number of LP steps. Defaults to 8.
         trust (float): move limit per step. Defaults to 0.25.
         tol (float): smallest decrease that counts as progress. Defaults to 1e-12.
 
     Returns:
-        tuple[numpy.ndarray, float] | None: (best centres, best side) or None if the first
+        tuple[numpy.ndarray, float] | None: (best centers, best side) or None if the first
             step failed.
     """
     best = None
@@ -221,7 +222,7 @@ def polish(a, seconds=120.0, rng=None, log=None, deltas=DELTAS, bin_deg=BIN_DEG,
                     tilted = np.abs((np.degrees(T) + 45) % 90 - 45) > 1e-4
                     pick = tilted.copy()
                     if single_upright and tilted.any():
-                        # upright squares within 1.6 of a tilted one (the band's neighbours)
+                        # upright squares within 1.6 of a tilted one (the band's neighbors)
                         tree = cKDTree(P[tilted])
                         d, _ = tree.query(P, k=1)
                         pick |= d < 1.6
@@ -260,11 +261,9 @@ def polish_worker(args):
     if len(args) > 4 and args[4] is not None:
         MARGIN = float(args[4])
     opts = dict(args[5]) if len(args) > 5 and args[5] else {}
-    import os
     if os.environ.get('SQUAREPAK_TEST_CRASH_N') == str(n):    # test hook: simulate a dying worker
         os._exit(1)
     if os.environ.get('SQUAREPAK_TEST_HANG_N') == str(n):     # test hook: simulate a hung LP
-        import time
         time.sleep(10 ** 6)
     lines = []
     out, L = polish(np.asarray(a, float), seconds=seconds, rng=np.random.default_rng(seed),

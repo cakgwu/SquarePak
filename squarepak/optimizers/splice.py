@@ -11,7 +11,7 @@ packings of the same n (donors B: older submissions, the Living Atlas, other pub
 files, your own near-misses):
 
   1. Align B to A: try the 8 symmetries of the square (mirrors, quarter turns) and keep
-     the one under which most squares of B sit on a square of A (centres within 0.05,
+     the one under which most squares of B sit on a square of A (centers within 0.05,
      angles within 0.01 rad modulo 90 degrees).
   2. Find where they differ: the squares of A and of B with no partner, grouped into
      clusters (squares within 2.0 of each other).
@@ -35,10 +35,22 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 
-from squarepak.geometry.core import enclosing_side
+from squarepak.importers.csv_import import read_rows
+from squarepak.importers.txt_import import parse_npz
 from squarepak.optimizers.basin_core import polish_worker
-from squarepak.optimizers.insert import (staged_relax, EPS, Workers, _valid, cpu_relax_worker, gather, lp_finish_worker,
-                                         lr_end, lr_start, parse_bands, side_of)
+from squarepak.optimizers.insert import (
+    EPS,
+    Workers,
+    _valid,
+    cpu_relax_worker,
+    gather,
+    lp_finish_worker,
+    lr_end,
+    lr_start,
+    parse_bands,
+    side_of,
+    staged_relax,
+)
 from squarepak.optimizers.squeeze import _bbox, squeeze, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.validation.checks import validate
@@ -92,7 +104,6 @@ def _from_csv(path: Path) -> dict[int, np.ndarray]:
     Returns:
         dict[int, numpy.ndarray]: n -> (n, 3) array (complete puzzles only).
     """
-    from squarepak.importers.csv_import import read_rows
     return {n: np.asarray(rows, float) for n, rows in read_rows(path).items() if rows}
 
 
@@ -105,7 +116,6 @@ def _from_npz_dir(folder: Path) -> dict[int, np.ndarray]:
     Returns:
         dict[int, numpy.ndarray]: n -> (n, 3) array.
     """
-    from squarepak.importers.txt_import import parse_npz
     got = {}
     for f in sorted(folder.glob('n*.npz')):
         try:
@@ -187,7 +197,7 @@ def _ang_diff(t1, t2):
 
 
 def match(a: np.ndarray, b: np.ndarray):
-    """Which squares of a and of b have a partner in the other (centres within MATCH_POS, angles within MATCH_ANG).
+    """Which squares of a and of b have a partner in the other (centers within MATCH_POS, angles within MATCH_ANG).
 
     Args:
         a (numpy.ndarray): (n, 3) packing.
@@ -261,7 +271,7 @@ def clusters(points: np.ndarray, radius: float = 2.0) -> list[np.ndarray]:
 # --------------------------------------------------------------------------- splices
 
 def window_splice(a, b, lo, hi):
-    """A outside the rectangle lo..hi plus B inside it, if both have the same number of centres inside.
+    """A outside the rectangle lo..hi plus B inside it, if both have the same number of centers inside.
 
     Args:
         a (numpy.ndarray): (n, 3) your packing.
@@ -295,7 +305,7 @@ def cut_splices(a, b, max_cuts: int = 6):
     out = []
     for axis in (0, 1):
         ca, cb = np.sort(a[:, axis]), np.sort(b[:, axis])
-        # candidate lines: midpoints between consecutive centres of A
+        # candidate lines: midpoints between consecutive centers of A
         lines = (ca[:-1] + ca[1:]) / 2
         lines = lines[(ca[1:] - ca[:-1]) > 1e-6]
         good = [c for c in lines if np.searchsorted(ca, c) == np.searchsorted(cb, c)
@@ -403,7 +413,7 @@ def splice_one(n: int, a: np.ndarray, cur: float, donors, args, pool: Workers, r
     best_lp = math.inf
     best = None
     # First, the exact LP straight on every splice as built: where the seam leaves no overlap (or a
-    # small one) the LP removes it and minimises the side with the angles unchanged.
+    # small one) the LP removes it and minimizes the side with the angles unchanged.
     direct, _ = gather(pool, [pool.submit(lp_finish_worker, (s, cap)) for _, s in cands], args.job_limit, log,
                        f'n={n}: direct LP')
     for r, (how, _) in zip(direct, cands):
@@ -489,6 +499,7 @@ def run(args) -> None:
         raise SystemExit('No donors: give --donors with one or more submission CSVs or folders of .npz files')
     relaxer = None
     if args.backend == 'gpu':
+        # Lazy import: basin_tf loads TensorFlow (optional, slow); only GPU runs need it.
         from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
         if not setup_gpu():
             print('WARNING: TensorFlow sees no GPU; relaxing on the CPU through TensorFlow (slow). '

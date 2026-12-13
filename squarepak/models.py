@@ -2,14 +2,15 @@
 from dataclasses import dataclass
 from typing import Iterable
 
+
 @dataclass(frozen=True)
 class Square:
     """One unit square (side length 1) placed in the plane.
 
     Attributes:
-        x (float): x coordinate of the square's centre.
-        y (float): y coordinate of the square's centre.
-        angle (float): rotation about the centre, in radians (0 = edges parallel to the axes).
+        x (float): x coordinate of the square's center.
+        y (float): y coordinate of the square's center.
+        angle (float): rotation about the center, in radians (0 = edges parallel to the axes).
             Defaults to 0.0.
     """
     x: float

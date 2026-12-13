@@ -6,10 +6,12 @@ in translations and angles. All output is independently SAT-validated, and
 only a strictly smaller feasible packing is returned.
 """
 import math
+
 import numpy as np
 from scipy.optimize import minimize
-from squarepak.models import Square, Packing
-from squarepak.geometry.core import vertices, enclosing_side
+
+from squarepak.geometry.core import enclosing_side, normalize, vertices
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
 
 
@@ -110,7 +112,6 @@ def refine_rotations(start: Packing, maxiter: int = 120,
             values.append(gap-margin)
         return np.array(values)
     # Normalize first to make container constraints sensible.
-    from squarepak.geometry.core import normalize
     start = normalize(start)
     x0 = np.array([v for s in start.squares for v in (s.x, s.y, s.angle)] + [initial_side + margin], dtype=float)
     bounds = []

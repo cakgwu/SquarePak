@@ -1,11 +1,12 @@
 """Kaggle submission CSV writer. Independent local audit; official metric still required."""
 import csv
 from pathlib import Path
-from squarepak.models import Packing, Square
-from squarepak.validation.checks import validate
+
 from squarepak.geometry.core import normalize
-from squarepak.scoring import contribution, grid_contribution
 from squarepak.importers.csv_import import parse_csv
+from squarepak.models import Packing, Square
+from squarepak.scoring import contribution, grid_contribution
+from squarepak.validation.checks import validate
 
 COLUMNS = ["id", "n", "square_id", "x", "y", "angle"]
 

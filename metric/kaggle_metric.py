@@ -118,15 +118,40 @@ def working_dps(dps: int):
 
 
 def make_interval(value: str, dps: int = 50) -> IVal:
+    """Parse a decimal literal into an mpmath interval at dps digits.
+
+    Args:
+        value (str): the decimal literal.
+        dps (int): decimal digits of working precision. Defaults to 50.
+
+    Returns:
+        IVal: an interval enclosing the value.
+    """
     with working_dps(dps):
         return mpmath.iv.mpf(value)
 
 
 def iv_cos(x: IVal) -> IVal:
+    """Interval cosine.
+
+    Args:
+        x (IVal): angle in radians.
+
+    Returns:
+        IVal: an interval enclosing cos(x).
+    """
     return mpmath.iv.cos(x)
 
 
 def iv_sin(x: IVal) -> IVal:
+    """Interval sine.
+
+    Args:
+        x (IVal): angle in radians.
+
+    Returns:
+        IVal: an interval enclosing sin(x).
+    """
     return mpmath.iv.sin(x)
 
 
@@ -138,6 +163,16 @@ def escalate(
     max_dps: int = 500,
     start_dps: int = 50,
 ) -> bool | None:
+    """Call fn at rising precision until it gives a definite answer.
+
+    Args:
+        fn (Callable[[int], bool | None]): check run at a given number of digits; None means undecided.
+        max_dps (int): highest precision tried. Defaults to 500.
+        start_dps (int): lowest precision tried. Defaults to 50.
+
+    Returns:
+        bool | None: the first definite result, or None if every precision was undecided.
+    """
     for dps in _ESCALATION_SEQUENCE:
         if dps < start_dps:
             continue
@@ -168,12 +203,19 @@ def iv_min(values: Sequence[IVal]) -> IVal:
     no determinate order -- so take it endpoint-wise instead.  min of the lower
     bounds is a lower bound on the true min, and min of the upper bounds is an
     upper bound on it, whichever element turns out to be smallest.
+
+    Args:
+        values (Sequence[IVal]): the intervals.
     """
     return mpmath.iv.mpf([min(v.a for v in values), min(v.b for v in values)])
 
 
 def iv_max(values: Sequence[IVal]) -> IVal:
-    """Interval extension of ``max``. See :func:`iv_min`."""
+    """Interval extension of ``max``. See :func:`iv_min`.
+
+    Args:
+        values (Sequence[IVal]): the intervals.
+    """
     return mpmath.iv.mpf([max(v.a for v in values), max(v.b for v in values)])
 
 
@@ -196,6 +238,14 @@ _DECIMAL_RE = re.compile(r'^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$')
 
 
 def _is_decimal(s: str) -> bool:
+    """Return True if s is a plain decimal literal of acceptable length.
+
+    Args:
+        s (str): the text to check.
+
+    Returns:
+        bool: True for a decimal literal of at most _MAX_LITERAL_CHARS characters.
+    """
     return len(s) <= _MAX_LITERAL_CHARS and bool(_DECIMAL_RE.match(s.strip()))
 
 
@@ -280,6 +330,9 @@ def score_puzzle(n: int, s_certified: float) -> float:
     0.210607
     >>> score_puzzle(4, 4.0)
     1.0
+
+    Args:
+        s_certified (float): measured side of the packing.
     """
     L_B = math.sqrt(n)
     return s_certified / L_B - 1.0
@@ -300,6 +353,16 @@ def infeasible_score(n: int) -> float:
 
 @dataclass
 class Square:
+    """One submitted square: float center and angle, plus the original decimal strings.
+
+    Attributes:
+        x (float): center x, relative to square 0.
+        y (float): center y, relative to square 0.
+        angle (float): rotation in radians, reduced modulo 2 pi.
+        x_str (str): submitted x literal.
+        y_str (str): submitted y literal.
+        angle_str (str): submitted angle literal.
+    """
     x: float
     y: float
     angle: float
@@ -309,6 +372,11 @@ class Square:
     _corners_float: list[tuple[float, float]] = field(default_factory=list, repr=False)
 
     def corners_float(self) -> list[tuple[float, float]]:
+        """Return the four float corners, computed once and cached.
+
+        Returns:
+            list[tuple[float, float]]: the corners.
+        """
         if not self._corners_float:
             self._corners_float = compute_corners_float(self.x, self.y, self.angle)
         return self._corners_float
@@ -335,7 +403,13 @@ def compute_corners_float(cx: float, cy: float, angle: float) -> list[tuple[floa
 
 
 def compute_corners_mp(cx: mpmath.mpf, cy: mpmath.mpf, angle: mpmath.mpf) -> list[tuple[mpmath.mpf, mpmath.mpf]]:
-    """``compute_corners_float`` at the ambient ``mpmath.mp`` precision."""
+    """``compute_corners_float`` at the ambient ``mpmath.mp`` precision.
+
+    Args:
+        cx (mpmath.mpf): center x.
+        cy (mpmath.mpf): center y.
+        angle (mpmath.mpf): rotation in radians.
+    """
     c = mpmath.cos(angle)
     s = mpmath.sin(angle)
     h = mpmath.mpf(1) / 2
@@ -358,6 +432,9 @@ def measure_side_mp(squares: list['Square'], dps: int = L_DPS) -> mpmath.mpf:
     >>> unit = Square(0.5, 0.5, 0.0, x_str="0.5", y_str="0.5", angle_str="0")
     >>> measure_side_mp([unit])
     mpf('1.0')
+
+    Args:
+        squares (list[Square]): the squares, with their decimal strings.
     """
     old_dps = mpmath.mp.dps
     try:
@@ -381,6 +458,16 @@ def measure_side_mp(squares: list['Square'], dps: int = L_DPS) -> mpmath.mpf:
 
 
 def compute_corners_interval(cx_iv: IVal, cy_iv: IVal, angle_iv: IVal) -> list[tuple[IVal, IVal]]:
+    """Interval version of compute_corners_float.
+
+    Args:
+        cx_iv (IVal): center x.
+        cy_iv (IVal): center y.
+        angle_iv (IVal): rotation in radians.
+
+    Returns:
+        list[tuple[IVal, IVal]]: the four corners as intervals.
+    """
     c = iv_cos(angle_iv)
     s = iv_sin(angle_iv)
     h = mpmath.iv.mpf('0.5')
@@ -398,6 +485,15 @@ def compute_aabb(
     corners: list[tuple[float, float]],
     pad: float = _AABB_PAD,
 ) -> tuple[float, float, float, float]:
+    """Axis-aligned bounding box of a square's corners, padded.
+
+    Args:
+        corners (list[tuple[float, float]]): the corners.
+        pad (float): padding on every side. Defaults to _AABB_PAD.
+
+    Returns:
+        tuple[float, float, float, float]: (min_x, min_y, max_x, max_y).
+    """
     xs = [c[0] for c in corners]
     ys = [c[1] for c in corners]
     return (min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad)
@@ -407,10 +503,29 @@ def aabb_overlap(
     a: tuple[float, float, float, float],
     b: tuple[float, float, float, float],
 ) -> bool:
+    """Return True if two bounding boxes overlap or touch.
+
+    Args:
+        a (tuple[float, float, float, float]): first box.
+        b (tuple[float, float, float, float]): second box.
+
+    Returns:
+        bool: True unless the boxes are strictly apart.
+    """
     return not (a[2] < b[0] or b[2] < a[0] or a[3] < b[1] or b[3] < a[1])
 
 
 def _project_corners_float(corners: list[tuple[float, float]], ax: float, ay: float) -> tuple[float, float]:
+    """Project corners onto an axis.
+
+    Args:
+        corners (list[tuple[float, float]]): the corners.
+        ax (float): axis x component.
+        ay (float): axis y component.
+
+    Returns:
+        tuple[float, float]: (min, max) of the projections.
+    """
     projs = [ax * cx + ay * cy for cx, cy in corners]
     return (min(projs), max(projs))
 
@@ -424,6 +539,11 @@ def sat_check_float(sq1: Square, sq2: Square, undecided_tol: float = 1e-8) -> st
     'separated'
     >>> sat_check_float(Square(0.5, 0.5, 0.0), Square(0.6, 0.6, 0.0))
     'overlapping'
+
+    Args:
+        sq1 (Square): first square.
+        sq2 (Square): second square.
+        undecided_tol (float): projection overlaps within this margin of zero are undecided. Defaults to 1e-8.
     """
     c1 = sq1.corners_float()
     c2 = sq2.corners_float()
@@ -445,6 +565,15 @@ def sat_check_float(sq1: Square, sq2: Square, undecided_tol: float = 1e-8) -> st
 
 
 def _get_axes_float(angle1: float, angle2: float) -> list[tuple[float, float]]:
+    """The four candidate separating axes of two squares: both edge normals of each.
+
+    Args:
+        angle1 (float): first square's rotation in radians.
+        angle2 (float): second square's rotation in radians.
+
+    Returns:
+        list[tuple[float, float]]: four unit axes.
+    """
     c1, s1 = math.cos(angle1), math.sin(angle1)
     c2, s2 = math.cos(angle2), math.sin(angle2)
     return [(c1, s1), (-s1, c1), (c2, s2), (-s2, c2)]
@@ -456,6 +585,18 @@ def sat_check_interval(
     angle1_iv: IVal,
     angle2_iv: IVal,
 ) -> bool | None:
+    """Certified separating-axis test in interval arithmetic.
+
+    Args:
+        sq1_corners (list[tuple[IVal, IVal]]): first square's corners.
+        sq2_corners (list[tuple[IVal, IVal]]): second square's corners.
+        angle1_iv (IVal): first square's rotation.
+        angle2_iv (IVal): second square's rotation.
+
+    Returns:
+        bool | None: True if certified separated (touching counts as separated),
+        False if certified overlapping, None if undecided at this precision.
+    """
     c1_iv, s1_iv = iv_cos(angle1_iv), iv_sin(angle1_iv)
     c2_iv, s2_iv = iv_cos(angle2_iv), iv_sin(angle2_iv)
     axes = [(c1_iv, s1_iv), (-s1_iv, c1_iv), (c2_iv, s2_iv), (-s2_iv, c2_iv)]
@@ -468,7 +609,7 @@ def sat_check_interval(
         # Endpoint-wise, via iv_min/iv_max: ordering two overlapping intervals
         # with < is indeterminate, and skipping the projections that compare
         # indeterminately would narrow the span -- which shrinks the overlap and
-        # biases the test towards wrongly certifying a pair as separated.
+        # biases the test toward wrongly certifying a pair as separated.
         min1, max1 = iv_min(projs1), iv_max(projs1)
         min2, max2 = iv_min(projs2), iv_max(projs2)
 
@@ -485,6 +626,14 @@ def sat_check_interval(
 
 
 def sort_and_sweep(squares: list[Square]) -> list[tuple[int, int]]:
+    """Candidate pairs whose bounding boxes overlap, by sort and sweep along x.
+
+    Args:
+        squares (list[Square]): the squares.
+
+    Returns:
+        list[tuple[int, int]]: index pairs (i, j) with i < j.
+    """
     n = len(squares)
     if n <= 1:
         return []
@@ -537,6 +686,15 @@ def verify_puzzle(
             # The whole pair loop runs inside the precision context: parsing at dps
             # digits is not enough, since every later interval operation widens its
             # result to whatever precision mpmath.iv is set to at the time.
+            """Check every undecided pair in interval arithmetic at dps digits.
+
+            Args:
+                dps (int): decimal digits of working precision.
+
+            Returns:
+                bool | None: False if some pair certainly overlaps, True if every pair
+                is certified separated, None if some remain undecided.
+            """
             with working_dps(dps):
                 still_undecided = []
                 for i, j in undecided_pairs:
@@ -573,6 +731,7 @@ def verify_puzzle(
 
 
 class ParticipantVisibleError(Exception):
+    """Error whose message is shown to the participant on Kaggle."""
     pass
 
 
@@ -582,6 +741,17 @@ MIN_PUZZLES_FOR_MP = 4
 
 
 def _parse_submission_csv(text: str) -> dict[int, list[dict]]:
+    """Read the submission CSV and group its rows by n.
+
+    Args:
+        text (str): the CSV text.
+
+    Returns:
+        dict[int, list[dict]]: rows for each n.
+
+    Raises:
+        ParticipantVisibleError: on missing columns or an invalid or out-of-range n.
+    """
     reader = csv.DictReader(io.StringIO(text))
     required_cols = {'n', 'square_id', 'x', 'y', 'angle'}
     if not required_cols.issubset(set(reader.fieldnames or [])):
@@ -602,6 +772,15 @@ def _parse_submission_csv(text: str) -> dict[int, list[dict]]:
 
 
 def _validate_puzzle(n: int, rows: list[dict]) -> str | None:
+    """Check that a puzzle has n rows with square_id 0 ... n - 1.
+
+    Args:
+        n (int): the puzzle.
+        rows (list[dict]): its rows.
+
+    Returns:
+        str | None: an error message, or None if the rows are well formed.
+    """
     if len(rows) != n:
         return f'n={n}: expected {n} rows, got {len(rows)}'
 
@@ -621,6 +800,20 @@ def _validate_puzzle(n: int, rows: list[dict]) -> str | None:
 
 
 def _build_squares(n: int, rows: list[dict]) -> tuple[list[Square], mpmath.mpf]:
+    """Parse a puzzle's rows into Squares and measure its side.
+
+    Coordinates are stored relative to square 0, and angles reduced modulo 2 pi.
+
+    Args:
+        n (int): the puzzle.
+        rows (list[dict]): its rows.
+
+    Returns:
+        tuple[list[Square], mpmath.mpf]: the squares and the side at L_DPS digits.
+
+    Raises:
+        ParticipantVisibleError: on a value that is not a decimal or out of bounds.
+    """
     rows_by_id = {int(r['square_id']): r for r in rows}
 
     raw_coords = []
@@ -681,6 +874,9 @@ def evaluate_single_puzzle(n: int, rows: list[dict]) -> tuple[int, float, str | 
     published for a packing the metric rejected.  Text rather than a float
     because a double cannot hold those digits; the score itself is a double,
     taken from the same high-precision measurement.
+
+    Args:
+        rows (list[dict]): its submission rows.
     """
     error = _validate_puzzle(n, rows)
     if error:
@@ -709,6 +905,14 @@ def evaluate_single_puzzle(n: int, rows: list[dict]) -> tuple[int, float, str | 
 
 
 def _evaluate_puzzle_worker(args: tuple) -> tuple[int, float, str | None, str]:
+    """Pool worker: evaluate one puzzle, scoring any error as infeasible.
+
+    Args:
+        args (tuple): (n, rows).
+
+    Returns:
+        tuple[int, float, str | None, str]: (n, score, L, reason).
+    """
     n, rows = args
     try:
         return evaluate_single_puzzle(n, rows)
@@ -720,7 +924,11 @@ def _evaluate_puzzles_parallel(
     puzzles: dict[int, list[dict]],
     puzzle_ns: set[int],
 ) -> tuple[float, list[tuple[int, float, str | None, str]]]:
-    """Score every n in ``puzzle_ns``; rows for any other n are ignored."""
+    """Score every n in ``puzzle_ns``; rows for any other n are ignored.
+
+    Args:
+        puzzles (dict[int, list[dict]]): submission rows by n.
+    """
     work = [(n, rows) for n, rows in sorted(puzzles.items()) if n in puzzle_ns]
 
     if not work:
@@ -785,6 +993,9 @@ def score(
     ...     "x": ["0.5"], "y": ["0.5"], "angle": ["0"]})
     >>> score(sol, sub, "id")  # single unit square, L=1, L/sqrt(1) - 1 = 0.0
     0.0
+
+    Args:
+        row_id_column_name (str): name of the row id column, dropped from both frames before scoring.
     """
     solution = solution.drop(columns=[row_id_column_name])
     submission = submission.drop(columns=[row_id_column_name])

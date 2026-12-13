@@ -1,3 +1,4 @@
+"""Tests that the version number agrees in the package, pyproject.toml and README.md."""
 import re
 from pathlib import Path
 

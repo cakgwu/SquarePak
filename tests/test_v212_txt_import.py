@@ -1,9 +1,25 @@
+"""Tests for V2.12 import of Couzo .txt files, .cert witnesses and YAML witnesses."""
 import math
-from squarepak.importers.txt_import import import_txt, parse_txt
+
+import pytest
+import yaml
+
+from squarepak.importers.txt_import import (
+    import_cert,
+    import_txt,
+    import_yaml,
+    parse_cert,
+    parse_txt,
+)
 from squarepak.validation.checks import validate
 
 
 def test_import_txt_five(tmp_path):
+    """An n5.txt file with the n = 5 record imports as a valid packing.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     s = 2 + math.sqrt(2) / 2
     lines = ['# n = 5', f'# s = {s!r}', '# x y theta(rad)',
              '0.5 0.5 0', f'{s - .5!r} 0.5 1.5707963267948966', f'0.5 {s - .5!r} 0',
@@ -19,6 +35,11 @@ def test_import_txt_five(tmp_path):
 
 
 def test_import_txt_count_mismatch(tmp_path):
+    """A file whose header disagrees with its rows is not imported.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     f = tmp_path / 'n3.txt'
     f.write_text('# n = 3\n0.5 0.5 0\n1.5 0.5 0\n', encoding='utf-8')
     n, pk, msg = import_txt(f)
@@ -26,9 +47,13 @@ def test_import_txt_count_mismatch(tmp_path):
 
 
 def test_import_cert_exact_rationals(tmp_path):
-    from squarepak.importers.txt_import import import_cert, parse_cert
-    # 5 squares: four corners plus a centre square rotated 45 deg (t = tan(pi/8)).
+    # 5 squares: four corners plus a center square rotated 45 deg (t = tan(pi/8)).
     # Side 2 + sqrt(2)/2 approximated from above by a rational.
+    """A .cert file of exact rationals imports as a valid packing.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     side = '2707106781187/1000000000000'
     s = 2.707106781187
     t = '4142135623730951/10000000000000000'          # tan(22.5 deg), slightly under
@@ -47,8 +72,11 @@ def test_import_cert_exact_rationals(tmp_path):
 
 
 def test_cert_count_mismatch(tmp_path):
-    import pytest
-    from squarepak.importers.txt_import import parse_cert
+    """A .cert file with too few rows raises ValueError.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     f = tmp_path / 'n3.cert'
     f.write_text('3 2\n1/2 1/2 0\n3/2 1/2 0\n', encoding='utf-8')
     with pytest.raises(ValueError):
@@ -56,13 +84,25 @@ def test_cert_count_mismatch(tmp_path):
 
 
 def test_import_yaml_corners_and_center(tmp_path):
-    from squarepak.importers.txt_import import import_yaml
+    """A YAML witness mixing corner and center forms imports as a valid packing.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     s = 2 + math.sqrt(2) / 2
     h = math.sqrt(2) / 2
     c = s / 2
     def sq(x, y):
+        """A YAML square given by its four corners, as strings.
+
+        Args:
+            x (float): left edge.
+            y (float): bottom edge.
+
+        Returns:
+            dict: {'corners': [[x, y], ...]}.
+        """
         return {'corners': [[str(x), str(y)], [str(x + 1), str(y)], [str(x + 1), str(y + 1)], [str(x), str(y + 1)]]}
-    import yaml
     doc = {'witness': {'n': 5, 'side': repr(s), 'square_size': '1', 'representation': 'mixed',
                        'coordinates': {'angle_unit': 'radians'},
                        'squares': [sq(0, 0), sq(s - 1, 0), sq(0, s - 1), sq(s - 1, s - 1),

@@ -4,9 +4,9 @@ from __future__ import annotations
 import math
 
 from squarepak.geometry.core import enclosing_side
+from squarepak.optimizers.squeeze import monotone_fill
 from squarepak.packing.grid import grid
 from squarepak.packing.lextend import best_extensions
-from squarepak.optimizers.squeeze import monotone_fill
 from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.validation.checks import validate
 

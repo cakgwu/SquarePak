@@ -4,13 +4,17 @@ All starts come from the user's independently generated portfolio. Beam states
 are collision-free at every insertion. Final improvements require exact SAT.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+
 import math
 import random
-from squarepak.models import Square, Packing
+from dataclasses import dataclass
+
 from squarepak.geometry.core import bounds, enclosing_side, normalize, overlap
+from squarepak.models import Packing, Square
+from squarepak.optimizers.contact_v25 import _cluster, _graph
+from squarepak.optimizers.contact_v26 import refine_feasible
 from squarepak.validation.checks import validate
-from squarepak.optimizers.contact_v25 import _graph, _cluster
+
 
 @dataclass(frozen=True)
 class RepairResult:
@@ -43,7 +47,7 @@ def _box(squares):
 
 def _anchors(placed, original, side, rng, limit):
     # Centers at a square's edge and corners, plus existing locations.
-    """Candidate centres for re-inserting a removed square: next to edges and corners of placed squares.
+    """Candidate centers for re-inserting a removed square: next to edges and corners of placed squares.
 
     Args:
         placed (list[Square]): squares already placed.
@@ -53,7 +57,7 @@ def _anchors(placed, original, side, rng, limit):
         limit (int): candidates to return.
 
     Returns:
-        list[tuple[float, float]]: candidate centres, most compact first.
+        list[tuple[float, float]]: candidate centers, most compact first.
     """
     coords={(round(original.x,8),round(original.y,8))}
     if not placed:return [(original.x,original.y)]
@@ -165,7 +169,7 @@ def _repair(start, removed, beam_width, candidate_limit, rotations, rng):
 def refine_repair(start: Packing, *, groups=12,remove_count=3,beam_width=8,
                   candidates=60,rotations=False,seed=27,polish=False,
                   polish_groups=3,polish_maxiter=40):
-    """Destroy-and-repair search: remove a few neighbouring squares and re-insert them elsewhere.
+    """Destroy-and-repair search: remove a few neighboring squares and re-insert them elsewhere.
 
     Changes contact topology, which local refiners cannot do. Optionally polishes an
     improvement with refine_feasible.
@@ -210,7 +214,6 @@ def refine_repair(start: Packing, *, groups=12,remove_count=3,beam_width=8,
             adj,_=_graph(best.squares,.08)
         elif len(logs)<25:logs.append(f'group={center} removed={cluster} no valid gain')
     if polish and accepted:
-        from squarepak.optimizers.contact_v26 import refine_feasible
         result=refine_feasible(best,groups=polish_groups,group_size=min(8,best.n),restarts=1,maxiter=polish_maxiter)
         if validate(result.packing,tolerance=0.).valid and enclosing_side(result.packing)<enclosing_side(best)-1e-8:
             best=result.packing;logs.append('V2.6 polish improved');accepted+=1

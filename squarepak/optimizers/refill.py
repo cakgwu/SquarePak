@@ -5,7 +5,7 @@ After Chris Deotte's Kaggle notebook "Squares in Squares: FTMC + Exact Staircase
 gadgets; here the whole box is the gadget. Written for SquarePak from that description.
 
 Why: in a large packing most squares are upright and can slide; a big change to the whole packing
-knocks the upright rows out of line and the relaxation jams before the tilted part can reorganise.
+knocks the upright rows out of line and the relaxation jams before the tilted part can reorganize.
 So search-refill separates the two parts:
 
   1. Core: the tilted squares (turned more than --upright-tol degrees; the rest count as upright).
@@ -23,7 +23,7 @@ So search-refill separates the two parts:
   3. Exact upright refill (fill_rect): candidate upright positions are the integer grids anchored on
      each wall, plus staircase positions pushed flush against the tilted squares' exact edges (up to
      4 steps deep) on every candidate row and column. Candidates that hit the core or a wall are
-     dropped. Among the rest, squares whose overlapping neighbours all overlap each other are taken
+     dropped. Among the rest, squares whose overlapping neighbors all overlap each other are taken
      at once (a simplicial vertex is always in some largest set); the remaining components go to an
      exact maximum-independent-set MILP (HiGHS). A start counts only if core + uprights >= n.
      The refill box is your side plus a random 0 ... --fill-slack (a jammed packing has no room to be
@@ -40,10 +40,21 @@ import time
 from pathlib import Path
 
 import numpy as np
+from scipy.optimize import Bounds, LinearConstraint, milp
+from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
-from squarepak.optimizers.insert import (Workers, _valid, gather, lp_finish_worker, lp_turn_worker, parse_bands,
-                                         side_of, staged_relax)
+from squarepak.optimizers.ga import CpuRelaxer
+from squarepak.optimizers.insert import (
+    Workers,
+    _valid,
+    gather,
+    lp_finish_worker,
+    lp_turn_worker,
+    parse_bands,
+    side_of,
+    staged_relax,
+)
 from squarepak.optimizers.splice import origin
 from squarepak.optimizers.squeeze import to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
@@ -101,8 +112,8 @@ def separation(px, py, core: np.ndarray) -> np.ndarray:
     """Separating-axis gap between an upright unit square at (px, py) and each core square.
 
     Args:
-        px (float): upright square centre x.
-        py (float): upright square centre y.
+        px (float): upright square center x.
+        py (float): upright square center y.
         core (numpy.ndarray): (k, 3) tilted squares.
 
     Returns:
@@ -140,14 +151,14 @@ def _strip_range(poly: np.ndarray, lo: float, hi: float, axis: int):
 
 
 def _free_intervals(polys, idx, v, axis, lo, hi):
-    """Free stretches of an upright square's centre line, between lo and hi, not blocked by the given core squares.
+    """Free stretches of an upright square's center line, between lo and hi, not blocked by the given core squares.
 
     Args:
         polys (numpy.ndarray): (k, 4, 2) core polygons.
         idx (Iterable[int]): core squares to consider.
-        v (float): the centre line position (x if axis is 0, else y).
+        v (float): the center line position (x if axis is 0, else y).
         axis (int): 0 for a vertical line, 1 for a horizontal line.
-        lo (float): window start (centre coordinate).
+        lo (float): window start (center coordinate).
         hi (float): window end.
 
     Returns:
@@ -170,7 +181,7 @@ def _free_intervals(polys, idx, v, axis, lo, hi):
 
 
 def candidates(L: float, core: np.ndarray, steps: int = 4) -> np.ndarray:
-    """Upright candidate centres for the refill.
+    """Upright candidate centers for the refill.
 
     The integer grids anchored on each wall, plus staircase positions pushed flush against
     the core's exact edges (up to steps deep). Staircase lines come from each core square's
@@ -183,7 +194,7 @@ def candidates(L: float, core: np.ndarray, steps: int = 4) -> np.ndarray:
         steps (int): staircase depth. Defaults to 4.
 
     Returns:
-        numpy.ndarray: (m, 2) candidate centres.
+        numpy.ndarray: (m, 2) candidate centers.
     """
     m = int(math.floor(L - 1 + 1e-9))
     wall = np.unique(np.round(np.concatenate([0.5 + np.arange(m + 1), L - 0.5 - np.arange(m + 1)]), 12))
@@ -226,7 +237,7 @@ def candidates(L: float, core: np.ndarray, steps: int = 4) -> np.ndarray:
 
 
 def _greedy(P, rest, E):
-    """Fallback set for very large or unsolved leftovers: repeatedly take the candidate with the fewest neighbours.
+    """Fallback set for very large or unsolved leftovers: repeatedly take the candidate with the fewest neighbors.
 
     Args:
         P (numpy.ndarray): (m, 2) all candidates.
@@ -253,7 +264,7 @@ def _greedy(P, rest, E):
 
 
 def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.0, max_vars: int = 2000):
-    """Largest set of non-overlapping upright squares among candidate centres (touching allowed).
+    """Largest set of non-overlapping upright squares among candidate centers (touching allowed).
 
     Simplicial reduction first (a candidate whose overlapping candidates all overlap each
     other is always in some largest set), then an exact MILP (HiGHS, time-limited) on what
@@ -261,13 +272,13 @@ def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.
     use a greedy set instead, since HiGHS can overrun its time limit on very large leftovers.
 
     Args:
-        P (numpy.ndarray): (m, 2) candidate centres.
+        P (numpy.ndarray): (m, 2) candidate centers.
         need (int | None): squares needed (for reporting; the largest set is returned). Defaults to None.
         seconds (float): MILP time limit. Defaults to 10.0.
         max_vars (int): largest MILP size. Defaults to 2000.
 
     Returns:
-        numpy.ndarray: (j, 2) chosen centres.
+        numpy.ndarray: (j, 2) chosen centers.
     """
     if not len(P):
         return P
@@ -299,7 +310,7 @@ def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.
             Qx = np.append(P[N, 0], P[v, 0])
             Qy = np.append(P[N, 1], P[v, 1])
             if np.ptp(Qx) >= 1 - TOL or np.ptp(Qy) >= 1 - TOL:
-                continue                               # its neighbours do not all overlap each other
+                continue                               # its neighbors do not all overlap each other
         chosen.append(v)
         alive[v] = False
         alive[N] = False
@@ -310,9 +321,6 @@ def max_upright_set(P: np.ndarray, need: int | None = None, seconds: float = 10.
                     inq[k] = True
     rest = np.nonzero(alive)[0]
     if len(rest):
-        from scipy.optimize import Bounds, LinearConstraint, milp
-        from scipy.sparse import coo_matrix
-        from scipy.sparse import coo_matrix
         pos = -np.ones(m, int)
         pos[rest] = np.arange(len(rest))
         keep = alive[pairs[:, 0]] & alive[pairs[:, 1]] if len(pairs) else np.zeros(0, bool)
@@ -356,7 +364,7 @@ def groups(core: np.ndarray) -> list[np.ndarray]:
 
 
 def _rotate(a, sel, th):
-    """Turn the selected squares rigidly about their mean centre by th, in place.
+    """Turn the selected squares rigidly about their mean center by th, in place.
 
     Args:
         a (numpy.ndarray): (k, 3) squares (modified).
@@ -673,7 +681,6 @@ def run(args) -> None:
     Returns:
         None. Prints progress and each improvement, writes a CSV report and, with --apply, saves.
     """
-    from squarepak.optimizers.ga import CpuRelaxer
     port = load_portfolio(args.portfolio)
     targets = [n for n in (int(x) for x in parse_bands(args.n)) if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
     bits = int(getattr(args, 'precision', 64) or 64) if args.backend == 'gpu' else 64
@@ -688,6 +695,7 @@ def run(args) -> None:
     log = lambda s: print(s, flush=True)                               # noqa: E731
     with out.open('w', newline='', encoding='utf-8') as fh, Workers(args.workers) as pool:
         if args.backend == 'gpu':
+            # Lazy import: basin_tf loads TensorFlow (optional, slow); only GPU runs need it.
             from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
             if not setup_gpu():
                 print('WARNING: TensorFlow sees no GPU; relaxing on the CPU through TensorFlow (slow). '

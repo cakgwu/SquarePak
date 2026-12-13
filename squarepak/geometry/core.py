@@ -1,6 +1,7 @@
 """Independent, double-precision geometry for unit squares."""
 import math
-from squarepak.models import Square, Packing
+
+from squarepak.models import Packing, Square
 
 HALF = 0.5
 

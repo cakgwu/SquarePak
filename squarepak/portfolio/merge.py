@@ -3,15 +3,15 @@
 Third-party source files are user supplied; no network calls, no source rewriting.
 A staged merge validates all candidate puzzles before touching portfolio files.
 """
-import csv
 import json
 import math
 from datetime import datetime, timezone
 from pathlib import Path
+
 from squarepak.importers.csv_import import parse_csv
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.scoring import total_score
 from squarepak.validation.checks import validate
-from squarepak.scoring import total_score, grid_contribution, contribution
 
 
 def merge_sources(sources, portfolio='outputs/portfolio', report='outputs/reports/merge_v14.json',

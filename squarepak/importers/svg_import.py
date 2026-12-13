@@ -7,10 +7,10 @@ transforms and <use> references. This renderer:
 
 1. expands the internal DTD entities (&s; &a; ...),
 2. walks the tree with the full affine transform and inherited fill,
-3. splits every filled rect/path into unit cells (cell centres inside the shape),
-4. maps each cell to a global centre and angle, removes duplicates,
+3. splits every filled rect/path into unit cells (cell centers inside the shape),
+4. maps each cell to a global center and angle, removes duplicates,
 5. checks the count equals n (from the file name),
-6. dilates about the centre by `gap` so exact contacts become certifiable gaps.
+6. dilates about the center by `gap` so exact contacts become certifiable gaps.
 
 Outline paths (fill:none) and the white/outline container are ignored.
 """
@@ -22,7 +22,10 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
+from squarepak.geometry.core import enclosing_side
 from squarepak.models import Packing, Square
+from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.validation.checks import validate
 
 SVG = '{http://www.w3.org/2000/svg}'
 XLINK = '{http://www.w3.org/1999/xlink}href'
@@ -258,10 +261,10 @@ def _unit_cells_general(polys):
         return None                                   # not axis-aligned
 
     def fits(x: float, y: float) -> bool:
-        # Exact: centre inside, and no boundary edge crosses the open square.
+        # Exact: center inside, and no boundary edge crosses the open square.
         """Whether the unit square with lower-left corner (x, y) lies inside the region.
 
-        Exact test: its centre is inside and no boundary edge crosses the open square.
+        Exact test: its center is inside and no boundary edge crosses the open square.
 
         Args:
             x (float): corner x.
@@ -326,7 +329,7 @@ class ImportResult:
 
 
 class _Renderer:
-    """Walks an SVG tree and records every filled unit cell as (centre x, centre y, angle).
+    """Walks an SVG tree and records every filled unit cell as (center x, center y, angle).
 
     Attributes:
         ids (dict[str, Element]): elements by id, for <use> references (first one wins).
@@ -421,7 +424,7 @@ class _Renderer:
             fill (str): the fill value.
 
         Returns:
-            bool: True if the shape is filled with a visible colour.
+            bool: True if the shape is filled with a visible color.
         """
         return fill.lower() not in ('none', 'white', '#fff', '#ffffff')
 
@@ -434,7 +437,7 @@ class _Renderer:
             y (float): local corner y.
 
         Returns:
-            None. Appends (centre x, centre y, angle of the cell's bottom edge) to self.cells.
+            None. Appends (center x, center y, angle of the cell's bottom edge) to self.cells.
         """
         cx, cy = _apply(m, x + 0.5, y + 0.5)
         ex, ey = _apply(m, x + 1, y)
@@ -447,7 +450,7 @@ def import_svg(path: str | Path, gap: float = 1e-9) -> ImportResult:
     """Import one catalog file square-<n>...svg as a packing.
 
     Cells drawn twice are merged, angles are folded into [-45, 45) degrees, the packing is
-    dilated about its centre by (1 + gap) and shifted to start at the origin.
+    dilated about its center by (1 + gap) and shifted to start at the origin.
 
     Args:
         path (str | Path): the SVG file; n comes from its name.
@@ -509,9 +512,6 @@ def run(args) -> None:
     Raises:
         SystemExit: if the folder has no square-*.svg files.
     """
-    from squarepak.geometry.core import enclosing_side
-    from squarepak.portfolio.store import load_portfolio, save_best
-    from squarepak.validation.checks import validate
     files = sorted(Path(args.input_dir).glob('square-*.svg'))
     if not files:
         raise SystemExit(f'No square-*.svg files in {args.input_dir}')

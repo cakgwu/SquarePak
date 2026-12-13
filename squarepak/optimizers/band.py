@@ -37,6 +37,10 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
+from scipy import ndimage
+
+from squarepak.optimizers.basin_core import square_violation
+from squarepak.optimizers.squeeze import _fit_into
 
 SHAPES = ('straight', 'double', 'v', 'corner', 'herringbone', 'patch', 'composition', 'redesign',
           'stacks', 'lframe')
@@ -57,7 +61,7 @@ class Blueprint:
         phi (float): band direction, degrees (arms of a V: +phi and 180 - phi).
         tilt (float): square tilt, degrees.
         width (int): rows of squares across a band.
-        offset (float): perpendicular shift of a band from the box centre (or corner).
+        offset (float): perpendicular shift of a band from the box center (or corner).
         stagger (float): extra strip width; for redesign, which fill goes first.
         vertex (float): v: vertex position along the bottom wall, fraction of L.
         lift (float): v: vertex height above the bottom wall.
@@ -65,7 +69,7 @@ class Blueprint:
         extent (float): corner: band length as a fraction of the diagonal.
         px, pw, ph (float): patch: left edge (fraction of the free width), width, height.
         ra, rb, rc, rd (float): composition: bottom-left and top-right rectangle sizes.
-        cx, cy (float): redesign: region centre, fractions of L.
+        cx, cy (float): redesign: region center, fractions of L.
         r (float): redesign: region half-size.
         wv, wh (int): stacks/lframe: rows in the left-wall and bottom patches (wh 0 = none).
         ov, oh (float): stacks/lframe: patch positions, fractions of their free room.
@@ -75,7 +79,7 @@ class Blueprint:
     phi: float              # band direction, degrees (arms of a V: +phi and 180 - phi)
     tilt: float             # square tilt, degrees
     width: int              # rows of squares across a band
-    offset: float           # perpendicular shift of a band from the box centre (or corner)
+    offset: float           # perpendicular shift of a band from the box center (or corner)
     stagger: float          # extra strip width, and for redesign which fill goes first
     vertex: float = 0.5     # v: vertex position along the bottom wall, fraction of L
     lift: float = 0.0       # v: vertex height above the bottom wall
@@ -88,7 +92,7 @@ class Blueprint:
     rb: float = 6.0         # composition: bottom-left rectangle height
     rc: float = 6.0         # composition: top-right rectangle width
     rd: float = 6.0         # composition: top-right rectangle height
-    cx: float = 0.5         # redesign: region centre, fraction of L
+    cx: float = 0.5         # redesign: region center, fraction of L
     cy: float = 0.5
     r: float = 2.5          # redesign: region half-size
     wv: int = 6             # stacks/lframe: rows in the patch along the left wall
@@ -124,7 +128,7 @@ class Blueprint:
 
 
 def random_blueprint(rng, shapes=DEFAULT_SHAPES) -> Blueprint:
-    """A fresh random blueprint, centred on what holds the most squares, with wide tails for exploration.
+    """A fresh random blueprint, centered on what holds the most squares, with wide tails for exploration.
 
     Args:
         rng (numpy.random.Generator): random source.
@@ -263,7 +267,7 @@ class Axis:
     """A strip of tilted squares along p + s*u for s in [s0, s1], inside a clipping box.
 
     Attributes:
-        p (numpy.ndarray): point on the strip's centre line.
+        p (numpy.ndarray): point on the strip's center line.
         u (numpy.ndarray): unit direction.
         s0 (float): start parameter.
         s1 (float): end parameter.
@@ -435,7 +439,7 @@ def _plan(bp: Blueprint, L: float) -> Plan:
         lean = math.radians(bp.tilt)
         # Left patch: a near-vertical band leaning by `lean` (direction 90 + lean degrees),
         # squares turned by `lean` so their edges run along the band (stacks of squares).
-        # Its centre line sits wv/2 rows in from the left wall plus a share (ov) of the
+        # Its center line sits wv/2 rows in from the left wall plus a share (ov) of the
         # sideways drift L*tan(lean) the lean needs.
         drift = L * math.tan(lean)
         for rows, pos, vertical in ((bp.wv, bp.ov, True), (bp.wh, bp.oh, False)):
@@ -463,7 +467,7 @@ def _grid(L, xr: bool, yt: bool) -> np.ndarray:
         yt (bool): anchor at the top wall (else the bottom).
 
     Returns:
-        numpy.ndarray: (floor(L)^2, 2) centres.
+        numpy.ndarray: (floor(L)^2, 2) centers.
     """
     k = int(math.floor(L))
     xs = [(L - i - .5) if xr else (i + .5) for i in range(k)]
@@ -472,7 +476,7 @@ def _grid(L, xr: bool, yt: bool) -> np.ndarray:
 
 
 def _strip_dist(pts: np.ndarray, axes) -> np.ndarray:
-    """Distance of each point to the nearest strip centre line.
+    """Distance of each point to the nearest strip center line.
 
     Args:
         pts (numpy.ndarray): (m, 2) points.
@@ -497,7 +501,7 @@ def _upright(L, plan: Plan, fixed: np.ndarray | None = None, allowed=None) -> np
         L (float): box side.
         plan (Plan): the layout geometry.
         fixed (numpy.ndarray | None): squares already placed (avoided). Defaults to None.
-        allowed (Callable | None): extra mask of allowed centres. Defaults to None.
+        allowed (Callable | None): extra mask of allowed centers. Defaults to None.
 
     Returns:
         numpy.ndarray: (k, 3) upright squares.
@@ -540,14 +544,14 @@ def _upright(L, plan: Plan, fixed: np.ndarray | None = None, allowed=None) -> np
 
 
 def _candidates(plan: Plan, step: float):
-    """Candidate centres and tilts for the tilted zones, swept in order along each zone.
+    """Candidate centers and tilts for the tilted zones, swept in order along each zone.
 
     Args:
         plan (Plan): the layout geometry.
         step (float): sampling step.
 
     Returns:
-        list[tuple[numpy.ndarray, numpy.ndarray, tuple]]: per zone (centres (m, 2), tilts
+        list[tuple[numpy.ndarray, numpy.ndarray, tuple]]: per zone (centers (m, 2), tilts
             (m,), clipping box).
     """
     out = []
@@ -604,7 +608,6 @@ def overlap_scores(a: np.ndarray, L: float) -> np.ndarray:
     Returns:
         numpy.ndarray: (n,) depths.
     """
-    from squarepak.optimizers.basin_core import square_violation
     return square_violation(a, L)
 
 
@@ -631,7 +634,7 @@ def _trim(a, L, n):
 def gap_fill(a: np.ndarray, L: float, tol: float, angles=(0.0,), res: float = 0.05) -> np.ndarray:
     """End caps (V2.19): add squares wherever free space allows.
 
-    Rasterises the layout, finds points at least about 0.5 from every square and the walls
+    Rasterizes the layout, finds points at least about 0.5 from every square and the walls
     (distance transform), and tries a square there at each angle in angles, keeping it if it
     overlaps nothing by more than tol.
 
@@ -645,7 +648,6 @@ def gap_fill(a: np.ndarray, L: float, tol: float, angles=(0.0,), res: float = 0.
     Returns:
         numpy.ndarray: the layout with the added squares.
     """
-    from scipy import ndimage
     m = int(math.ceil(L / res))
     free = np.ones((m, m), bool)
     gx = (np.arange(m) + 0.5) * res
@@ -756,7 +758,6 @@ def _redesign(bp: Blueprint, L: float, n: int, tol: float, base):
     """
     if base is None:
         return None, 0
-    from squarepak.optimizers.squeeze import _fit_into
     a = _fit_into(np.asarray(base, float), L)
     cx, cy, r = bp.cx * L, bp.cy * L, bp.r
     inside = (np.abs(a[:, 0] - cx) < r) & (np.abs(a[:, 1] - cy) < r)

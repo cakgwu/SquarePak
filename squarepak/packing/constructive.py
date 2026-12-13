@@ -1,5 +1,6 @@
 """Validated constructive seed packings. All coordinates describe unit squares."""
 import math
+
 from squarepak.models import Packing, Square
 from squarepak.packing.grid import grid
 from squarepak.validation.checks import validate

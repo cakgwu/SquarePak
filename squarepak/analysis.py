@@ -2,6 +2,7 @@
 import csv
 import math
 from pathlib import Path
+
 from squarepak.scoring import contribution, grid_contribution, total_score
 from squarepak.validation.checks import validate
 

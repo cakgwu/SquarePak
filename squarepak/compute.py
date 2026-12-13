@@ -21,6 +21,7 @@ def device_info(backend: str = "auto") -> dict:
     if backend not in ("auto", "tensorflow", "cpu"):
         raise ValueError("backend must be auto, cpu, or tensorflow")
     try:
+        # Lazy import: TensorFlow is optional and slow to load, and CPU worker processes must not load it.
         import tensorflow as tf
         result["tensorflow_version"] = tf.__version__
         gpus = tf.config.list_physical_devices("GPU")

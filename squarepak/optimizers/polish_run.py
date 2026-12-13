@@ -7,18 +7,21 @@ from __future__ import annotations
 
 import csv
 import math
-from collections import deque
 import time
-from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
-from concurrent.futures import TimeoutError as FuturesTimeout
+from collections import deque
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    ProcessPoolExecutor,
+    TimeoutError as FuturesTimeout,
+    wait,
+)
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
-
-import numpy as np
 
 from squarepak.geometry.core import enclosing_side
 from squarepak.optimizers.basin import load_reference, top_gaps
 from squarepak.optimizers.lp_polish import polish_worker
+from squarepak.optimizers.seeds import rank_seeds
 from squarepak.optimizers.squeeze import from_arrays, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.validation.checks import validate
@@ -108,7 +111,6 @@ def run(args) -> None:
     """
     port = load_portfolio(args.portfolio)
     if args.seeds:
-        from squarepak.optimizers.seeds import rank_seeds
         targets = [r['n'] for r in rank_seeds(port, load_reference())[:args.seeds]]
     elif args.top_gaps:
         targets = top_gaps(port, args.top_gaps)

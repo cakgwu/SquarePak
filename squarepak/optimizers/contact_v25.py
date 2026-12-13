@@ -4,13 +4,17 @@ No imported coordinates. Existing independently generated portfolio positions ar
 used as starts. Every accepted candidate passes the independent exact SAT audit.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+
 import math
+from dataclasses import dataclass
+
 import numpy as np
 from scipy.optimize import minimize
-from squarepak.models import Square, Packing
-from squarepak.geometry.core import vertices, enclosing_side, normalize
+
+from squarepak.geometry.core import enclosing_side, normalize, vertices
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
+
 
 @dataclass(frozen=True)
 class ContactResult:
@@ -56,7 +60,7 @@ def _gap(a,b,axis):
         axis (tuple[float, float]): unit vector.
 
     Returns:
-        float: |projected centre distance| minus both half-extents.
+        float: |projected center distance| minus both half-extents.
     """
     ux,uy=axis
     def half(s):
@@ -95,7 +99,7 @@ def _graph(squares, threshold):
 def _cluster(seed,adj,coords,limit):
     """Breadth-first cluster of up to limit squares around a seed square (nearest first).
 
-    Falls back to nearest neighbours when the contact graph is too sparse.
+    Falls back to nearest neighbors when the contact graph is too sparse.
 
     Args:
         seed (int): starting square.

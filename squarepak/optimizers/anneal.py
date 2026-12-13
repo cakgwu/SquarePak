@@ -2,9 +2,11 @@
 import math
 import random
 from dataclasses import replace
-from squarepak.models import Packing
+
 from squarepak.geometry.core import enclosing_side
+from squarepak.models import Packing
 from squarepak.validation.checks import validate
+
 
 def anneal(start:Packing,iterations:int=3000,seed:int=42,
            translation_step:float=0.10,rotation_step:float=0.05,

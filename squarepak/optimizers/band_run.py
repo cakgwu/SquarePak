@@ -27,12 +27,22 @@ from pathlib import Path
 import numpy as np
 
 from squarepak.geometry.core import enclosing_side
-from squarepak.optimizers.band import DEFAULT_SHAPES, SHAPES, construct, mutate, random_blueprint
+from squarepak.optimizers.band import (
+    DEFAULT_SHAPES,
+    SHAPES,
+    construct,
+    mutate,
+    random_blueprint,
+)
 from squarepak.optimizers.basin import EPS, load_reference, top_gaps
+from squarepak.optimizers.basin_core import square_violation
+from squarepak.optimizers.lp_polish import lp_solve, polish
+from squarepak.optimizers.seeds import print_table, rank_seeds
 from squarepak.optimizers.squeeze import from_arrays, solve_at, squeeze, to_arrays
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.validation.checks import validate
+from squarepak.visualization.live import LiveView
 
 # Side margins tried when building a layout. Each shape keeps its own position on
 # this ladder: up one step when no layout held n squares, down one when some
@@ -84,7 +94,6 @@ def finish_worker(args):
             p, side = r.packing, r.best_side
     arr = to_arrays(p)
     try:                                           # V2.19: exact fixed-angle LP finish
-        from squarepak.optimizers.lp_polish import lp_solve, polish
         if lp_seconds > 0:
             cand, Lc = polish(arr, seconds=lp_seconds, rng=np.random.default_rng(seed))
         else:
@@ -110,7 +119,6 @@ def _energy(a, L):
     Returns:
         float: the energy.
     """
-    from squarepak.optimizers.basin_core import square_violation
     return float(np.sum(square_violation(a, L) ** 2))
 
 
@@ -242,7 +250,6 @@ def run(args) -> None:
     """
     port = load_portfolio(args.portfolio)
     if args.seeds:
-        from squarepak.optimizers.seeds import rank_seeds, print_table
         rows = rank_seeds(port, load_reference())
         print_table(rows, args.seeds, 0.005)
         targets = [r['n'] for r in rows[:args.seeds]]
@@ -260,13 +267,13 @@ def run(args) -> None:
         return
     relaxer = None
     if args.backend == 'gpu':
+        # Lazy import: basin_tf loads TensorFlow (optional, slow); only GPU runs need it.
         from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
         if not setup_gpu():
             print('WARNING: TensorFlow sees no GPU; relaxing on the CPU (slow). Use --backend cpu.', flush=True)
         relaxer = relaxer_for(int(getattr(args, 'precision', 32) or 32))
     viewer = None
     if args.watch:
-        from squarepak.visualization.live import LiveView
         viewer = LiveView(every=1, save_dir=args.watch_frames)
     bits = int(getattr(args, 'precision', 32) or 32) if args.backend == 'gpu' else 64
     print(f'search-band: {len(targets)} puzzle(s) {targets[:12]}{" ..." if len(targets) > 12 else ""}; '

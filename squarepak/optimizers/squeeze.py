@@ -1,13 +1,13 @@
 """V2.9 fast squeeze optimizer and neighbor transfer.
 
 Squeeze
-    Fix a container side L and minimise a smooth overlap penalty with L-BFGS.
+    Fix a container side L and minimize a smooth overlap penalty with L-BFGS.
     The penalty for each nearby pair is the squared SAT penetration depth
     (the smallest overlap over the four separating axes), with an analytic
-    gradient. Container walls add squared violations. Everything is vectorised
+    gradient. Container walls add squared violations. Everything is vectorized
     with numpy; candidate pairs come from a KD-tree.
 
-    The optimisation uses squares inflated by a factor (1 + eps). If the
+    The optimization uses squares inflated by a factor (1 + eps). If the
     inflated penetration is below eps/2 everywhere, the true unit squares are
     provably separated (see _feasible). Every result is then re-checked with
     the exact SAT validator before it is returned.
@@ -31,12 +31,12 @@ import numpy as np
 from scipy.optimize import minimize
 from scipy.spatial import cKDTree
 
-from squarepak.models import Packing, Square
 from squarepak.geometry.core import enclosing_side
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
 
 HALF_PI = math.pi / 2
-PAIR_RADIUS = math.sqrt(2.0) + 0.35   # centre distance that can still overlap, plus margin
+PAIR_RADIUS = math.sqrt(2.0) + 0.35   # center distance that can still overlap, plus margin
 
 
 # --------------------------------------------------------------------------- arrays
@@ -101,11 +101,11 @@ def from_arrays(a: np.ndarray, source: str) -> Packing:
 # --------------------------------------------------------------------------- energy
 
 def _pairs(a: np.ndarray, radius: float) -> np.ndarray:
-    """Index pairs of squares whose centres are within radius (KD-tree).
+    """Index pairs of squares whose centers are within radius (KD-tree).
 
     Args:
         a (numpy.ndarray): (n, 3) array.
-        radius (float): centre distance limit.
+        radius (float): center distance limit.
 
     Returns:
         numpy.ndarray: (P, 2) int64 pairs, i < j.
@@ -126,7 +126,7 @@ def _pair_terms(a: np.ndarray, pairs: np.ndarray, h0: float):
 
     Returns:
         tuple of numpy.ndarray, each (P,): penetration (positive = overlap), owner square of
-            the axis, other square, axis x and y, centre offsets dx and dy, projected distance
+            the axis, other square, axis x and y, center offsets dx and dy, projected distance
             d, and cos/sin of the relative angle.
     """
     i, j = pairs[:, 0], pairs[:, 1]
@@ -256,7 +256,7 @@ class SolveStats:
 
 def solve_at(a0: np.ndarray, L: float, eps: float = 2e-7, chunk: int = 150,
              max_chunks: int = 30, stats: SolveStats | None = None):
-    """Minimise the inflated-square overlap energy inside [0, L]^2 with L-BFGS, in chunks, until provably feasible.
+    """Minimize the inflated-square overlap energy inside [0, L]^2 with L-BFGS, in chunks, until provably feasible.
 
     Args:
         a0 (numpy.ndarray): (n, 3) start.
@@ -332,7 +332,7 @@ class SqueezeResult:
 
 
 def _fit_into(a: np.ndarray, L: float) -> np.ndarray:
-    """Scale the centres about the bounding box so the packing targets side L (angles unchanged).
+    """Scale the centers about the bounding box so the packing targets side L (angles unchanged).
 
     Args:
         a (numpy.ndarray): (n, 3) array.
@@ -522,7 +522,7 @@ def improve(n: int, portfolio: dict[int, Packing], time_limit: float = 120.0,
         n (int): puzzle size.
         portfolio (dict[int, Packing]): packings for n-1, n and n+1 (others ignored).
         time_limit (float): seconds. Defaults to 120.0.
-        seeds_per_neighbor (int): variants tried per neighbour. Defaults to 6.
+        seeds_per_neighbor (int): variants tried per neighbor. Defaults to 6.
         self_squeeze (bool): squeeze n itself first. Defaults to True.
         seed (int): random seed. Defaults to 0.
 

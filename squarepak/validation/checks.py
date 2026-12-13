@@ -1,8 +1,10 @@
 """Exact feasibility checks for a packing (finite values, no overlaps) and its side."""
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
+
+from squarepak.geometry.core import bounds, overlap, vertices
 from squarepak.models import Packing
-from squarepak.geometry.core import bounds, overlap
+
 
 @dataclass(frozen=True)
 class ValidationResult:
@@ -42,7 +44,6 @@ def validate(p: Packing, tolerance: float = 1e-10) -> ValidationResult:
     if side + tolerance < math.sqrt(p.n):
         issues.append("Below area lower bound; check geometry")
     # AABB prefilter avoids most SAT calls on sparse grids.
-    from squarepak.geometry.core import vertices
     boxes=[]
     for s in p.squares:
         vs=vertices(s)

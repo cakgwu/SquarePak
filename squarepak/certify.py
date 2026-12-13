@@ -8,7 +8,7 @@ For every puzzle the official evaluate_single_puzzle decides feasibility exactly
 as Kaggle does. Rejected puzzles are charged the grid score by Kaggle; the report
 lists each one with its reason and the score it costs.
 
---fix retries each rejected puzzle with larger dilations about its centre
+--fix retries each rejected puzzle with larger dilations about its center
 (1e-15, 2e-15, 5e-15, 1e-14 ... 5e-8, then 1e-7, 1e-6, 1e-5: the smallest that
 passes is used) and writes a new CSV in which every puzzle has passed the official
 check. Puzzles that still fail are left out (Kaggle then charges the grid, the same
@@ -105,7 +105,7 @@ def _read(path: str) -> dict[int, list[dict]]:
 
 
 def _dilate(rows: list[dict], gap: float) -> list[dict]:
-    """Scale a puzzle's centres about its bounding-box centre by (1 + gap); angles unchanged.
+    """Scale a puzzle's centers about its bounding-box center by (1 + gap); angles unchanged.
 
     Args:
         rows (list[dict]): the puzzle's rows.

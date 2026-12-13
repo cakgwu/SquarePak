@@ -1,8 +1,12 @@
+"""Tests for V2.24: certify's float64 check, its dilation ladder, and the gate verdict."""
 import csv
 import types
 from decimal import Decimal
 
 import pytest
+
+from squarepak import certify, gate
+from squarepak.certify import DILATIONS
 
 FAKE_METRIC = '''
 import math
@@ -22,6 +26,12 @@ def evaluate_single_puzzle(n, rows):
 
 
 def _write(path, puzzles):
+    """Write a submission CSV of upright squares, with coordinates as given.
+
+    Args:
+        path (pathlib.Path): file to write.
+        puzzles (list[tuple[int, list[tuple[str, str]]]]): (n, [(x, y), ...]) pairs.
+    """
     with open(path, 'w', newline='') as fh:
         w = csv.writer(fh)
         w.writerow(['id', 'n', 'square_id', 'x', 'y', 'angle'])
@@ -33,21 +43,33 @@ def _write(path, puzzles):
 
 
 def _metric(tmp_path):
+    """Write the fake metric and make certify load it again.
+
+    Returns:
+        str: path of the fake metric file.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
     m = tmp_path / 'fake_metric.py'
     m.write_text(FAKE_METRIC)
-    import squarepak.certify as c
-    c._METRIC = None
+    certify._METRIC = None
     return str(m)
 
 
 def test_ladder_is_smallest_first():
-    from squarepak.certify import DILATIONS
+    """The dilation ladder runs from 1e-15 up to 1e-5, smallest first."""
     assert DILATIONS[0] == 1e-15 and DILATIONS[:3] == (1e-15, 2e-15, 5e-15)
     assert list(DILATIONS) == sorted(DILATIONS) and DILATIONS[-1] == 1e-5
 
 
 def test_float64_rounding_is_caught_and_fixed(tmp_path, capsys):
-    from squarepak import certify
+    """A pair that touches only in float64 is caught and fixed by dilation.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     metric = _metric(tmp_path)
     # the strings are 1e-17 apart (pass), but read as float64 they touch exactly (fail)
     sub = tmp_path / 'sub.csv'
@@ -65,7 +87,12 @@ def test_float64_rounding_is_caught_and_fixed(tmp_path, capsys):
 
 
 def test_gate_green_and_red(tmp_path, capsys):
-    from squarepak import gate
+    """gate writes GREEN for a clean file and RED for a worse one.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     metric = _metric(tmp_path)
     good = [(1, [('0.5', '0.5')]), (2, [('0.5', '0.5'), ('1.5000001', '0.5')]),
             (3, [('0.5', '0.5'), ('1.5000001', '0.5'), ('0.5', '1.5000001')])]

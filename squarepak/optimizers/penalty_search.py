@@ -5,12 +5,16 @@ All stored incumbents are independently SAT-validated. Soft states are never sav
 import math
 import random
 from dataclasses import dataclass
+
 import numpy as np
-from squarepak.models import Packing, Square
+
 from squarepak.geometry.core import enclosing_side, normalize
-from squarepak.validation.checks import validate
-from squarepak.packing.grid import grid
+from squarepak.models import Packing, Square
+from squarepak.optimizers.rotation import refine_rotations
 from squarepak.packing.constructive import constructive_seed
+from squarepak.packing.grid import grid
+from squarepak.validation.checks import validate
+
 
 @dataclass(frozen=True)
 class SearchResult:
@@ -162,7 +166,6 @@ def search(start: Packing, starts=8, iterations=2500, seed=2026,
                         if side<best_side-1e-9:
                             best=candidate; best_side=side
     if refine and start.n<=25:
-        from squarepak.optimizers.rotation import refine_rotations
         try:
             candidate=refine_rotations(best,maxiter=80)
             if validate(candidate,tolerance=0.0).valid and enclosing_side(candidate)<best_side-1e-9:

@@ -2,9 +2,11 @@
 import json
 import os
 from pathlib import Path
-from squarepak.models import Packing,Square
+
 from squarepak.geometry.core import normalize
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
+
 
 def save_best(p: Packing, directory: str|Path) -> bool:
     """Save a packing to the portfolio only if it is valid and strictly smaller than the stored one.

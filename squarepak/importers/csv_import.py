@@ -2,9 +2,12 @@
 import csv
 import math
 from pathlib import Path
+
+from squarepak.geometry.core import enclosing_side
+from squarepak.importers.txt_import import _to_packing
 from squarepak.models import Packing, Square
+from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.validation.checks import validate
-from squarepak.portfolio.store import save_best
 
 COLUMNS = ["id", "n", "square_id", "x", "y", "angle"]
 
@@ -111,7 +114,7 @@ def read_rows(path: str | Path) -> dict[int, list[tuple[float, float, float]]]:
 def run_csv(args) -> None:
     """Run import-csv: take the best packing per n from one CSV or a folder of CSVs.
 
-    Each puzzle is dilated by --gap about its centre (so exact contacts become small gaps),
+    Each puzzle is dilated by --gap about its center (so exact contacts become small gaps),
     validated exactly, and compared with the portfolio. Dry run unless --apply.
 
     Args:
@@ -125,9 +128,6 @@ def run_csv(args) -> None:
     Raises:
         SystemExit: if a folder holds no .csv files.
     """
-    from squarepak.geometry.core import enclosing_side
-    from squarepak.importers.txt_import import _to_packing
-    from squarepak.portfolio.store import load_portfolio
     src = Path(args.input)
     files = sorted(src.rglob("*.csv")) if src.is_dir() else [src]
     if not files:

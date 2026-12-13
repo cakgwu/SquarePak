@@ -1,6 +1,8 @@
 """The plain upright grid packing, the fallback for every n."""
 import math
-from squarepak.models import Square,Packing
+
+from squarepak.models import Packing, Square
+
 
 def grid(n:int)->Packing:
     """Place n upright squares row by row in a ceil(sqrt(n))-wide grid.

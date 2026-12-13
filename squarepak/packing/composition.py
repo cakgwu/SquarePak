@@ -6,10 +6,11 @@ SAT pair checks are necessary. This is a conservative two-block fault-line searc
 not a general interlocking fault-line solver.
 """
 from __future__ import annotations
+
 import math
+
+from squarepak.geometry.core import bounds, enclosing_side, normalize
 from squarepak.models import Packing, Square
-from squarepak.geometry.core import bounds, normalize, enclosing_side
-from squarepak.packing.grid import grid
 
 
 def rectangular_grid(n: int, columns: int) -> Packing:
@@ -34,7 +35,7 @@ def rectangular_grid(n: int, columns: int) -> Packing:
 def combine(a: Packing, b: Packing, axis: str = 'x', gap: float = 1e-8) -> Packing:
     """Join two packings across a straight vertical (axis "x") or horizontal (axis "y") fault line.
 
-    The second packing is placed beside (or above) the first, separated by gap and centred
+    The second packing is placed beside (or above) the first, separated by gap and centered
     on the other axis.
 
     Args:
@@ -55,7 +56,7 @@ def combine(a: Packing, b: Packing, axis: str = 'x', gap: float = 1e-8) -> Packi
     _, _, ax, ay = bounds(a)
     _, _, bx, by = bounds(b)
     if axis == 'x':
-        # Centre smaller block vertically to reduce the enclosing envelope.
+        # Center smaller block vertically to reduce the enclosing envelope.
         shift = (ay - by) / 2
         extra = (Square(s.x + ax + gap, s.y + shift, s.angle) for s in b.squares)
     else:

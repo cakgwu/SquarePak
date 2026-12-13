@@ -2,13 +2,18 @@
 
 Left: the current best packing (saved side).  Right: this round's best trial copy
 after the GPU relax, squeezed into the smaller target box; squares that still
-overlap a neighbour or the wall are shaded by overlap depth.
+overlap a neighbor or the wall are shaded by overlap depth.
 """
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.collections import PolyCollection
+from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 
 from squarepak.optimizers.basin_core import square_violation
 
@@ -55,19 +60,16 @@ class LiveView:
             title (str): window title. Defaults to "SquarePak search-basin".
             show (bool): open a window. Defaults to True.
         """
-        from matplotlib.collections import PolyCollection
-        from matplotlib.patches import Rectangle
         self.PC, self.Rect, self.show = PolyCollection, Rectangle, show
         self.every, self.save_dir, self.frame = max(1, every), save_dir, 0
         if show:
+            # Lazy import: pyplot picks a GUI backend; only a live window needs it.
             import matplotlib.pyplot as plt
             self.plt = plt
             plt.ion()
             self.fig, self.ax = plt.subplots(1, 2, figsize=(13, 6.8))
             self.fig.canvas.manager.set_window_title(title)
         else:
-            from matplotlib.backends.backend_agg import FigureCanvasAgg
-            from matplotlib.figure import Figure
             self.plt = None
             self.fig = Figure(figsize=(13, 6.8))
             FigureCanvasAgg(self.fig)
@@ -85,7 +87,7 @@ class LiveView:
         """
         self.save_dir, self.frame = (str(path) if path else None), 0
 
-    def _panel(self, ax, a, L, title, colour_overlap, highlight=None):
+    def _panel(self, ax, a, L, title, color_overlap, highlight=None):
         """Draw one packing into one panel, with its enclosing square.
 
         Args:
@@ -93,8 +95,8 @@ class LiveView:
             a (numpy.ndarray): (n, 3) array of x, y, angle.
             L (float): box side to draw (and to measure overlaps against).
             title (str): panel title.
-            colour_overlap (bool): shade squares by overlap depth (red) and add a count to the title.
-            highlight (Iterable[int] | None): square indices to draw in a highlight colour.
+            color_overlap (bool): shade squares by overlap depth (red) and add a count to the title.
+            highlight (Iterable[int] | None): square indices to draw in a highlight color.
                 Defaults to None.
 
         Returns:
@@ -103,7 +105,7 @@ class LiveView:
         ax.clear()
         a = np.asarray(a, float)
         polys = _corners(a)
-        if colour_overlap:
+        if color_overlap:
             v = square_violation(a, L)
             scale = max(v.max(), 1e-9)
             faces = [(0.89, 0.29, 0.29, 0.25 + 0.75 * min(1.0, vi / scale)) if vi > 1e-7
@@ -168,7 +170,6 @@ class LiveView:
             self.fig.canvas.draw_idle()
             self.plt.pause(0.001)
         if self.save_dir:
-            from pathlib import Path
             Path(self.save_dir).mkdir(parents=True, exist_ok=True)
             self.fig.savefig(f'{self.save_dir}/n{n}_{self.frame:05d}.png', dpi=90)
             self.frame += 1

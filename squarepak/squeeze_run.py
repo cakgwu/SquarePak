@@ -8,9 +8,9 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from squarepak.geometry.core import enclosing_side
+from squarepak.optimizers.squeeze import improve, improve_worker, monotone_fill
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
-from squarepak.optimizers.squeeze import improve, improve_worker, monotone_fill
 from squarepak.validation.checks import validate
 
 
@@ -35,7 +35,7 @@ def run(args) -> None:
         args (argparse.Namespace): start_n and end_n (puzzle range), portfolio (folder),
             monotone (bool, first take the best larger packing with squares removed), passes
             (int, squeeze passes), order (puzzle order within a pass), time_per_n (seconds
-            per puzzle), seeds (starts per neighbour packing), seed (random seed), workers
+            per puzzle), seeds (starts per neighbor packing), seed (random seed), workers
             (int, processes), output (report file), verbose (bool) and apply (bool, save).
 
     Returns:

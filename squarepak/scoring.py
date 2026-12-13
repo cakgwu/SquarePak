@@ -1,7 +1,9 @@
 """Kaggle normalized side objective. Local float64 approximations are NOT official certification."""
 import math
+
 from squarepak.geometry.core import enclosing_side
 from squarepak.models import Packing
+
 
 def contribution(p: Packing) -> float:
     """Score term of one packing: side / sqrt(n) - 1 (0 for a perfect fit).

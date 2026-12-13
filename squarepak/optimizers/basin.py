@@ -26,10 +26,12 @@ import numpy as np
 
 from squarepak.geometry.core import enclosing_side
 from squarepak.optimizers.basin_core import make_batch, polish_worker
-from squarepak.optimizers.squeeze import to_arrays, from_arrays, squeeze
+from squarepak.optimizers.seeds import print_table, rank_seeds
+from squarepak.optimizers.squeeze import from_arrays, squeeze, to_arrays
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.validation.checks import validate
+from squarepak.visualization.live import LiveView
 
 DELTAS = (0.0005, 0.001, 0.002, 0.004, 0.008, 0.016)
 EPS = 2e-7
@@ -189,11 +191,11 @@ def run(args) -> None:
         SystemExit: after --self-test or --list, or if no puzzles were chosen.
     """
     if args.self_test:
+        # Lazy import: basin_tf loads TensorFlow (optional, slow); only GPU runs need it.
         from squarepak.optimizers.basin_tf import self_test
         raise SystemExit(0 if self_test(int(getattr(args, 'precision', 32) or 32)) else 1)
     port = load_portfolio(args.portfolio)
     if getattr(args, 'seeds', 0):
-        from squarepak.optimizers.seeds import rank_seeds, print_table
         rows = rank_seeds(port, load_reference(), probe=args.seed_probe,
                           include_records=args.include_records)
         print_table(rows, args.seeds, args.seed_probe)
@@ -215,6 +217,7 @@ def run(args) -> None:
 
     relaxer = None
     if args.backend == 'gpu':
+        # Lazy import: basin_tf loads TensorFlow (optional, slow); only GPU runs need it.
         from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
         gpus = setup_gpu()
         if not gpus:
@@ -229,7 +232,6 @@ def run(args) -> None:
     rng = np.random.default_rng(args.seed)
     viewer = None
     if getattr(args, 'watch', False):
-        from squarepak.visualization.live import LiveView
         viewer = LiveView(every=args.watch_every, save_dir=args.watch_frames)
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)

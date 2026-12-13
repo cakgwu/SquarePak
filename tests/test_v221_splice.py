@@ -1,17 +1,31 @@
+"""Tests for V2.21 search-splice: alignment, splices and runs."""
 import math
+import subprocess
+import sys
 import types
 
 import numpy as np
 
 from squarepak.geometry.core import enclosing_side
 from squarepak.optimizers import splice as sp
+from squarepak.optimizers.insert import lp_finish_worker
 from squarepak.optimizers.squeeze import from_arrays, to_arrays
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.submission import export_csv
 from squarepak.validation.checks import validate
 
 
 def _args(tmp_path, **kw):
+    """search-splice settings for a small, fast run.
+
+    Returns:
+        types.SimpleNamespace: the settings, as argparse would give them.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        **kw: settings that replace the defaults.
+    """
     a = dict(donors=[str(tmp_path / 'donors')], n='30', minutes=0.5, gap=1e-5, backend='cpu', precision=64,
              batch=8, steps=800, lr_start=0.01, lr_end=1e-9, jitter=1e-3, polish=8, lp_finish=8,
              max_windows=64, max_cuts=6, job_limit=60, squeeze_seconds=0, workers=2, seed=0, log_every=1,
@@ -21,7 +35,11 @@ def _args(tmp_path, **kw):
 
 
 def _stretched(a, half, factor):
-    """Stretch one half of a packing (x > 3 or x < 3) outwards: still valid, side above 6."""
+    """Stretch one half of a packing (x > 3 or x < 3) outwards: still valid, side above 6.
+
+    Args:
+        factor (float): stretch factor, above 1.
+    """
     b = a.copy()
     if half == 'right':
         m = b[:, 0] > 3
@@ -33,6 +51,7 @@ def _stretched(a, half, factor):
 
 
 def test_symmetries_and_alignment():
+    """align matches a mirrored copy, and a packing has eight symmetries."""
     a = sp.origin(to_arrays(grid(30)))
     b = a.copy()
     b[:, 0] = 6 - b[:, 0]                                  # mirror image
@@ -43,6 +62,7 @@ def test_symmetries_and_alignment():
 
 
 def test_window_and_cut_splices_keep_the_count():
+    """Every window and cut splice keeps n squares."""
     rng = np.random.default_rng(0)
     a = sp.origin(to_arrays(grid(30)))
     A = _stretched(a, 'right', 1.02)
@@ -54,7 +74,12 @@ def test_window_and_cut_splices_keep_the_count():
 
 def _tilted_row(g, row_y, col_x, deg=10.0):
     """The grid with one square of one row turned by `deg` and the rest of that row pushed along to
-    make room: a valid packing that the fixed-angle LP cannot shrink (the row is a rigid line)."""
+    make room: a valid packing that the fixed-angle LP cannot shrink (the row is a rigid line).
+
+    Args:
+        row_y (float): y of the row holding the turned square.
+        col_x (float): x of the square to turn.
+    """
     a = g.copy()
     w = math.cos(math.radians(deg)) + math.sin(math.radians(deg))
     row = np.abs(a[:, 1] - row_y) < 1e-6
@@ -70,7 +95,12 @@ def _tilted_row(g, row_y, col_x, deg=10.0):
 
 
 def test_splice_recovers_the_better_halves(tmp_path, capsys):
-    from squarepak.optimizers.insert import lp_finish_worker
+    """Splicing two packings recovers the better half of each.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     g = np.array([[x * (1 + 1e-9) + 0.5, y * (1 + 1e-9) + 0.5, 0.0] for y in range(5) for x in range(6)])   # 6 wide x 5 tall
     A = _tilted_row(g, 0.5, 5.5)                           # bottom row holds a turned square: side 6.158
     B = _tilted_row(g, 4.5, 0.5)                           # top row holds one instead
@@ -92,6 +122,12 @@ def test_splice_recovers_the_better_halves(tmp_path, capsys):
 
 
 def test_identical_donor_is_skipped(tmp_path, capsys):
+    """A donor identical to the saved packing is skipped.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     a = sp.origin(to_arrays(grid(30)))
     A = _stretched(a, 'right', 1.02)
     save_best(from_arrays(A, 'A'), str(tmp_path / 'port'))
@@ -103,7 +139,12 @@ def test_identical_donor_is_skipped(tmp_path, capsys):
 
 
 def test_csv_donor_and_no_improvement_path(tmp_path, capsys):
-    from squarepak.submission import export_csv
+    """A CSV donor is read and a run without a gain finishes cleanly.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     g = np.array([[x * (1 + 1e-9) + 0.5, y * (1 + 1e-9) + 0.5, 0.0] for y in range(5) for x in range(6)])
     A = _tilted_row(g, 0.5, 5.5)
     B = _tilted_row(g, 0.5, 5.5, deg=11.0)                  # same square turned further: no better splice
@@ -118,15 +159,19 @@ def test_csv_donor_and_no_improvement_path(tmp_path, capsys):
 
 
 def test_cli_lists_search_splice():
-    import subprocess
-    import sys
+    """search-splice --help lists --donors and --keep-going."""
     h = subprocess.run([sys.executable, '-m', 'squarepak', 'search-splice', '--help'],
                        capture_output=True, text=True).stdout
     assert '--donors' in h and '--keep-going' in h
 
 
 def test_vertical_cut_combines_two_rows(tmp_path, capsys):
-    from squarepak.submission import export_csv
+    """A vertical cut combines the plain halves of two packings.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+        capsys (pytest.CaptureFixture): captures the printed log.
+    """
     g = np.array([[x * (1 + 1e-9) + 0.5, y * (1 + 1e-9) + 0.5, 0.0] for y in range(5) for x in range(6)])
     A = _tilted_row(g, 0.5, 5.5)                            # turned square at the right end of the row
     B = _tilted_row(g, 0.5, 2.5)                            # ... in the middle of the same row

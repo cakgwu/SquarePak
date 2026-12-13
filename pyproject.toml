@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "squarepak"
-version = "2.26.4"
+version = "2.27.0"
 description = "SquarePak geometric packing competition optimization toolkit"
 requires-python = ">=3.10,<3.11"
 dependencies = ["numpy>=1.23,<2", "scipy>=1.9,<1.14", "matplotlib>=3.5,<3.9"]
@@ -20,3 +20,13 @@ include = ["squarepak*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+extend-exclude = ["metric"]   # metric/kaggle_metric.py is Kaggle's official metric: kept as published
+
+[tool.ruff.lint]
+select = ["E401", "F401", "F811", "I"]   # imports only: one per line, no unused, no duplicates, sorted
+
+[tool.ruff.lint.isort]
+known-first-party = ["squarepak"]
+combine-as-imports = true

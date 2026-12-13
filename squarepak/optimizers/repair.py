@@ -4,13 +4,16 @@ For each square pair choose a separating axis and side, then solve a
 nonlinear program with SLSQP. Rechoose axes after each pass. All accepted
 results must pass the independent strict float64 geometry validator.
 """
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
+
 import numpy as np
 from scipy.optimize import minimize
-from squarepak.models import Packing, Square
+
 from squarepak.geometry.core import normalize
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
+
 
 @dataclass(frozen=True)
 class RepairResult:
@@ -150,7 +153,7 @@ def repair_candidate(state, incumbent_side=math.inf, passes=3, maxiter=180, clea
         # Variables are x,y,angle for each square, plus enclosing side L.
         x0=np.r_[s.ravel(), max(initial_side,math.sqrt(n))+.02]
         def bounds_constraints(v):
-            """Constraints (>= 0): every square inside a box of side L centred on the origin.
+            """Constraints (>= 0): every square inside a box of side L centered on the origin.
 
             Args:
                 v (numpy.ndarray): x, y, angle per square, then L.

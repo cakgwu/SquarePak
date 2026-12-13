@@ -45,11 +45,21 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from squarepak.optimizers.basin_core import square_violation
-from squarepak.optimizers.insert import (Workers, _valid, cpu_relax_worker, gather, lp_finish_worker,
-                                         lp_turn_worker, parse_bands, side_of)
+from squarepak.optimizers.inherit import make_start
+from squarepak.optimizers.insert import (
+    Workers,
+    _valid,
+    cpu_relax_worker,
+    gather,
+    lp_finish_worker,
+    lp_turn_worker,
+    parse_bands,
+    side_of,
+)
 from squarepak.optimizers.splice import load_donors, origin
 from squarepak.optimizers.squeeze import _fit_into, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.visualization.live import LiveView
 
 Q = math.pi / 2
 H0 = 0.5
@@ -118,8 +128,8 @@ def _rotate(a, sel, cx, cy, th):
     Args:
         a (numpy.ndarray): (n, 3) packing (modified).
         sel (numpy.ndarray): boolean mask or indices of the squares to turn.
-        cx (float): centre x.
-        cy (float): centre y.
+        cx (float): center x.
+        cy (float): center y.
         th (float): angle, radians.
 
     Returns:
@@ -138,10 +148,10 @@ def mutate(a: np.ndarray, L: float, rng, kind: str, pick) -> np.ndarray:
     """Apply one move to a copy of a packing.
 
     Moves: jiggle_small / jiggle_big (one square), cluster_small / cluster_big (2-8
-    neighbours), twist (a swirl fading with distance), row_slide (a row of same-angle
+    neighbors), twist (a swirl fading with distance), row_slide (a row of same-angle
     squares slides along itself), band_reangle (every square of one tilt turns by up to 1.2
     degrees), region_mirror, region_swap, rotate45 (1-9 squares turn by 45 degrees), join4
-    (4 neighbours snap into a 2 x 2 block), block_rotate (a same-angle patch of 4-40 squares
+    (4 neighbors snap into a 2 x 2 block), block_rotate (a same-angle patch of 4-40 squares
     turns rigidly), arm_extend (an upright square turns and joins the end of a tilted row).
 
     Args:
@@ -160,7 +170,7 @@ def mutate(a: np.ndarray, L: float, rng, kind: str, pick) -> np.ndarray:
     a = np.array(a, float)
     n = len(a)
 
-    def centre():
+    def center():
         """A point near a picked square (within 0.5 in x and y).
 
         Returns:
@@ -174,13 +184,13 @@ def mutate(a: np.ndarray, L: float, rng, kind: str, pick) -> np.ndarray:
         a[i] += [rng.uniform(-xy, xy), rng.uniform(-xy, xy), rng.uniform(-th, th)]
     elif kind in ('cluster_small', 'cluster_big'):
         xy, th = (0.05, math.pi / 6) if kind == 'cluster_small' else (0.1, math.pi)
-        c = centre()
+        c = center()
         o = np.argsort(np.hypot(a[:, 0] - c[0], a[:, 1] - c[1]))[:int(rng.integers(2, 9))]
         a[o, 0] += rng.uniform(-xy, xy, len(o))
         a[o, 1] += rng.uniform(-xy, xy, len(o))
         a[o, 2] += rng.uniform(-th, th, len(o))
     elif kind == 'twist':
-        c = centre()
+        c = center()
         R, A = rng.uniform(0.5, 2.0), rng.uniform(-math.pi, math.pi)
         dx, dy = a[:, 0] - c[0], a[:, 1] - c[1]
         t = A * np.clip(1.0 - np.hypot(dx, dy) / R, 0.0, 1.0)
@@ -223,12 +233,12 @@ def mutate(a: np.ndarray, L: float, rng, kind: str, pick) -> np.ndarray:
         a[bo, 0] += ax - bx
         a[bo, 1] += ay - by
     elif kind == 'rotate45':
-        c = centre()
+        c = center()
         o = np.argsort(np.hypot(a[:, 0] - c[0], a[:, 1] - c[1]))[:int(rng.integers(1, 10))]
         sel = np.zeros(n, bool)
         sel[o] = True
         _rotate(a, sel, a[sel, 0].mean(), a[sel, 1].mean(), math.pi / 4 * (1 if rng.random() < 0.5 else -1))
-    elif kind == 'join4':                         # four neighbours snap into one 2 x 2 block
+    elif kind == 'join4':                         # four neighbors snap into one 2 x 2 block
         i0 = pick()
         o = np.argsort(np.hypot(a[:, 0] - a[i0, 0], a[:, 1] - a[i0, 1]))[:4]
         th = a[i0, 2]
@@ -272,7 +282,7 @@ def crossover(a: np.ndarray, mate: np.ndarray, L: float, rng, ratio: float) -> n
     """Replace the k squares of the child nearest a random point with the k squares of the mate nearest another random point.
 
     The mate's squares are turned by a multiple of 90 degrees, possibly mirrored, and moved
-    so the two groups share a centre. k is random, 2 ... ratio x n.
+    so the two groups share a center. k is random, 2 ... ratio x n.
 
     Args:
         a (numpy.ndarray): (n, 3) child (copy of a parent).
@@ -592,7 +602,6 @@ def new_start(isl: Island, base: np.ndarray, parents, L: float, pop: int, rng):
     Returns:
         None.
     """
-    from squarepak.optimizers.inherit import make_start
     n = len(base)
     isl.partner = None
     if isl.mirror:
@@ -866,13 +875,13 @@ def run(args) -> None:
     total, improved = 0.0, 0
     viewer, frames_root = None, None
     if getattr(args, 'frames', None):
-        from squarepak.visualization.live import LiveView
         frames_root = Path(args.frames) / out.stem                        # one folder per run (per --output)
         viewer = LiveView(every=1, title='SquarePak search-ga', show=False)
         print(f'  saving images under {frames_root}\\n<N>\\ (one folder per puzzle): every '
               f'{int(getattr(args, "frames_every", 10) or 10)} generations and at each improvement', flush=True)
     with out.open('w', newline='', encoding='utf-8') as fh, Workers(args.workers) as pool:
         if args.backend == 'gpu':
+            # Lazy import: basin_tf loads TensorFlow (optional, slow); only GPU runs need it.
             from squarepak.optimizers.basin_tf import relaxer_for, setup_gpu
             if not setup_gpu():
                 print('WARNING: TensorFlow sees no GPU; relaxing on the CPU through TensorFlow (slow). '

@@ -1,9 +1,11 @@
 """V2.8 independent global candidate constructions; no external coordinates."""
-from dataclasses import dataclass
 import math
-from squarepak.models import Square, Packing
+from dataclasses import dataclass
+
 from squarepak.geometry.core import enclosing_side
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
+
 
 @dataclass
 class SearchStats:
@@ -32,7 +34,7 @@ def _candidate(rows, offsets, angle=0.0, clearance=1e-9, source='shelves'):
         rows (list[int]): squares per row, bottom to top.
         offsets (list[float]): horizontal start of each row.
         angle (float): angle of every square, radians. Defaults to 0.0.
-        clearance (float): relative spacing between neighbours. Defaults to 1e-9.
+        clearance (float): relative spacing between neighbors. Defaults to 1e-9.
         source (str): provenance label. Defaults to "shelves".
 
     Returns:

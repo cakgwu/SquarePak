@@ -5,15 +5,19 @@ separating axes. Only nearby pairs are constrained; every candidate is checked
 against ALL squares by the independent SAT validator before acceptance.
 """
 from __future__ import annotations
+
 import math
 from collections import defaultdict
 from dataclasses import dataclass
+
 import numpy as np
 from scipy.optimize import linprog
 from scipy.sparse import coo_matrix
-from squarepak.models import Square, Packing
+
 from squarepak.geometry.core import normalize
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
+
 
 @dataclass(frozen=True)
 class RefinementResult:
@@ -56,11 +60,11 @@ def _support(theta: float, phi: float) -> tuple[float,float]:
     return h, dh
 
 def _nearby(squares, reach=2.6):
-    """Pairs of squares whose centres are closer than reach in both x and y (grid hashing).
+    """Pairs of squares whose centers are closer than reach in both x and y (grid hashing).
 
     Args:
         squares (Sequence[Square]): the squares.
-        reach (float): neighbourhood size. Defaults to 2.6.
+        reach (float): neighborhood size. Defaults to 2.6.
 
     Yields:
         tuple[int, int]: (i, j) with i < j.

@@ -3,15 +3,20 @@
 Only CPU float64 SAT-validated candidates may enter the portfolio. No external
 packing datasets are used. Compatible with TensorFlow 2.10 / Python 3.10.
 """
-from dataclasses import dataclass
 import math
 import time
+from dataclasses import dataclass
+
 import numpy as np
-from squarepak.models import Packing, Square
-from squarepak.validation.checks import validate
+
 from squarepak.geometry.core import normalize
-from squarepak.optimizers.repair import repair_candidate, max_penetration
-from squarepak.optimizers.compact_repair import select_repair_candidates, repair_with_restarts
+from squarepak.models import Packing, Square
+from squarepak.optimizers.compact_repair import (
+    repair_with_restarts,
+    select_repair_candidates,
+)
+from squarepak.optimizers.repair import max_penetration, repair_candidate
+from squarepak.validation.checks import validate
 
 
 @dataclass(frozen=True)
@@ -105,6 +110,7 @@ def search_hybrid(start, batch=128, steps=3000, seed=2026, lr=0.012,
     if not (batch >= 2 and steps >= 1 and lr > 0 and penalty > 0 and
             check_every >= 1 and evolve_every >= 1 and 0 < elite_fraction < 1 and mutation >= 0):
         raise ValueError('Invalid hybrid settings')
+    # Lazy import: TensorFlow is optional and slow to load, and CPU worker processes must not load it.
     import tensorflow as tf
     devices = tf.config.list_physical_devices('GPU')
     if require_gpu and not devices:

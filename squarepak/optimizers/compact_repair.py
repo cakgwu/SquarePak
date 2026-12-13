@@ -1,7 +1,9 @@
 """V1.9 repair-aware elite selection and reproducible local repair restarts."""
 import math
+
 import numpy as np
-from squarepak.optimizers.repair import repair_candidate, max_penetration
+
+from squarepak.optimizers.repair import repair_candidate
 
 
 def select_repair_candidates(states, sides, overlaps, incumbent_side, count):

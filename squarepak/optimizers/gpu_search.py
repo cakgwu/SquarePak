@@ -3,12 +3,13 @@
 Candidate creation, SAT penalty, compression, gradient updates, perturbation and
 ranking run as TensorFlow GPU ops. CPU float64 SAT validation is authoritative.
 """
-from dataclasses import dataclass
-import math
 import time
+from dataclasses import dataclass
+
 import numpy as np
-from squarepak.models import Packing, Square
+
 from squarepak.geometry.core import enclosing_side, normalize
+from squarepak.models import Packing, Square
 from squarepak.validation.checks import validate
 
 
@@ -39,6 +40,7 @@ def gpu_available():
         bool: True if at least one GPU is visible.
     """
     try:
+        # Lazy import: TensorFlow is optional and slow to load, and CPU worker processes must not load it.
         import tensorflow as tf
         return bool(tf.config.list_physical_devices('GPU'))
     except ImportError:
@@ -74,6 +76,7 @@ def search_gpu(start: Packing, batch=128, steps=2000, seed=2026,
         raise ValueError('Initial packing must be valid')
     if batch < 1 or steps < 1 or check_every < 1 or penalty <= 0 or learning_rate <= 0:
         raise ValueError('Invalid GPU search settings')
+    # Lazy import: TensorFlow is optional and slow to load, and CPU worker processes must not load it.
     import tensorflow as tf
     devices = tf.config.list_physical_devices('GPU')
     if require_gpu and not devices:

@@ -18,7 +18,7 @@ import math
 import numpy as np
 from scipy.spatial import cKDTree
 
-from squarepak.optimizers.squeeze import _fit_into, solve_at, PAIR_RADIUS
+from squarepak.optimizers.squeeze import PAIR_RADIUS, _fit_into, solve_at
 
 HALF_PI = math.pi / 2
 
@@ -84,6 +84,32 @@ class NumpyOps:
         """
         return np.sum(x, axis=-1)
 
+    @staticmethod
+    def sqrt(x):
+        """Square root element-wise.
+
+        Args:
+            x (numpy.ndarray): any shape, non-negative.
+
+        Returns:
+            numpy.ndarray: same shape.
+        """
+        return np.sqrt(x)
+
+    @staticmethod
+    def where(cond, a, b):
+        """Element-wise choice: a where cond is true, else b.
+
+        Args:
+            cond (numpy.ndarray): boolean array.
+            a (numpy.ndarray): values where cond is true.
+            b (numpy.ndarray): values where cond is false.
+
+        Returns:
+            numpy.ndarray: the chosen values.
+        """
+        return np.where(cond, a, b)
+
 
 def batched_energy(ops, Z, pi, pj, pmask, L, h0):
     """Overlap energy of B packings: squared pair penetrations plus squared wall penetrations.
@@ -125,14 +151,80 @@ def batched_energy(ops, Z, pi, pj, pmask, L, h0):
     return energy
 
 
+def soft_energy(ops, Z, pi, pj, pmask, L, hc, r):
+    """Overlap energy of B packings of rounded squares (V2.27, search-soft).
+
+    Each shape is a square of half side hc with every point pushed out by r (a square with
+    rounded corners of radius r). Its width across the flat sides is 2 (hc + r): with
+    hc + r = 0.5 it is 1 wide for every r, a disk of diameter 1 at hc = 0 and the unit square
+    at r = 0. Two shapes overlap by 2r minus the signed distance between their inner squares:
+
+        * inner squares overlapping: signed distance = -(their SAT penetration), the smallest
+          overlap over the four edge axes, as in batched_energy;
+        * inner squares apart: signed distance = the smallest distance from a corner of one
+          inner square to the other (filled) inner square, which for two convex polygons that
+          do not touch is their exact distance.
+
+    At r = 0 this is batched_energy with h0 = hc. Walls use the shape's reach along x and y,
+    hc (|cos t| + |sin t|) + r.
+
+    Args:
+        ops (type): NumpyOps or TFOps (array backend).
+        Z (array): (B, n, 3) x, y, angle per shape.
+        pi (array): (B, P) first shape of each candidate pair.
+        pj (array): (B, P) second shape of each candidate pair.
+        pmask (array): (B, P) 1 for real pairs, 0 for padding.
+        L (array): (B,) box side per copy (box [0, L] x [0, L]).
+        hc (float): half side of the inner square (0 for disks).
+        r (float): corner radius.
+
+    Returns:
+        array: (B,) energy per copy (0 means no overlaps and inside the box).
+    """
+    x, y, t = Z[..., 0], Z[..., 1], Z[..., 2]
+    xi, yi, ti = ops.gather(x, pi), ops.gather(y, pi), ops.gather(t, pi)
+    xj, yj, tj = ops.gather(x, pj), ops.gather(y, pj), ops.gather(t, pj)
+    shapes = ((xi, yi, ti, xj, yj, tj), (xj, yj, tj, xi, yi, ti))
+    terms = []
+    for xa, ya, ta, xb, yb, tb in shapes:
+        for off in (0.0, HALF_PI):
+            phi = ta + off
+            d = (xb - xa) * ops.cos(phi) + (yb - ya) * ops.sin(phi)
+            alpha = tb - phi
+            reach = hc * (ops.abs(ops.cos(alpha)) + ops.abs(ops.sin(alpha)))
+            terms.append(hc + reach - ops.abs(d))
+    core = ops.min_of(terms)                     # > 0: inner squares overlap by this much
+    dist2 = []
+    for xa, ya, ta, xb, yb, tb in shapes:         # corners of a against the filled inner square of b
+        ca, sa, cb, sb = ops.cos(ta), ops.sin(ta), ops.cos(tb), ops.sin(tb)
+        for u0, v0 in ((hc, hc), (hc, -hc), (-hc, hc), (-hc, -hc)):
+            dx = xa + u0 * ca - v0 * sa - xb
+            dy = ya + u0 * sa + v0 * ca - yb
+            u = dx * cb + dy * sb
+            v = dy * cb - dx * sb
+            eu = ops.relu(ops.abs(u) - hc)
+            ev = ops.relu(ops.abs(v) - hc)
+            dist2.append(eu * eu + ev * ev)
+    apart = ops.sqrt(ops.min_of(dist2) + 1e-24)  # the small term keeps the gradient finite at 0
+    signed = ops.where(core > 0, -core, apart)
+    p = ops.relu(2.0 * r - signed)
+    energy = ops.sum_last(p * p * pmask)
+    ext = hc * (ops.abs(ops.cos(t)) + ops.abs(ops.sin(t))) + r
+    Lb = L[:, None]
+    for v in (ext - x, x + ext - Lb, ext - y, y + ext - Lb):
+        w = ops.relu(v)
+        energy = energy + ops.sum_last(w * w)
+    return energy
+
+
 def padded_pairs(Zs: np.ndarray, size: int | None = None, radius: float = PAIR_RADIUS + 0.4):
-    """Candidate pairs per copy (centres closer than radius), padded to one width with a 0/1 mask.
+    """Candidate pairs per copy (centers closer than radius), padded to one width with a 0/1 mask.
 
     Args:
         Zs (numpy.ndarray): (B, n, 3) packings.
         size (int | None): width to use if at least the largest pair count; otherwise
             1.25 x that count (at least 8) is used. Defaults to None.
-        radius (float): centre distance below which a pair is a candidate. Defaults to
+        radius (float): center distance below which a pair is a candidate. Defaults to
             PAIR_RADIUS + 0.4.
 
     Returns:
@@ -161,7 +253,7 @@ MOVES = ('jitter', 'region', 'swap', 'rotate_block', 'reinsert')
 
 
 def _region(a: np.ndarray, rng, rmin: float, rmax: float) -> np.ndarray:
-    """Squares within a random radius of a random square's centre.
+    """Squares within a random radius of a random square's center.
 
     Args:
         a (numpy.ndarray): (n, 3) packing.
@@ -307,7 +399,7 @@ def polish_worker(args):
 def square_violation(a: np.ndarray, L: float, h0: float = 0.5) -> np.ndarray:
     """Per-square overlap depth (deepest pair or wall penetration) of one packing.
 
-    Used to colour overlapping squares and to aim moves at them.
+    Used to color overlapping squares and to aim moves at them.
 
     Args:
         a (numpy.ndarray): (n, 3) packing.

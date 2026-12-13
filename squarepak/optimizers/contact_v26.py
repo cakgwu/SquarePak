@@ -5,14 +5,18 @@ non-overlap constraint). SLSQP proposals are accepted only after exact SAT.
 A line search from the original feasible point rescues partial steps.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+
 import math
+from dataclasses import dataclass
+
 import numpy as np
 from scipy.optimize import minimize
+
+from squarepak.geometry.core import bounds, enclosing_side, normalize
 from squarepak.models import Packing, Square
-from squarepak.geometry.core import vertices, bounds, enclosing_side, normalize
+from squarepak.optimizers.contact_v25 import _axes, _cluster, _gap, _graph
 from squarepak.validation.checks import validate
-from squarepak.optimizers.contact_v25 import _axes, _gap, _graph, _cluster
+
 
 @dataclass(frozen=True)
 class FeasibleResult:
@@ -47,7 +51,7 @@ def _support(s, axis):
     return .5*(abs(ux*c+uy*t)+abs(-ux*t+uy*c))
 
 def _signed_pair(a,b):
-    """Best separating axis of a pair, oriented from a towards b.
+    """Best separating axis of a pair, oriented from a toward b.
 
     Args:
         a (Square): first square.

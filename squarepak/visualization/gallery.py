@@ -1,7 +1,7 @@
 """V2.23 gallery: one picture per puzzle of your saved packings (or of any submission CSV).
 
 Each image shows the packing in its box, upright squares in green and tilted squares
-coloured by their angle, with the facts that matter in the title: n, the side s to 16
+colored by their angle, with the facts that matter in the title: n, the side s to 16
 significant digits, the score term s/sqrt(n) - 1, the wasted area s^2 - n, the number
 of tilted squares, the longest line of upright squares, and whether the side is the
 plain grid. A table (gallery.csv) and a browsable page (index.html, thumbnails linking
@@ -16,7 +16,19 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import matplotlib
 import numpy as np
+from matplotlib import colormaps
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.collections import PolyCollection
+from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
+
+from squarepak.importers.csv_import import read_rows
+from squarepak.optimizers.insert import karakus_bound, line_block, parse_bands
+from squarepak.optimizers.squeeze import to_arrays
+from squarepak.packing.grid import grid
+from squarepak.portfolio.store import load_portfolio
 
 QUARTER = math.pi / 2
 
@@ -34,14 +46,10 @@ def _arrays(source: str | None, portfolio: str, ns):
     """
     out = {}
     if source:
-        from squarepak.importers.csv_import import read_rows
         for n, rows in read_rows(source).items():
             if n in ns and rows:
                 out[n] = np.asarray(rows, float)
     else:
-        from squarepak.optimizers.squeeze import to_arrays
-        from squarepak.portfolio.store import load_portfolio
-        from squarepak.packing.grid import grid
         port = load_portfolio(portfolio)
         for n in ns:
             out[n] = to_arrays(port[n] if n in port else grid(n))
@@ -62,7 +70,6 @@ def facts(n: int, a: np.ndarray) -> dict:
             is the plain grid side), karakus (Karakus lower bound), frac (fractional part
             of the side), and the bounding-box origin x0, y0.
     """
-    from squarepak.optimizers.insert import karakus_bound, line_block
     c, s_ = np.cos(a[:, 2]), np.sin(a[:, 2])
     e = 0.5 * (np.abs(c) + np.abs(s_))
     x0, x1 = (a[:, 0] - e).min(), (a[:, 0] + e).max()
@@ -90,13 +97,7 @@ def render(job) -> dict:
         dict: the packing's facts (see facts) plus image (the PNG file name).
     """
     n, a, png_path, dpi = job
-    import matplotlib
     matplotlib.use('Agg')
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
-    from matplotlib.collections import PolyCollection
-    from matplotlib.figure import Figure
-    from matplotlib.patches import Rectangle
-    from matplotlib import colormaps
     f = facts(n, a)
     b = a.copy()
     b[:, 0] -= f['x0']
@@ -112,13 +113,13 @@ def render(job) -> dict:
     cmap, blues = colormaps['plasma'], colormaps['Blues']
 
     def face(g):
-        """Fill colour for a square turned g degrees from upright.
+        """Fill color for a square turned g degrees from upright.
 
         Args:
             g (float): tilt in degrees, 0 ... 45.
 
         Returns:
-            tuple[float, float, float, float]: RGBA colour.
+            tuple[float, float, float, float]: RGBA color.
         """
         if g <= 1e-3:
             return (0.29, 0.70, 0.56, 1.0)                               # upright: green
@@ -158,7 +159,6 @@ def run(args) -> None:
     Returns:
         None. Writes the images, gallery.csv and index.html to output_dir.
     """
-    from squarepak.optimizers.insert import parse_bands
     ns = [n for n in parse_bands(args.n) if 1 <= n <= 1000]
     t0 = time.time()
     arrays = _arrays(args.input, args.portfolio, set(ns))

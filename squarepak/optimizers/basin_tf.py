@@ -15,7 +15,14 @@ import time
 import numpy as np
 import tensorflow as tf
 
-from squarepak.optimizers.basin_core import batched_energy, padded_pairs, NumpyOps
+from squarepak.optimizers.basin_core import (
+    NumpyOps,
+    batched_energy,
+    padded_pairs,
+    soft_energy,
+)
+from squarepak.optimizers.squeeze import _fit_into, energy_grad, solve_at, to_arrays
+from squarepak.packing.grid import grid
 
 
 def setup_gpu() -> list:
@@ -29,7 +36,7 @@ def setup_gpu() -> list:
         try:
             tf.config.experimental.set_memory_growth(g, True)
         except Exception:
-            pass                            # already initialised; harmless
+            pass                            # already initialized; harmless
     return gpus
 
 
@@ -92,23 +99,71 @@ class TFOps:
         """
         return tf.reduce_sum(x, axis=-1)
 
+    @staticmethod
+    def sqrt(x):
+        """Square root element-wise.
+
+        Args:
+            x (tf.Tensor): any shape, non-negative.
+
+        Returns:
+            tf.Tensor: same shape.
+        """
+        return tf.sqrt(x)
+
+    @staticmethod
+    def where(cond, a, b):
+        """Element-wise choice: a where cond is true, else b.
+
+        Args:
+            cond (tf.Tensor): boolean tensor.
+            a (tf.Tensor): values where cond is true.
+            b (tf.Tensor): values where cond is false.
+
+        Returns:
+            tf.Tensor: the chosen values.
+        """
+        return tf.where(cond, a, b)
+
 
 _STEP_CACHE: dict = {}
 
 
-def _step_fn(h0: float, dtype):
-    """One compiled Adam step for the batched energy, traced once per (h0, dtype) and cached.
+def _energy(Z, pi, pj, mask, L, h0: float, round_r: float):
+    """The energy the relaxer minimizes: squares (round_r = 0) or rounded squares (V2.27).
+
+    Args:
+        Z (tf.Tensor): (B, n, 3) positions and angles.
+        pi (tf.Tensor): (B, P) pair first indices.
+        pj (tf.Tensor): (B, P) pair second indices.
+        mask (tf.Tensor): (B, P) 1/0 pair mask.
+        L (tf.Tensor): (B,) box sides.
+        h0 (float): half width of the shapes (0.5 for unit squares).
+        round_r (float): corner radius; 0 for plain squares.
+
+    Returns:
+        tf.Tensor: (B,) energy per copy.
+    """
+    if round_r > 0:
+        return soft_energy(TFOps, Z, pi, pj, mask, L, h0 - round_r, round_r)
+    return batched_energy(TFOps, Z, pi, pj, mask, L, h0)
+
+
+def _step_fn(h0: float, dtype, round_r: float = 0.0):
+    """One compiled Adam step for the batched energy, traced once per (h0, dtype, round_r) and cached.
 
     Args:
         h0 (float): half side of the squares.
         dtype (tf.DType): tf.float32 or tf.float64.
+        round_r (float): corner radius of the shapes (V2.27, search-soft); 0 for plain
+            squares. Defaults to 0.0.
 
     Returns:
         Callable: step(Z, m, v, pi, pj, mask, L, lr, t) -> (Z, m, v, E), where m and v are
             Adam's moment estimates, t the 1-based step number and E the per-copy energy
             before the step.
     """
-    key = (round(h0, 15), dtype)
+    key = (round(h0, 15), dtype, round(round_r, 15))
     if key in _STEP_CACHE:
         return _STEP_CACHE[key]
     spec = [tf.TensorSpec([None, None, 3], dtype),      # Z
@@ -142,7 +197,7 @@ def _step_fn(h0: float, dtype):
         """
         with tf.GradientTape() as tape:
             tape.watch(Z)
-            E = batched_energy(TFOps, Z, pi, pj, mask, L, h0)
+            E = _energy(Z, pi, pj, mask, L, h0, round_r)
             loss = tf.reduce_sum(E)
         g = tape.gradient(loss, Z)
         m = b1 * m + (1.0 - b1) * g
@@ -156,7 +211,7 @@ def _step_fn(h0: float, dtype):
     return step
 
 
-def energy_tf(Zs: np.ndarray, L: float, h0: float, dtype=tf.float64):
+def energy_tf(Zs: np.ndarray, L: float, h0: float, dtype=tf.float64, round_r: float = 0.0):
     """Batched energy and its gradient with TensorFlow (used by the self-test).
 
     Args:
@@ -164,6 +219,7 @@ def energy_tf(Zs: np.ndarray, L: float, h0: float, dtype=tf.float64):
         L (float): box side.
         h0 (float): half side of the squares.
         dtype (tf.DType): precision. Defaults to tf.float64.
+        round_r (float): corner radius (V2.27); 0 for plain squares. Defaults to 0.0.
 
     Returns:
         tuple: (energies (B,), gradient (B, n, 3), (pi, pj, mask) pairs used).
@@ -172,8 +228,8 @@ def energy_tf(Zs: np.ndarray, L: float, h0: float, dtype=tf.float64):
     Z = tf.constant(Zs, dtype)
     with tf.GradientTape() as tape:
         tape.watch(Z)
-        E = batched_energy(TFOps, Z, tf.constant(pi), tf.constant(pj), tf.constant(mask, dtype),
-                           tf.constant(np.full(len(Zs), L), dtype), h0)
+        E = _energy(Z, tf.constant(pi), tf.constant(pj), tf.constant(mask, dtype),
+                    tf.constant(np.full(len(Zs), L), dtype), h0, round_r)
         loss = tf.reduce_sum(E)
     g = tape.gradient(loss, Z)
     return E.numpy(), g.numpy(), (pi, pj, mask)
@@ -220,7 +276,7 @@ class Relaxer:
 
     def relax(self, Zs: np.ndarray, L: float, h0: float, steps: int = 1500,
               lr0: float = 0.02, lr_min: float = 2e-5, refresh: int = 250,
-              callback=None, every: int = 100):
+              callback=None, every: int = 100, round_r: float = 0.0):
         """Run Adam on B packings with a cosine learning-rate schedule; candidate pairs are refreshed regularly.
 
         Args:
@@ -235,12 +291,14 @@ class Relaxer:
                 and per-copy energies, called every `every` steps (search-insert --watch).
                 Defaults to None.
             every (int): steps between callbacks. Defaults to 100.
+            round_r (float): corner radius of the shapes (V2.27, search-soft): with h0 = 0.5
+                they stay 1 wide, a disk at 0.5 and the unit square at 0. Defaults to 0.0.
 
         Returns:
             tuple[numpy.ndarray, numpy.ndarray]: (final packings (B, n, 3) in float64, final
                 energy per copy (B,)).
         """
-        step = _step_fn(h0, self.dtype)
+        step = _step_fn(h0, self.dtype, round_r)
         B = len(Zs)
         Z = tf.constant(Zs, self.dtype)
         m = tf.zeros_like(Z)
@@ -260,7 +318,7 @@ class Relaxer:
                 callback(k, Z.numpy().astype(np.float64), E.numpy().astype(np.float64))
         # Final energies on the final positions (E above is from before the last move).
         pi, pj, mask, _ = padded_pairs(Z.numpy().astype(float), size=width)
-        Ef = batched_energy(TFOps, Z, tf.constant(pi), tf.constant(pj), tf.constant(mask, self.dtype), Lt, h0)
+        Ef = _energy(Z, tf.constant(pi), tf.constant(pj), tf.constant(mask, self.dtype), Lt, h0, round_r)
         return Z.numpy().astype(np.float64), Ef.numpy().astype(np.float64)
 
 
@@ -275,8 +333,6 @@ def self_test(precision: int = 32) -> bool:
     Returns:
         bool: True if every check passed.
     """
-    from squarepak.optimizers.squeeze import energy_grad, solve_at, to_arrays, _fit_into
-    from squarepak.packing.grid import grid
     ok = True
     print(f'TensorFlow {tf.__version__}')
     gpus = setup_gpu()
@@ -332,5 +388,29 @@ def self_test(precision: int = 32) -> bool:
         print(f'3. throughput n=335, batch 256, {bits}-bit: {200 / dt:.0f} Adam steps/s '
               f'({200 * B / dt:.0f} copy-steps/s)')
     print(f'   64-bit is {rate[32] / rate[64]:.1f}x slower than 32-bit on this GPU')
+
+    # 4. V2.27 search-soft: rounded-square energy and gradient, float64, against the NumPy code
+    #    (energy) and central differences of it (gradient), for disks, rounded squares and squares.
+    B, n, L = 3, 12, 3.4
+    Zs = np.stack([np.column_stack([rng.uniform(.4, 3, n), rng.uniform(.4, 3, n), rng.uniform(-1, 1, n)])
+                   for _ in range(B)])
+    worst_e = worst_g = 0.0
+    for r in (0.5, 0.325, 0.125, 0.0):
+        E, G, (pi, pj, mask) = energy_tf(Zs, L, 0.5, round_r=r)
+        E_np = soft_energy(NumpyOps, Zs, pi, pj, mask, np.full(B, L), 0.5 - r, r)
+        worst_e = max(worst_e, float(np.max(np.abs(E - E_np) / np.maximum(np.abs(E_np), 1e-12))))
+        for _ in range(12):
+            b, i, c = int(rng.integers(B)), int(rng.integers(n)), int(rng.integers(3))
+            h = 1e-6
+            Zp, Zm = Zs.copy(), Zs.copy()
+            Zp[b, i, c] += h
+            Zm[b, i, c] -= h
+            fd = (soft_energy(NumpyOps, Zp, pi, pj, mask, np.full(B, L), 0.5 - r, r)[b]
+                  - soft_energy(NumpyOps, Zm, pi, pj, mask, np.full(B, L), 0.5 - r, r)[b]) / (2 * h)
+            worst_g = max(worst_g, abs(float(G[b, i, c]) - fd) / max(1.0, abs(fd)))
+    s_ok = worst_e < 1e-9 and worst_g < 1e-4
+    print(f'4. search-soft rounded-square energy vs NumPy: max rel error {worst_e:.2e}; gradient vs '
+          f'finite differences: max error {worst_g:.2e}  {"PASS" if s_ok else "FAIL"}')
+    ok &= s_ok
     print('SELF-TEST ' + ('PASSED' if ok else 'FAILED'))
     return ok
