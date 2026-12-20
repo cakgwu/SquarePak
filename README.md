@@ -1,4 +1,4 @@
-# SquarePak V2.28.1
+# SquarePak V2.28.2
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
@@ -267,6 +267,7 @@ Command notes:
 | V2.27.0 | `search-soft`: soft-to-rigid continuation, after Santiago Zazo's Kaggle post (credited under External data): disks hardened into squares in stages on the GPU, then the exact LP. New rounded-square energy (`basin_core.soft_energy`, NumPy and TensorFlow); the GPU relaxer takes a corner radius (`round_r`); `search-basin --self-test` checks it (item 4) | — |
 | V2.28.0 | Public-file workflow, as in ElfCalculator: `pub-fetch` (download public notebook outputs with the Kaggle CLI into `pub\`; `--sort` merges the top notebooks of several orderings, by default both score directions and the newest runs), `gap`, `recombine` (best valid packing per puzzle across files, polished for `--seconds`, sources listed for credit), `validate` (export, certify --fix, gate in one; `--set-best` remembers your best score) and `pub-update` (all four). The CLI parser is built by `cli.build_parser()`, so commands can run other commands with their usual options | — |
 | V2.28.1 | README: current score 22.0787033465 (2026-12-20) | 22.0787033465 |
+| V2.28.2 | Fixed: on Windows `pub-fetch` failed on every list ("'charmap' codec can't encode character"): the Kaggle CLI could not print notebook titles with emoji into a pipe. SquarePak now runs the Kaggle CLI in UTF-8 mode (PYTHONUTF8=1, PYTHONIOENCODING=utf-8) and reads its output as UTF-8 | — |
 
 Notes:
 
