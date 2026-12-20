@@ -21,6 +21,7 @@ import math
 import time
 from pathlib import Path
 
+from squarepak import pub
 from squarepak.analysis import write_report
 from squarepak.certify import run as run_certify
 from squarepak.compute import device_info
@@ -71,20 +72,15 @@ from squarepak.visualization.plot import save_plot
 
 DEFAULT_PORTFOLIO = "outputs/portfolio"
 
-def main():
-    """Parse the command line and run the chosen command.
+def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser: one sub-command per tool, with its options and help texts.
 
-    The parser defines one sub-command per tool; each block of add_argument calls below
-    lists that command's options (see their help texts). After parsing, the matching
-    branch runs the command: most hand the parsed options to a module's run(args).
+    V2.28: separate from main() so that commands such as recombine and validate can run other
+    commands (polish-angles, export, certify, gate) with exactly the options and defaults that
+    typing them would give.
 
     Returns:
-        None. Commands print their results; some exit through SystemExit (for example gate
-            exits with 0 for GREEN and 1 for RED).
-
-    Raises:
-        SystemExit: for invalid options (argparse), or from commands that exit with a code.
-        ValueError: from commands given an invalid puzzle range or invalid data.
+        argparse.ArgumentParser: the parser.
     """
     parser = argparse.ArgumentParser(prog="squarepak")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -476,6 +472,48 @@ def main():
     sf.add_argument("--apply",action="store_true",help="save improvements to the portfolio (without it the run is a dry run that saves nothing)")
     sf.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     sf.add_argument("--output",default="outputs/search_soft.csv",help="file to write the results to (default: %(default)s)")
+    pf = sub.add_parser("pub-fetch", help="V2.28 download the latest outputs of the competition's public notebooks (Kaggle CLI) into pub\\<owner>__<notebook>\\")
+    pf.add_argument("--top",type=int,default=20,help="notebooks taken from each --sort ordering (0: only those in --follow) (default: %(default)s)")
+    pf.add_argument("--sort",default="scoreAscending,scoreDescending,dateRun",help="comma-separated Kaggle orderings, from scoreAscending, scoreDescending, dateRun, voteCount, hotness, dateCreated, commentCount; the --top of each are taken together, each notebook once (both score directions by default, since Kaggle does not say which one puts the best first here) (default: %(default)s)")
+    pf.add_argument("--follow",default="pub/follow.txt",help="file of notebooks always downloaded, one owner/slug per line (# starts a comment) (default: %(default)s)")
+    pf.add_argument("--exclude",default="geiserx",help="comma-separated Kaggle owners never downloaded (default: %(default)s)")
+    pf.add_argument("--dest",default="pub",help="folder to download into (default: %(default)s)")
+    pf.add_argument("--kaggle",default="kaggle",help='Kaggle CLI command, e.g. "python -m kaggle" (default: %(default)s)')
+    gp = sub.add_parser("gap", help="V2.28 your score, what the public files in pub\\ would add, the leader's score, and the puzzles where public files beat you most")
+    gp.add_argument("patterns",nargs="*",default=["pub/**/*.csv"],help='CSV files, folders or glob patterns (** searches subfolders) (default: "pub/**/*.csv")')
+    gp.add_argument("--leader",type=float,default=None,help="the leader's score; without it it is read from the Kaggle leaderboard")
+    gp.add_argument("--no-leaderboard",action="store_true",help="do not read the leaderboard")
+    gp.add_argument("--top",type=int,default=20,help="puzzles to print (default: %(default)s)")
+    gp.add_argument("--exclude",default="",help="comma-separated words: files whose path contains one are skipped")
+    gp.add_argument("--gap",type=float,default=1e-9,help="relative dilation applied before the exact check, as in import-csv (default: %(default)s)")
+    gp.add_argument("--kaggle",default="kaggle",help='Kaggle CLI command (default: %(default)s)')
+    gp.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
+    gp.add_argument("--output",default="outputs/reports/gap.csv",help="per-puzzle CSV of the public packings that beat yours (default: %(default)s)")
+    rc = sub.add_parser("recombine", help="V2.28 keep the best exactly valid packing per puzzle across public files and your portfolio, then polish the improved ones; dry run unless --apply")
+    rc.add_argument("patterns",nargs="*",default=["pub/**/*.csv"],help='CSV files, folders or glob patterns (** searches subfolders) (default: "pub/**/*.csv")')
+    rc.add_argument("--seconds",type=float,default=60.,help="polish-angles seconds per improved puzzle after saving (0 = no polish; only with --apply) (default: %(default)s)")
+    rc.add_argument("--workers",type=int,default=15,help="CPU worker processes for the polish (default: %(default)s)")
+    rc.add_argument("--exclude",default="",help="comma-separated words: files whose path contains one are skipped")
+    rc.add_argument("--gap",type=float,default=1e-9,help="relative dilation applied before the exact check, as in import-csv (default: %(default)s)")
+    rc.add_argument("--apply",action="store_true",help="save the improvements and polish them (without it the run is a dry run that saves nothing)")
+    rc.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
+    rc.add_argument("--output",default="outputs/reports/recombine.csv",help="report: one row per improved puzzle with its source (default: %(default)s)")
+    va = sub.add_parser("validate", help="V2.28 export --all, certify --fix and gate in one step; says which file to upload")
+    va.add_argument("--best",type=float,default=None,help="your best Kaggle score: RED unless the file beats it (default: the score saved with --set-best)")
+    va.add_argument("--set-best",type=float,default=None,help="only save this as your best Kaggle score (in outputs/best_score.txt) and exit")
+    va.add_argument("--metric",default="metric/kaggle_metric.py",help="Kaggle's official metric file (default: %(default)s)")
+    va.add_argument("--workers",type=int,default=15,help="worker processes for certify and gate (default: %(default)s)")
+    va.add_argument("--submission",default="outputs/submissions/submission.csv",help="exported CSV (default: %(default)s)")
+    va.add_argument("--certified",default="outputs/submissions/submission_certified.csv",help="certified CSV, the one to upload (default: %(default)s)")
+    va.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
+    pu = sub.add_parser("pub-update", help="V2.28 all in one: pub-fetch, gap, recombine --apply (with polish) and validate")
+    pu.add_argument("--top",type=int,default=20,help="public notebooks to download (default: %(default)s)")
+    pu.add_argument("--seconds",type=float,default=60.,help="polish seconds per improved puzzle (default: %(default)s)")
+    pu.add_argument("--workers",type=int,default=15,help="CPU worker processes (default: %(default)s)")
+    pu.add_argument("--exclude",default="geiserx",help="comma-separated Kaggle owners never downloaded (default: %(default)s)")
+    pu.add_argument("--kaggle",default="kaggle",help='Kaggle CLI command (default: %(default)s)')
+    pu.add_argument("--skip-fetch",action="store_true",help="use what is already in pub\\ without downloading")
+    pu.add_argument("--no-leaderboard",action="store_true",help="do not read the leaderboard")
     inh = sub.add_parser("search-inherit", help="V2.22 build n from a packing of n+k with k squares removed and nearby tilted squares straightened (Ellsworth's recipe), then relax and finish exactly; dry run unless --apply")
     inh.add_argument("--n",required=True,help="puzzles, e.g. 491 or 405,407,491 or 400-500")
     inh.add_argument("--from",dest="from_k",default="1,2",help="parents n+k for these k (e.g. 1 or 1,2,3)")
@@ -611,7 +649,29 @@ def main():
     pol.add_argument("--apply",action="store_true",help="save improvements to the portfolio (without it the run is a dry run that saves nothing)")
     pol.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     pol.add_argument("--output",default="outputs/reports/polish_angles.csv",help="file to write the results to (default: %(default)s)")
-    args = parser.parse_args()
+    return parser
+
+
+def main(argv: list[str] | None = None):
+    """Parse the command line and run the chosen command.
+
+    build_parser defines one sub-command per tool, each with its options (see their help
+    texts). After parsing, the matching
+    branch runs the command: most hand the parsed options to a module's run(args).
+
+    Args:
+        argv (list[str] | None): the arguments; None reads them from the command line.
+            Defaults to None.
+
+    Returns:
+        None. Commands print their results; some exit through SystemExit (for example gate
+            exits with 0 for GREEN and 1 for RED).
+
+    Raises:
+        SystemExit: for invalid options (argparse), or from commands that exit with a code.
+        ValueError: from commands given an invalid puzzle range or invalid data.
+    """
+    args = build_parser().parse_args(argv)
     if args.cmd == "polish-angles":
         run_polish(args)
         return
@@ -632,6 +692,21 @@ def main():
         return
     if args.cmd == "search-soft":
         run_soft(args)
+        return
+    if args.cmd == "pub-fetch":
+        pub.fetch(args)
+        return
+    if args.cmd == "gap":
+        pub.gap(args)
+        return
+    if args.cmd == "recombine":
+        pub.recombine(args, build_parser)
+        return
+    if args.cmd == "validate":
+        pub.validate(args, build_parser)
+        return
+    if args.cmd == "pub-update":
+        pub.update(args, build_parser)
         return
     if args.cmd == "search-inherit":
         run_inherit(args)

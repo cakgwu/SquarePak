@@ -1,4 +1,4 @@
-# SquarePak V2.27.0
+# SquarePak V2.28.0
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
@@ -10,6 +10,11 @@ Packings come from SquarePak's own search and construction code plus public rese
 
 | Command | Version | What it does |
 |---|---|---|
+| `pub-update` | V2.28 | All in one: `pub-fetch`, `gap`, `recombine --apply` (with polish) and `validate`. |
+| `pub-fetch` | V2.28 | Downloads the latest outputs of the competition's public notebooks (the top `--top` 20 of each `--sort` ordering, by default both score directions and the newest runs, merged, plus those in `pub\follow.txt`) into `pub\<owner>__<notebook>\` with the Kaggle CLI; skips `--exclude` owners (default `geiserx`); records them in `pub\sources.csv`. |
+| `gap` | V2.28 | Your score, what the files in `pub\` would add, the leader's score (Kaggle leaderboard) and the puzzles where public files beat you most, with their sources. |
+| `recombine` | V2.28 | Keeps the best exactly valid packing per puzzle across `"pub/**/*.csv"` and your portfolio, polishes each improved puzzle for `--seconds`, and lists the sources to credit. Dry run unless `--apply`. |
+| `validate` | V2.28 | `export --all`, `certify --fix` and `gate` in one step, against `--best` or the score saved with `--set-best`; says which file to upload. |
 | `search-soft` | V2.27 | Soft-to-rigid continuation (Santiago Zazo's idea): packs round shapes (disks) in a box just under your side, hardens them into squares in stages (`--stages 0,0.35,0.75,1`) on the GPU, then gives the best results to the exact LP. Finds new arrangements rather than polishing yours. Dry run unless `--apply`. |
 | `search-refill` | V2.26 | Changes only the tilted core (turn a band to a rational slope or by 0.1-2 degrees, insert, grow, taper, shift), then refills the upright squares exactly: wall grids plus staircase positions flush against the core, largest non-overlapping set by simplicial reduction and a MILP. The starts are relaxed (loosen-then-squeeze) and finished with the exact LP. Dry run unless `--apply`. |
 | `search-ga` | V2.25 | Island genetic algorithm per puzzle: islands at their own box sides, one weighted move per child (row slide, band re-angle, jiggles, twist, arm extend, block rotate, ...), diagonal-mirror islands, overlap targeting, crossover, GPU relax of every child, exact LP on each island's best. Dry run unless `--apply`. |
@@ -31,6 +36,30 @@ Packings come from SquarePak's own search and construction code plus public rese
 | `search-squeeze` | V2.9 | Fast squeeze optimizer with neighbor transfer and monotone fill. |
 
 All import and search commands are dry runs unless you add `--apply`. With `--apply`, only strict improvements that pass the exact overlap check are saved, and each one is saved as soon as it is found. Imports add a 1e-9 relative spacing (`--gap`) so exact contacts become gaps Kaggle can certify.
+
+## Public files: the automatic update (V2.28)
+
+The same routine as ElfCalculator: fetch the public notebooks, see the gap, recombine, validate.
+
+```bat
+rem once, after Kaggle scores your best submission
+python -m squarepak validate --set-best 22.0787033466
+
+rem every few days
+python -m squarepak pub-fetch
+python -m squarepak gap
+python -m squarepak recombine "pub/**/*.csv" --seconds 60 --apply
+python -m squarepak validate
+
+rem or all four in one
+python -m squarepak pub-update
+```
+
+* `pub-fetch` needs the Kaggle CLI (`pipx install kaggle`, then `pipx inject kaggle six`) and your token in `C:\Users\<you>\.kaggle\kaggle.json`. Each run overwrites the previous download of a notebook, so you always get its latest output. Notebooks listed in `pub\follow.txt` are downloaded every time; owners in `--exclude` (default `geiserx`) never are.
+* `gap` and `recombine` dilate every public puzzle by `--gap` (1e-9), check it exactly for overlaps and compare it with your portfolio: only strictly better, valid packings count. Only a puzzle that would beat yours is checked, so reading many files is quick.
+* `recombine` without `--apply` only reports. With `--apply` it saves the improvements, runs `polish-angles` on them for `--seconds` each (0 = no polish), writes `outputs\reports\recombine.csv` (one row per puzzle with its source notebook) and prints the sources to credit below under External data.
+* `validate` exports every puzzle, certifies with `--fix`, and gates against your saved best. GREEN means upload `outputs\submissions\submission_certified.csv`; after Kaggle scores it, save the new best with `--set-best`. RED means do not upload; see `outputs\gate-out\gate-report.txt`.
+* Public files are other competitors' packings: check the competition rules and each notebook's license before submitting them, and credit them here.
 
 ## Typical workflow
 
@@ -236,6 +265,7 @@ Command notes:
 | V2.26.6 | README: credits 20789657_Yuan's `best_bank_22.0787.csv` (imported with `import-csv` on 2026-12-12) under External data | — |
 | V2.26.7 | README: current score 22.0787033466 (2026-12-12) | 22.0787033466 |
 | V2.27.0 | `search-soft`: soft-to-rigid continuation, after Santiago Zazo's Kaggle post (credited under External data): disks hardened into squares in stages on the GPU, then the exact LP. New rounded-square energy (`basin_core.soft_energy`, NumPy and TensorFlow); the GPU relaxer takes a corner radius (`round_r`); `search-basin --self-test` checks it (item 4) | — |
+| V2.28.0 | Public-file workflow, as in ElfCalculator: `pub-fetch` (download public notebook outputs with the Kaggle CLI into `pub\`; `--sort` merges the top notebooks of several orderings, by default both score directions and the newest runs), `gap`, `recombine` (best valid packing per puzzle across files, polished for `--seconds`, sources listed for credit), `validate` (export, certify --fix, gate in one; `--set-best` remembers your best score) and `pub-update` (all four). The CLI parser is built by `cli.build_parser()`, so commands can run other commands with their usual options | — |
 
 Notes:
 

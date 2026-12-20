@@ -7,4 +7,4 @@ Attributes:
     __version__ (str): the release version; the same as in pyproject.toml and on the
         first line of README.md (tests/test_version.py checks all three agree).
 """
-__version__ = "2.27.0"
+__version__ = "2.28.0"
