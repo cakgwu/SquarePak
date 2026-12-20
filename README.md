@@ -1,8 +1,8 @@
-# SquarePak V2.28.0
+# SquarePak V2.28.1
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
-**Current score: 22.0787033466 on Kaggle** (best submission as of 2026-12-12, after importing 20789657_Yuan's best_bank_22.0787.csv: 159 puzzles improved, 0.0135129788 in total; previously 22.0922163254 on 2026-11-25; 22.0922163296 after importing jazivxt's boxed-in-sub file on 2026-11-24, 384 puzzles improved, 0.1563 in total).
+**Current score: 22.0787033465 on Kaggle** (best submission as of 2026-12-20, 1e-10 better than 22.0787033466 on 2026-12-12; after importing 20789657_Yuan's best_bank_22.0787.csv: 159 puzzles improved, 0.0135129788 in total; previously 22.0922163254 on 2026-11-25; 22.0922163296 after importing jazivxt's boxed-in-sub file on 2026-11-24, 384 puzzles improved, 0.1563 in total).
 
 Packings come from SquarePak's own search and construction code plus public research catalogs: David Ellsworth's Squares-in-Squares catalog (V2.10), Francisco Couzo's square-packing records and certificate catalog (V2.12–V2.13), and the jlevy/squares witness archive (V2.14). The Couzo catalog includes packings that originated in or refine public Kaggle notebooks (311 of its reference entries for n ≤ 1000 credit Kaggle authors); per-packing credits are in its `certificates/best/manifest.json` and `reference_seeds.json`. No competitor submission files are imported directly.
 
@@ -266,6 +266,7 @@ Command notes:
 | V2.26.7 | README: current score 22.0787033466 (2026-12-12) | 22.0787033466 |
 | V2.27.0 | `search-soft`: soft-to-rigid continuation, after Santiago Zazo's Kaggle post (credited under External data): disks hardened into squares in stages on the GPU, then the exact LP. New rounded-square energy (`basin_core.soft_energy`, NumPy and TensorFlow); the GPU relaxer takes a corner radius (`round_r`); `search-basin --self-test` checks it (item 4) | — |
 | V2.28.0 | Public-file workflow, as in ElfCalculator: `pub-fetch` (download public notebook outputs with the Kaggle CLI into `pub\`; `--sort` merges the top notebooks of several orderings, by default both score directions and the newest runs), `gap`, `recombine` (best valid packing per puzzle across files, polished for `--seconds`, sources listed for credit), `validate` (export, certify --fix, gate in one; `--set-best` remembers your best score) and `pub-update` (all four). The CLI parser is built by `cli.build_parser()`, so commands can run other commands with their usual options | — |
+| V2.28.1 | README: current score 22.0787033465 (2026-12-20) | 22.0787033465 |
 
 Notes:
 
