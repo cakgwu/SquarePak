@@ -1,0 +1,3 @@
+# Notebooks pub-fetch always downloads, one Kaggle owner/slug per line (# starts a comment).
+# pub-fetch also downloads the --top public notebooks by score; add here any you want every time.
+jazivxt/boxed-in-sub
