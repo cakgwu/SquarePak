@@ -36,6 +36,7 @@ from squarepak.importers.txt_import import (
     run_npz,
     run_yaml,
 )
+from squarepak.interrupt import stop_on_ctrl_c
 from squarepak.optimizers.anneal import anneal
 from squarepak.optimizers.band_run import run as run_band
 from squarepak.optimizers.basin import run as run_basin
@@ -673,8 +674,11 @@ def main(argv: list[str] | None = None):
         ValueError: from commands given an invalid puzzle range or invalid data.
     """
     args = build_parser().parse_args(argv)
-    with Spinner(args.cmd or 'squarepak'):
-        _dispatch(args)
+    try:
+        with Spinner(args.cmd or 'squarepak'):     # its exit wipes the spinner line before the message below
+            _dispatch(args)
+    except KeyboardInterrupt:
+        stop_on_ctrl_c()
 
 
 def _dispatch(args) -> None:

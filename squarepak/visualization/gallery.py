@@ -13,7 +13,6 @@ import csv
 import html
 import math
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import matplotlib
@@ -25,6 +24,7 @@ from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
 from squarepak.importers.csv_import import read_rows
+from squarepak.interrupt import make_pool
 from squarepak.optimizers.insert import karakus_bound, line_block, parse_bands
 from squarepak.optimizers.squeeze import to_arrays
 from squarepak.packing.grid import grid
@@ -171,7 +171,7 @@ def run(args) -> None:
           + (f'; {len(missing)} missing: {missing[:10]}' if missing else ''), flush=True)
     rows = []
     if args.workers > 1 and len(jobs) > 1:
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        with make_pool(args.workers) as pool:
             for k, f in enumerate(pool.map(render, jobs, chunksize=8), 1):
                 rows.append(f)
                 if k % 100 == 0:

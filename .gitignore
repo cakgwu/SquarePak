@@ -5,3 +5,5 @@ __pycache__/
 *.pyc
 *.egg-info/
 outputs/
+pub/
+devruns/

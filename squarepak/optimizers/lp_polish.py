@@ -258,6 +258,8 @@ def polish_worker(args):
     """
     global MARGIN
     n, a, seconds, seed = args[:4]
+    if os.environ.get('SQUAREPAK_TEST_WORKER_SLEEP'):   # test hook: a long-running job (tests of Ctrl+C)
+        time.sleep(float(os.environ['SQUAREPAK_TEST_WORKER_SLEEP']))
     if len(args) > 4 and args[4] is not None:
         MARGIN = float(args[4])
     opts = dict(args[5]) if len(args) > 5 and args[5] else {}

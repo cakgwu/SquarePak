@@ -11,7 +11,6 @@ import time
 from collections import deque
 from concurrent.futures import (
     FIRST_COMPLETED,
-    ProcessPoolExecutor,
     TimeoutError as FuturesTimeout,
     wait,
 )
@@ -19,6 +18,7 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 from squarepak.geometry.core import enclosing_side
+from squarepak.interrupt import TICK, make_pool, wait_result
 from squarepak.optimizers.basin import load_reference, top_gaps
 from squarepak.optimizers.lp_polish import polish_worker
 from squarepak.optimizers.seeds import rank_seeds
@@ -81,9 +81,9 @@ def _single(job, limit):
     Returns:
         tuple[object, str]: (the polish_worker result or None, "ok", "crashed" or "hung").
     """
-    pool = ProcessPoolExecutor(max_workers=1)
+    pool = make_pool(1)
     try:
-        return pool.submit(polish_worker, job).result(timeout=limit), 'ok'
+        return wait_result(pool.submit(polish_worker, job), limit), 'ok'
     except BrokenProcessPool:
         return None, 'crashed'
     except FuturesTimeout:
@@ -189,7 +189,7 @@ def run(args) -> None:
             # puzzles were running: a dead worker's puzzles are retried one at a time, a hung
             # puzzle is stopped and skipped, and the rest carry on.
             suspects = []
-            pool = ProcessPoolExecutor(max_workers=max(1, args.workers))
+            pool = make_pool(max(1, args.workers))
             running, started = {}, {}
             try:
                 while pending or running:
@@ -198,7 +198,7 @@ def run(args) -> None:
                         f = pool.submit(polish_worker, job(n))
                         running[f], started[f] = n, time.time()
                     spin_status(f'polish-angles: {totals["done"]}/{len(targets)} puzzles done, {len(running)} running')
-                    finished, _ = wait(running, timeout=10, return_when=FIRST_COMPLETED)
+                    finished, _ = wait(running, timeout=TICK, return_when=FIRST_COMPLETED)   # short, so Ctrl+C is seen
                     for f in finished:
                         n = running[f]
                         try:

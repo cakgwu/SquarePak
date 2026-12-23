@@ -19,10 +19,10 @@ import csv
 import math
 import time
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from squarepak.certify import _load_metric, check
+from squarepak.interrupt import make_pool
 from squarepak.spinner import status as spin_status
 
 
@@ -103,7 +103,7 @@ def run(args) -> None:
           f'{args.metric} (strings and float64) on {args.workers} worker(s)', flush=True)
     jobs = [(args.metric, n, puzzles[n]) for n in sorted(puzzles) if 1 <= n <= n_max]
     total = 0.0
-    with ProcessPoolExecutor(max_workers=max(1, args.workers)) as ex:
+    with make_pool(max(1, args.workers)) as ex:
         spin_status(f'gate: checking {len(jobs)} puzzles')
         for k, (n, sc, reason) in enumerate(ex.map(_job, jobs, chunksize=4), 1):
             spin_status(f'gate: {k}/{len(jobs)} puzzles checked')

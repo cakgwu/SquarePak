@@ -4,10 +4,11 @@ from __future__ import annotations
 import csv
 import math
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from pathlib import Path
 
 from squarepak.geometry.core import enclosing_side
+from squarepak.interrupt import make_pool
 from squarepak.optimizers.squeeze import improve, improve_worker, monotone_fill
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
@@ -87,7 +88,7 @@ def run(args) -> None:
                     tuple[int, object]: (n, the improve()/improve_worker() result for that n).
                 """
                 if workers > 1:
-                    with ProcessPoolExecutor(max_workers=workers) as ex:
+                    with make_pool(workers) as ex:
                         futures = {ex.submit(improve_worker, (
                             n, {k: port[k] for k in (n - 1, n, n + 1) if k in port},
                             args.time_per_n, args.seeds, args.seed + 7919 * pass_no + n)): n

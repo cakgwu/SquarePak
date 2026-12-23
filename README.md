@@ -1,4 +1,4 @@
-# SquarePak V2.28.3
+# SquarePak V2.28.4
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
@@ -269,6 +269,7 @@ Command notes:
 | V2.28.1 | README: current score 22.0787033465 (2026-12-20) | 22.0787033465 |
 | V2.28.2 | Fixed: on Windows `pub-fetch` failed on every list ("'charmap' codec can't encode character"): the Kaggle CLI could not print notebook titles with emoji into a pipe. SquarePak now runs the Kaggle CLI in UTF-8 mode (PYTHONUTF8=1, PYTHONIOENCODING=utf-8) and reads its output as UTF-8 | — |
 | V2.28.3 | Braille spinner (`squarepak/spinner.py`): every command shows a spinner while it waits on long steps, with what it is waiting on and the elapsed time, e.g. `⠹ polish-angles: 412/969 puzzles done, 14 running  12:34` or `⠼ search-soft n=491 (puzzle 1/5) · GPU relax: step 600/1500, 64 copies  3:07`. It covers polish-angles, every search-* command (per puzzle, CPU jobs and GPU relax steps), certify, gate, validate and the Kaggle downloads of pub-fetch. Log lines stay whole (the spinner line is wiped before each one). Off when output goes to a file or pipe, or with `set SQUAREPAK_NO_SPINNER=1`; `| / - \` on a console that cannot show braille | — |
+| V2.28.4 | Ctrl+C works on Windows in every command. Windows sends Ctrl+C to every process in the console, so worker processes died of it and polish-angles took that for a crash, restarted them and carried on; a main process waiting on a worker could not be interrupted until the wait ended. Now every worker pool comes from `squarepak/interrupt.py`: workers ignore Ctrl+C, the main process waits in 1-second steps, and Ctrl+C wipes the spinner line, kills the workers and ends the run within about a second ("Stopped by Ctrl+C", exit code 130). Puzzles already saved are kept; report files hold every puzzle finished before the stop | — |
 
 Notes:
 

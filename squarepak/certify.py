@@ -27,9 +27,10 @@ import importlib.util
 import math
 import time
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from pathlib import Path
 
+from squarepak.interrupt import make_pool
 from squarepak.spinner import status as spin_status
 
 _METRIC = None
@@ -170,7 +171,7 @@ def run(args) -> None:
     jobs = [(args.metric, n, rows, args.fix) for n, rows in sorted(puzzles.items())]
     results = {}
     t0 = time.time()
-    with ProcessPoolExecutor(max_workers=max(1, args.workers)) as ex:
+    with make_pool(max(1, args.workers)) as ex:
         futs = [ex.submit(_job, j) for j in jobs]
         spin_status(f'certify: checking {len(jobs)} puzzles')
         for k, fut in enumerate(as_completed(futs), 1):

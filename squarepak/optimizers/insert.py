@@ -30,7 +30,6 @@ import os
 import time
 from concurrent.futures import (
     CancelledError,
-    ProcessPoolExecutor,
     TimeoutError as FuturesTimeout,
 )
 from concurrent.futures.process import BrokenProcessPool
@@ -41,6 +40,7 @@ from scipy.spatial import cKDTree
 
 from squarepak.geometry.core import enclosing_side
 from squarepak.importers import csv_import
+from squarepak.interrupt import make_pool, wait_result
 from squarepak.optimizers.basin_core import perturb, polish_worker
 from squarepak.optimizers.lp_polish import lp_solve, polish
 from squarepak.optimizers.polish_run import _kill
@@ -370,7 +370,7 @@ class Workers:
             k (int): number of worker processes (at least 1).
         """
         self.k = max(1, int(k))
-        self.pool = ProcessPoolExecutor(max_workers=self.k)
+        self.pool = make_pool(self.k)
         self.resets = 0
 
     def submit(self, fn, arg):
@@ -392,7 +392,7 @@ class Workers:
             None.
         """
         _kill(self.pool)
-        self.pool = ProcessPoolExecutor(max_workers=self.k)
+        self.pool = make_pool(self.k)
         self.resets += 1
 
     def close(self):
@@ -448,7 +448,7 @@ def gather(workers: Workers, futs, limit: float | None, log, label: str):
             out.append(None)
             continue
         try:
-            out.append(f.result(timeout=limit))
+            out.append(wait_result(f, limit))
         except FuturesTimeout:
             out.append(None)
             stopped = True

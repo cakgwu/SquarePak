@@ -21,12 +21,12 @@ from __future__ import annotations
 import csv
 import math
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 from squarepak.geometry.core import enclosing_side
+from squarepak.interrupt import make_pool
 from squarepak.optimizers.band import (
     DEFAULT_SHAPES,
     SHAPES,
@@ -286,7 +286,7 @@ def run(args) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     total = 0.0
     with out.open('w', newline='', encoding='utf-8') as fh, \
-            ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            make_pool(max(1, args.workers)) as pool:
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'blueprint', 'margin', 'round', 'seconds'])
         for k_target, n in enumerate(targets, 1):

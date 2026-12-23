@@ -19,12 +19,12 @@ import csv
 import json
 import math
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 from squarepak.geometry.core import enclosing_side
+from squarepak.interrupt import make_pool
 from squarepak.optimizers.basin_core import make_batch, polish_worker
 from squarepak.optimizers.seeds import print_table, rank_seeds
 from squarepak.optimizers.squeeze import from_arrays, squeeze, to_arrays
@@ -238,7 +238,7 @@ def run(args) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     total = 0.0
     with out.open('w', newline='', encoding='utf-8') as fh, \
-            ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            make_pool(max(1, args.workers)) as pool:
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'move', 'delta', 'round', 'seconds'])
         for k_target, n in enumerate(targets, 1):
