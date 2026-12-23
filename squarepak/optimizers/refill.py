@@ -58,6 +58,7 @@ from squarepak.optimizers.insert import (
 from squarepak.optimizers.splice import origin
 from squarepak.optimizers.squeeze import to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.spinner import status as spin_status
 
 Q = math.pi / 2
 TOL = 1e-9
@@ -705,7 +706,8 @@ def run(args) -> None:
             relaxer = CpuRelaxer(pool, args.job_limit, log)
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'how', 'rounds', 'starts', 'refilled', 'seconds'])
-        for n in targets:
+        for k_target, n in enumerate(targets, 1):
+            spin_status(f'search-refill n={n} (puzzle {k_target}/{len(targets)})')
             if n not in port:
                 print(f'n={n}: not in the portfolio; skipped', flush=True)
                 continue

@@ -23,6 +23,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from squarepak.certify import _load_metric, check
+from squarepak.spinner import status as spin_status
 
 
 def _job(args):
@@ -103,7 +104,9 @@ def run(args) -> None:
     jobs = [(args.metric, n, puzzles[n]) for n in sorted(puzzles) if 1 <= n <= n_max]
     total = 0.0
     with ProcessPoolExecutor(max_workers=max(1, args.workers)) as ex:
+        spin_status(f'gate: checking {len(jobs)} puzzles')
         for k, (n, sc, reason) in enumerate(ex.map(_job, jobs, chunksize=4), 1):
+            spin_status(f'gate: {k}/{len(jobs)} puzzles checked')
             total += sc
             if reason != 'ok':
                 problems.append(f'n={n}: {reason}')

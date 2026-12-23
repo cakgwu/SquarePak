@@ -64,6 +64,7 @@ from squarepak.packing.grid import grid
 from squarepak.packing.propagation import proposals
 from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.scoring import contribution, grid_contribution, total_score
+from squarepak.spinner import Spinner
 from squarepak.squeeze_run import run as run_squeeze
 from squarepak.submission import audit_csv, export_csv
 from squarepak.validation.checks import validate
@@ -672,6 +673,19 @@ def main(argv: list[str] | None = None):
         ValueError: from commands given an invalid puzzle range or invalid data.
     """
     args = build_parser().parse_args(argv)
+    with Spinner(args.cmd or 'squarepak'):
+        _dispatch(args)
+
+
+def _dispatch(args) -> None:
+    """Run the command chosen on the command line (main runs this under the spinner).
+
+    Args:
+        args (argparse.Namespace): the parsed command line; args.cmd names the command.
+
+    Returns:
+        None.
+    """
     if args.cmd == "polish-angles":
         run_polish(args)
         return

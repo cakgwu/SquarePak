@@ -41,6 +41,7 @@ from squarepak.optimizers.seeds import print_table, rank_seeds
 from squarepak.optimizers.squeeze import from_arrays, solve_at, squeeze, to_arrays
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.spinner import status as spin_status
 from squarepak.validation.checks import validate
 from squarepak.visualization.live import LiveView
 
@@ -288,7 +289,8 @@ def run(args) -> None:
             ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'blueprint', 'margin', 'round', 'seconds'])
-        for n in targets:
+        for k_target, n in enumerate(targets, 1):
+            spin_status(f'search-band n={n} (puzzle {k_target}/{len(targets)})')
             first, best = search_one(n, port.get(n, grid(n)), args, pool, relaxer, rng, w, viewer,
                                      log=lambda s: print(s, flush=True))
             fh.flush()

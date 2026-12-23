@@ -24,6 +24,7 @@ from squarepak.optimizers.lp_polish import polish_worker
 from squarepak.optimizers.seeds import rank_seeds
 from squarepak.optimizers.squeeze import from_arrays, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.spinner import status as spin_status
 from squarepak.validation.checks import validate
 
 
@@ -196,6 +197,7 @@ def run(args) -> None:
                         n = pending.popleft()
                         f = pool.submit(polish_worker, job(n))
                         running[f], started[f] = n, time.time()
+                    spin_status(f'polish-angles: {totals["done"]}/{len(targets)} puzzles done, {len(running)} running')
                     finished, _ = wait(running, timeout=10, return_when=FIRST_COMPLETED)
                     for f in finished:
                         n = running[f]

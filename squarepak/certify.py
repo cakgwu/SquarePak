@@ -30,6 +30,8 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
+from squarepak.spinner import status as spin_status
+
 _METRIC = None
 # smallest first: 1, 2, 5 x 10^-15 ... 10^-8 (as in GeiserX's floatsafe.py), then the older coarse steps
 DILATIONS = tuple(float(f'{k}e{e}') for e in range(-15, -7) for k in (1, 2, 5)) + (1e-7, 1e-6, 1e-5)
@@ -170,8 +172,10 @@ def run(args) -> None:
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=max(1, args.workers)) as ex:
         futs = [ex.submit(_job, j) for j in jobs]
+        spin_status(f'certify: checking {len(jobs)} puzzles')
         for k, fut in enumerate(as_completed(futs), 1):
             r = fut.result()
+            spin_status(f'certify: {k}/{len(jobs)} puzzles checked')
             results[r['n']] = r
             if r['reason'] != 'ok':
                 print(f"n={r['n']}: {r['reason']}", flush=True)

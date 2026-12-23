@@ -48,6 +48,7 @@ from squarepak.optimizers.insert import (
 from squarepak.optimizers.splice import load_donors, origin
 from squarepak.optimizers.squeeze import _fit_into, squeeze, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.spinner import status as spin_status
 from squarepak.validation.checks import validate
 
 QUARTER = math.pi / 2
@@ -300,7 +301,8 @@ def run(args) -> None:
     with out.open('w', newline='', encoding='utf-8') as fh, Workers(args.workers) as pool:
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'how', 'rounds', 'starts', 'rejected', 'seconds'])
-        for n in targets:
+        for k_target, n in enumerate(targets, 1):
+            spin_status(f'search-inherit n={n} (puzzle {k_target}/{len(targets)})')
             cur = side_of(port, n)
             parents = []
             for k in ks:

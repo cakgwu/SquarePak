@@ -43,6 +43,7 @@ from squarepak.optimizers.insert import (
 )
 from squarepak.optimizers.squeeze import to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.spinner import detail as spin_detail, status as spin_status
 from squarepak.visualization.live import LiveView
 
 H0 = 0.5
@@ -176,6 +177,7 @@ def harden(relaxer, Zs: np.ndarray, L: float, stages: list[float], steps: int, l
     """
     Z, E = Zs, None
     for b in stages:
+        spin_detail(f'hardening stage b={b:g}')
         Z, E = relaxer.relax(Z, L, H0, steps=steps, lr0=lr0, lr_min=lr_min, round_r=radius_at(b))
     return Z, E
 
@@ -285,7 +287,8 @@ def run(args) -> None:
         relaxer = relaxer_for(bits)
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'how', 'rounds', 'starts', 'closest_lp_side', 'seconds'])
-        for n in targets:
+        for k_target, n in enumerate(targets, 1):
+            spin_status(f'search-soft n={n} (puzzle {k_target}/{len(targets)})')
             if n not in port:
                 print(f'n={n}: not in the portfolio; skipped', flush=True)
                 continue

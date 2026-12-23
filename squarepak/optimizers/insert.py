@@ -56,6 +56,7 @@ from squarepak.optimizers.squeeze import (
 )
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.spinner import detail as spin_detail, status as spin_status
 from squarepak.validation.checks import validate
 from squarepak.visualization.live import LiveView
 
@@ -441,6 +442,7 @@ def gather(workers: Workers, futs, limit: float | None, log, label: str):
         tuple[list, bool]: (results, True if the workers were restarted).
     """
     out, stopped = [], False
+    spin_detail(f'{label}: {len(futs)} CPU job(s)')
     for f in futs:
         if stopped:
             out.append(None)
@@ -1122,6 +1124,7 @@ def run(args) -> None:
                 last = n
             adds = 0
             while n <= last and adds < args.max_adds:
+                spin_status(f'search-insert n={n}')
                 if math.isqrt(n) ** 2 == n:
                     break
                 cur = side_of(port, n)

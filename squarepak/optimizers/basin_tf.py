@@ -23,6 +23,7 @@ from squarepak.optimizers.basin_core import (
 )
 from squarepak.optimizers.squeeze import _fit_into, energy_grad, solve_at, to_arrays
 from squarepak.packing.grid import grid
+from squarepak.spinner import detail as spin_detail
 
 
 def setup_gpu() -> list:
@@ -314,6 +315,8 @@ class Relaxer:
             lr = lr_min + 0.5 * (lr0 - lr_min) * (1 + math.cos(math.pi * k / steps))
             Z, m, v, E = step(Z, m, v, pit, pjt, mt, Lt,
                               tf.constant(lr, self.dtype), tf.constant(k + 1, self.dtype))
+            if k % 50 == 0:
+                spin_detail(f'GPU relax: step {k}/{steps}, {len(Zs)} copies' + (f', corner radius {round_r:.3g}' if round_r else ''))
             if callback is not None and k % max(1, every) == 0:
                 callback(k, Z.numpy().astype(np.float64), E.numpy().astype(np.float64))
         # Final energies on the final positions (E above is from before the last move).

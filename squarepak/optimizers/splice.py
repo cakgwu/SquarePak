@@ -53,6 +53,7 @@ from squarepak.optimizers.insert import (
 )
 from squarepak.optimizers.squeeze import _bbox, squeeze, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.spinner import status as spin_status
 from squarepak.validation.checks import validate
 
 QUARTER = math.pi / 2
@@ -516,7 +517,8 @@ def run(args) -> None:
     with out.open('w', newline='', encoding='utf-8') as fh, Workers(args.workers) as pool:
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'how', 'rounds', 'seconds'])
-        for n in targets:
+        for k_target, n in enumerate(targets, 1):
+            spin_status(f'search-splice n={n} (puzzle {k_target}/{len(targets)})')
             a = origin(to_arrays(port[n]))
             cur = side_of(port, n)
             t0 = time.time()

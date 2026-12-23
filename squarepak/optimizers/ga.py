@@ -59,6 +59,7 @@ from squarepak.optimizers.insert import (
 from squarepak.optimizers.splice import load_donors, origin
 from squarepak.optimizers.squeeze import _fit_into, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.spinner import status as spin_status
 from squarepak.visualization.live import LiveView
 
 Q = math.pi / 2
@@ -892,7 +893,8 @@ def run(args) -> None:
         w = csv.writer(fh)
         w.writerow(['n', 'old_side', 'new_side', 'score_gain', 'how', 'generations', 'children', 'restarts',
                     'released', 'seconds'])
-        for n in targets:
+        for k_target, n in enumerate(targets, 1):
+            spin_status(f'search-ga n={n} (puzzle {k_target}/{len(targets)})')
             if n not in port:
                 print(f'n={n}: not in the portfolio; skipped', flush=True)
                 continue
