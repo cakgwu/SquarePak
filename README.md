@@ -1,4 +1,4 @@
-# SquarePak V2.28.5
+# SquarePak V2.28.6
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
@@ -11,6 +11,7 @@ Packings come from SquarePak's own search and construction code plus public rese
 | Command | Version | What it does |
 |---|---|---|
 | `make-skip` | V2.28.5 | Writes `skip.txt` from the portfolio: the settled puzzles (perfect squares, proven and best-known trivial packings, proven optimal) that polish-angles and every `search-*` command leave out. Run it again after imports: a trivial packing an import beats drops off the list. |
+| V2.28.6 | `export` (and `validate`, which uses it) adds no safety gap by default (`--safety-gap 0`; it was 1e-10). The old gap spread every puzzle's square centers, so an 8 x 8 grid came out 8.0000000007 instead of 8 and the sheet showed 8.000000001: about 1e-7 of score over 1,000 puzzles. `certify --fix` already checks every puzzle the way the Kaggle metric reads it and dilates only those that fail, by the least amount that passes, so the gap is not needed. `--safety-gap 1e-10` gives the old behavior | — |
 | `pub-update` | V2.28 | All in one: `pub-fetch`, `gap`, `recombine --apply` (with polish) and `validate`. |
 | `pub-fetch` | V2.28 | Downloads the latest outputs of the competition's public notebooks (the top `--top` 20 of each `--sort` ordering, by default both score directions and the newest runs, merged, plus those in `pub\follow.txt`) into `pub\<owner>__<notebook>\` with the Kaggle CLI; skips `--exclude` owners (default `geiserx`); records them in `pub\sources.csv`. |
 | `gap` | V2.28 | Your score, what the files in `pub\` would add, the leader's score (Kaggle leaderboard) and the puzzles where public files beat you most, with their sources. |

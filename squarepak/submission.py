@@ -11,19 +11,25 @@ from squarepak.validation.checks import validate
 COLUMNS = ["id", "n", "square_id", "x", "y", "angle"]
 
 def export_csv(packings: dict[int, Packing], path: str | Path,
-               only_improved: bool = False, safety_gap: float = 1e-10) -> int:
+               only_improved: bool = False, safety_gap: float = 0.0) -> int:
     """Write a Kaggle submission CSV (id, n, square_id, x, y, angle) from a portfolio.
 
-    Every packing is validated, shifted to non-negative coordinates and expanded about the
-    origin by the factor (1 + safety_gap), so exact contacts become tiny gaps that survive
-    decimal rounding. Coordinates are written with 17 significant digits. The file is read
-    back afterwards as an audit.
+    Every packing is validated, shifted to non-negative coordinates and, if safety_gap > 0,
+    expanded about the origin by the factor (1 + safety_gap), so exact contacts become tiny
+    gaps. Coordinates are written with 17 significant digits, which float64 reads back exactly.
+    The file is read back afterwards as an audit.
+
+    Since V2.28.6 the default is no expansion: certify --fix (run by validate) checks every
+    puzzle the way the Kaggle metric reads it and dilates only the puzzles that fail, by the
+    smallest amount that passes. The old default, 1e-10, spread the square centers by 1e-10 of
+    their distance from the corner, so each gap between neighbors grew by 1e-10 (an 8 x 8 grid
+    became 8.0000000007), about 1e-7 of score over 1,000 puzzles.
 
     Args:
         packings (dict[int, Packing]): portfolio, keyed by n (1 ... 1000).
         path (str | Path): output CSV; parent folders are created.
         only_improved (bool): skip puzzles no better than the plain grid. Defaults to False.
-        safety_gap (float): relative expansion, >= 0. Defaults to 1e-10.
+        safety_gap (float): relative expansion, >= 0. Defaults to 0.0 (none).
 
     Returns:
         int: number of rows written (one per square).
@@ -43,7 +49,7 @@ def export_csv(packings: dict[int, Packing], path: str | Path,
         if not validate(packing, tolerance=0.0).valid: raise ValueError(f"Invalid packing n={n}")
         if only_improved and contribution(packing) >= grid_contribution(n) - 1e-12:
             continue
-        # Expand around origin slightly to avoid exact-contact rejection from decimal rounding.
+        # Optional expansion about the origin (certify --fix handles the puzzles that need it).
         p = normalize(packing)
         factor = 1.0 + safety_gap
         expanded = Packing.from_squares((Square(s.x * factor, s.y * factor, s.angle) for s in p.squares), p.source)

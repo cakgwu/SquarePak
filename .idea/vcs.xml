@@ -2,5 +2,6 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="$PROJECT_DIR$" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/pub/alexchilton__fault-line-dp-basin-hopping-lb-22-2620/evand" vcs="Git" />
   </component>
 </project>
