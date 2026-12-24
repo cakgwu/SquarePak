@@ -27,6 +27,8 @@ import glob
 import math
 import os
 import shlex
+import shutil
+import stat
 import subprocess
 import time
 from datetime import datetime
@@ -143,6 +145,41 @@ def ref_of(path: str | Path, root: str | Path = 'pub') -> str:
     return top.replace('__', '/', 1) if '__' in top else str(rel)
 
 
+def remove_git_dirs(root: str | Path) -> list[Path]:
+    """Delete every .git folder under root, so downloaded notebook outputs are never Git repositories.
+
+    A notebook that ran `git clone` on Kaggle can leave the clone, with its .git folder, in its
+    output. Downloaded into pub\\, PyCharm finds that folder and tracks it as a second repository,
+    showing a stranger's commits in your Git log (V2.28.7). The files of the clone are kept.
+
+    Args:
+        root (str | Path): folder to clean, usually pub.
+
+    Returns:
+        list[Path]: the .git folders deleted (folders, and .git files left by submodules).
+    """
+    root = Path(root)
+    if not root.is_dir():
+        return []
+    found = sorted((p for p in root.rglob('.git')), key=lambda p: len(p.parts), reverse=True)
+    removed = []
+    for path in found:
+        if not path.exists():                      # already gone with an outer one
+            continue
+        if path.is_dir():
+            for sub in path.rglob('*'):            # Git marks its object files read-only, which
+                try:                               # stops Windows from deleting them
+                    sub.chmod(stat.S_IWRITE | stat.S_IREAD)
+                except OSError:
+                    pass
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)
+        if not path.exists():
+            removed.append(path)
+    return removed
+
+
 def fetch(args) -> None:
     """Run pub-fetch: download the latest outputs of public notebooks into args.dest.
 
@@ -206,10 +243,14 @@ def fetch(args) -> None:
             print(f'  {ref}: FAILED ({e})', flush=True)
             rows.append([ref, title, datetime.now().isoformat(timespec='seconds'), 'failed', ''])
             continue
+        for git_dir in remove_git_dirs(out):
+            print(f'  {ref}: removed Git repository folder {git_dir}', flush=True)
         csvs = sorted(p.name for p in out.rglob('*.csv'))
         done += 1
         print(f'  {ref}: {len(csvs)} CSV file(s) in {out} ({time.time() - t0:.0f} s)', flush=True)
         rows.append([ref, title, datetime.now().isoformat(timespec='seconds'), 'ok', ';'.join(csvs)])
+    for git_dir in remove_git_dirs(dest):           # also cleans downloads from before V2.28.7
+        print(f'  removed Git repository folder {git_dir}', flush=True)
     with (dest / 'sources.csv').open('w', newline='', encoding='utf-8') as fh:
         w = csv.writer(fh)
         w.writerow(['ref', 'title', 'fetched', 'status', 'csv_files'])
