@@ -138,3 +138,62 @@ def test_ctrl_c_on_a_terminal_wipes_the_spinner_first(tmp_path):
         if cur.strip():
             lines.append(cur.strip())
     assert lines[-1].startswith('Stopped by Ctrl+C'), lines[-3:]
+
+
+def test_completed_and_map_polled():
+    """completed yields every finished job; map_polled keeps the order of pool.map."""
+    pool = interrupt.make_pool(2)
+    try:
+        futs = [pool.submit(abs, -k) for k in range(6)]
+        assert sorted(f.result() for f in interrupt.completed(futs)) == [0, 1, 2, 3, 4, 5]
+        assert list(interrupt.map_polled(pool, abs, [-3, -1, -2])) == [3, 1, 2]
+    finally:
+        pool.shutdown(wait=True)
+
+
+def test_run_command_output_and_timeout():
+    """run_command returns the program's UTF-8 output and stops it past the timeout."""
+    r = interrupt.run_command([sys.executable, '-c', "print('\\u280b ok')"])
+    assert r.returncode == 0 and r.stdout.strip() == '\u280b ok'
+    t0 = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        interrupt.run_command([sys.executable, '-c', 'import time; time.sleep(30)'], timeout=1.5)
+    assert time.monotonic() - t0 < 6
+
+
+HANGING_KAGGLE = '''
+import os, signal, sys, time, pathlib
+signal.signal(signal.SIGINT, signal.SIG_IGN)       # the worst case: a Kaggle CLI that ignores Ctrl+C
+pathlib.Path(sys.argv[1]).write_text(str(os.getpid()))
+time.sleep(600)
+'''
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='sends SIGINT to a process group, which is POSIX only')
+def test_ctrl_c_stops_pub_update_during_a_kaggle_call(tmp_path):
+    """Ctrl+C during a Kaggle call stops pub-update within seconds and kills the Kaggle program.
+
+    Args:
+        tmp_path (pathlib.Path): pytest's temporary folder for portfolios and output files.
+    """
+    fake = tmp_path / 'kaggle_hangs.py'
+    fake.write_text(HANGING_KAGGLE)
+    pid_file = tmp_path / 'kaggle.pid'
+    kag = f'"{sys.executable}" "{fake}" "{pid_file}"'
+    proc = subprocess.Popen([sys.executable, '-m', 'squarepak', 'pub-update', '--kaggle', kag],
+                            cwd=tmp_path, env=dict(os.environ, PYTHONPATH=str(ROOT), PYTHONUNBUFFERED='1'),
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    for _ in range(100):
+        if pid_file.exists() and pid_file.read_text():
+            break
+        time.sleep(0.1)
+    time.sleep(1)
+    t0 = time.monotonic()
+    os.killpg(proc.pid, signal.SIGINT)
+    out, _ = proc.communicate(timeout=30)
+    assert proc.returncode == 130 and 'Stopped by Ctrl+C' in out, out
+    assert time.monotonic() - t0 < 10
+    kaggle_pid = int(pid_file.read_text())
+    time.sleep(0.5)
+    with pytest.raises(ProcessLookupError):
+        os.kill(kaggle_pid, 0)

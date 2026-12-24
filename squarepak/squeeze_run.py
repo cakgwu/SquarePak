@@ -4,14 +4,14 @@ from __future__ import annotations
 import csv
 import math
 import time
-from concurrent.futures import as_completed
 from pathlib import Path
 
 from squarepak.geometry.core import enclosing_side
-from squarepak.interrupt import make_pool
+from squarepak.interrupt import completed, make_pool
 from squarepak.optimizers.squeeze import improve, improve_worker, monotone_fill
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.skiplist import apply_skip
 from squarepak.validation.checks import validate
 
 
@@ -64,6 +64,7 @@ def run(args) -> None:
         print(f'Monotone fill: {len(improved)} puzzles improved', flush=True)
 
     targets = [n for n in range(lo, hi + 1) if not math.isqrt(n) ** 2 == n]
+    targets = apply_skip(targets, args)
     if args.order == 'desc':
         targets.reverse()
     report = Path(args.output)
@@ -93,7 +94,7 @@ def run(args) -> None:
                             n, {k: port[k] for k in (n - 1, n, n + 1) if k in port},
                             args.time_per_n, args.seeds, args.seed + 7919 * pass_no + n)): n
                             for n in targets}
-                        for fut in as_completed(futures):
+                        for fut in completed(futures):
                             yield futures[fut], fut.result()
                 else:
                     for n in targets:

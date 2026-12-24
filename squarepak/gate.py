@@ -22,7 +22,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from squarepak.certify import _load_metric, check
-from squarepak.interrupt import make_pool
+from squarepak.interrupt import make_pool, map_polled
 from squarepak.spinner import status as spin_status
 
 
@@ -105,7 +105,7 @@ def run(args) -> None:
     total = 0.0
     with make_pool(max(1, args.workers)) as ex:
         spin_status(f'gate: checking {len(jobs)} puzzles')
-        for k, (n, sc, reason) in enumerate(ex.map(_job, jobs, chunksize=4), 1):
+        for k, (n, sc, reason) in enumerate(map_polled(ex, _job, jobs), 1):
             spin_status(f'gate: {k}/{len(jobs)} puzzles checked')
             total += sc
             if reason != 'ok':

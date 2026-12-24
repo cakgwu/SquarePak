@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from squarepak.geometry.core import enclosing_side
-from squarepak.interrupt import make_pool
+from squarepak.interrupt import make_pool, map_polled
 from squarepak.optimizers.band import (
     DEFAULT_SHAPES,
     SHAPES,
@@ -41,6 +41,7 @@ from squarepak.optimizers.seeds import print_table, rank_seeds
 from squarepak.optimizers.squeeze import from_arrays, solve_at, squeeze, to_arrays
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.skiplist import apply_skip
 from squarepak.spinner import status as spin_status
 from squarepak.validation.checks import validate
 from squarepak.visualization.live import LiveView
@@ -173,7 +174,7 @@ def search_one(n, start, args, pool, relaxer, rng, writer, viewer=None, log=prin
             else:
                 bps.append(random_blueprint(rng, (shape,)))
         base = best_a if shape == 'redesign' else None
-        out = list(pool.map(build_worker, [(bp, L, n, args.tol, base) for bp in bps]))
+        out = list(map_polled(pool, build_worker, [(bp, L, n, args.tol, base) for bp in bps]))
         for a, m, bp in out:                            # archive by squares held (more is better)
             if m:
                 arch.append((-(m - n), rounds * 1000 + len(arch), bp))
@@ -198,7 +199,7 @@ def search_one(n, start, args, pool, relaxer, rng, writer, viewer=None, log=prin
         left = t_end - time.time()
         secs = max(0.0, min(args.squeeze_seconds, left - 5))
         jobs = [(layouts[k], L, secs, int(rng.integers(1 << 30)), getattr(args, 'lp_seconds', 0.0)) for k in order]
-        res = list(pool.map(finish_worker, jobs))
+        res = list(map_polled(pool, finish_worker, jobs))
         valid = sum(r is not None for r in res)
         finished += valid
         if valid:
@@ -261,6 +262,7 @@ def run(args) -> None:
     else:
         raise SystemExit('Give --n (e.g. 335 or 335,592), --top-gaps K or --seeds K')
     targets = [n for n in targets if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
+    targets = apply_skip(targets, args)
     if not targets:
         raise SystemExit('No puzzles to search (perfect squares are skipped)')
     if args.list:

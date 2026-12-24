@@ -27,10 +27,9 @@ import importlib.util
 import math
 import time
 from collections import defaultdict
-from concurrent.futures import as_completed
 from pathlib import Path
 
-from squarepak.interrupt import make_pool
+from squarepak.interrupt import completed, make_pool
 from squarepak.spinner import status as spin_status
 
 _METRIC = None
@@ -174,7 +173,7 @@ def run(args) -> None:
     with make_pool(max(1, args.workers)) as ex:
         futs = [ex.submit(_job, j) for j in jobs]
         spin_status(f'certify: checking {len(jobs)} puzzles')
-        for k, fut in enumerate(as_completed(futs), 1):
+        for k, fut in enumerate(completed(futs), 1):
             r = fut.result()
             spin_status(f'certify: {k}/{len(jobs)} puzzles checked')
             results[r['n']] = r

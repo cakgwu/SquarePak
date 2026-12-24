@@ -56,6 +56,7 @@ from squarepak.optimizers.squeeze import (
 )
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.skiplist import apply_skip
 from squarepak.spinner import detail as spin_detail, status as spin_status
 from squarepak.validation.checks import validate
 from squarepak.visualization.live import LiveView
@@ -1069,6 +1070,7 @@ def run(args) -> None:
             print_bands(rows)
             raise SystemExit(0)
         targets = [('band', r['m']) for r in rows]
+    targets = apply_skip(targets, args, key=lambda t: t[1] if t[0] == 'n' else None)   # bands are not filtered
     if not targets:
         raise SystemExit('Nothing to search: give --bands (e.g. 25-31) or --n')
 

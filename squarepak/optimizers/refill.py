@@ -58,6 +58,7 @@ from squarepak.optimizers.insert import (
 from squarepak.optimizers.splice import origin
 from squarepak.optimizers.squeeze import to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.skiplist import apply_skip
 from squarepak.spinner import status as spin_status
 
 Q = math.pi / 2
@@ -684,6 +685,7 @@ def run(args) -> None:
     """
     port = load_portfolio(args.portfolio)
     targets = [n for n in (int(x) for x in parse_bands(args.n)) if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
+    targets = apply_skip(targets, args)
     bits = int(getattr(args, 'precision', 64) or 64) if args.backend == 'gpu' else 64
     print(f'search-refill: {len(targets)} puzzle(s); {args.batch} starts per round; changes '
           f'{getattr(args, "kinds", None) or "all"}; upright below {args.upright_tol} degrees; {args.minutes:g} min '

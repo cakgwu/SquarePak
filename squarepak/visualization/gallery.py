@@ -24,7 +24,7 @@ from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
 from squarepak.importers.csv_import import read_rows
-from squarepak.interrupt import make_pool
+from squarepak.interrupt import make_pool, map_polled
 from squarepak.optimizers.insert import karakus_bound, line_block, parse_bands
 from squarepak.optimizers.squeeze import to_arrays
 from squarepak.packing.grid import grid
@@ -172,7 +172,7 @@ def run(args) -> None:
     rows = []
     if args.workers > 1 and len(jobs) > 1:
         with make_pool(args.workers) as pool:
-            for k, f in enumerate(pool.map(render, jobs, chunksize=8), 1):
+            for k, f in enumerate(map_polled(pool, render, jobs), 1):
                 rows.append(f)
                 if k % 100 == 0:
                     print(f'  {k}/{len(jobs)} drawn', flush=True)

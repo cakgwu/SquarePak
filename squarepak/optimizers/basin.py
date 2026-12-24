@@ -24,12 +24,13 @@ from pathlib import Path
 import numpy as np
 
 from squarepak.geometry.core import enclosing_side
-from squarepak.interrupt import make_pool
+from squarepak.interrupt import make_pool, map_polled
 from squarepak.optimizers.basin_core import make_batch, polish_worker
 from squarepak.optimizers.seeds import print_table, rank_seeds
 from squarepak.optimizers.squeeze import from_arrays, squeeze, to_arrays
 from squarepak.packing.grid import grid
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.skiplist import apply_skip
 from squarepak.spinner import status as spin_status
 from squarepak.validation.checks import validate
 from squarepak.visualization.live import LiveView
@@ -138,7 +139,7 @@ def search_one(n: int, start, args, pool, relaxer, rng, writer, log=print, viewe
         if viewer is not None and cands:
             viewer.update(n, rounds, best_a, best_L, cands[0][0], L_try, cands[0][1], d)
         tried += len(cands)
-        sols = list(pool.map(polish_worker, [(c, L_try, EPS) for c, _ in cands]))
+        sols = list(map_polled(pool, polish_worker, [(c, L_try, EPS) for c, _ in cands]))
         found = None
         for sol, (_, nm) in zip(sols, cands):
             if sol is None:
@@ -213,6 +214,7 @@ def run(args) -> None:
     else:
         raise SystemExit('Give --n (e.g. 335 or 335,644), --top-gaps K or --seeds K')
     targets = [n for n in targets if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
+    targets = apply_skip(targets, args)
     if not targets:
         raise SystemExit('No puzzles to search (perfect squares are skipped)')
 

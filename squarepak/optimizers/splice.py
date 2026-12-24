@@ -53,6 +53,7 @@ from squarepak.optimizers.insert import (
 )
 from squarepak.optimizers.squeeze import _bbox, squeeze, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.skiplist import apply_skip
 from squarepak.spinner import status as spin_status
 from squarepak.validation.checks import validate
 
@@ -495,6 +496,7 @@ def run(args) -> None:
     port = load_portfolio(args.portfolio)
     targets = [int(x) for x in parse_bands(args.n or '400-1000')]
     targets = [n for n in targets if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n and n in port]
+    targets = apply_skip(targets, args)
     donors = load_donors(args.donors)
     if not donors:
         raise SystemExit('No donors: give --donors with one or more submission CSVs or folders of .npz files')

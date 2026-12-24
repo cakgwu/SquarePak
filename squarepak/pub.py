@@ -36,6 +36,7 @@ from squarepak import certify, gate
 from squarepak.geometry.core import enclosing_side
 from squarepak.importers.csv_import import read_rows
 from squarepak.importers.txt_import import _to_packing
+from squarepak.interrupt import run_command
 from squarepak.models import Packing
 from squarepak.optimizers.polish_run import run as run_polish
 from squarepak.portfolio.store import load_portfolio, save_best
@@ -81,8 +82,7 @@ def _kaggle(cmd: list[str], *args: str, timeout: float = 600) -> str:
     env = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
     spin_detail(f'Kaggle: {" ".join(str(x) for x in args[:3])}')
     try:
-        r = subprocess.run([*cmd, *args], capture_output=True, text=True, encoding='utf-8', errors='replace',
-                           env=env, timeout=timeout)
+        r = run_command([*cmd, *args], env=env, timeout=timeout)   # 1-second waits: Ctrl+C works on Windows
     except FileNotFoundError as e:
         raise RuntimeError(f'cannot run {" ".join(cmd)} ({e}); install the Kaggle CLI (pipx install kaggle) '
                            f'or give --kaggle "python -m kaggle"') from e

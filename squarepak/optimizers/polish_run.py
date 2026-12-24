@@ -24,6 +24,7 @@ from squarepak.optimizers.lp_polish import polish_worker
 from squarepak.optimizers.seeds import rank_seeds
 from squarepak.optimizers.squeeze import from_arrays, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.skiplist import apply_skip
 from squarepak.spinner import status as spin_status
 from squarepak.validation.checks import validate
 
@@ -122,6 +123,7 @@ def run(args) -> None:
     else:
         raise SystemExit('Give --n (e.g. 335, 335,592 or 330-1000), --top-gaps K, --seeds K or --all')
     targets = [n for n in targets if n in port and math.isqrt(n) ** 2 != n]
+    targets = apply_skip(targets, args)
     print(f'polish-angles: {len(targets)} puzzle(s); {args.minutes:g} min each; {args.workers} workers; '
           f'pair margin {getattr(args, "margin", None) or 1e-9:g}; '
           f'{"apply" if args.apply else "DRY RUN, add --apply to save"}', flush=True)

@@ -5,6 +5,6 @@ __pycache__/
 *.pyc
 *.egg-info/
 outputs/
-pub/
+pub/*
 !pub/follow.txt
 devruns/

@@ -1,4 +1,4 @@
-# SquarePak V2.28.4
+# SquarePak V2.28.5
 
 Square-packing toolkit for Kaggle's **Squares in Squares** competition: pack n unit squares (n = 1..1000) into the smallest square. Built for Windows / PyCharm / Python 3.10 / TensorFlow 2.10 / RTX 3090.
 
@@ -10,6 +10,7 @@ Packings come from SquarePak's own search and construction code plus public rese
 
 | Command | Version | What it does |
 |---|---|---|
+| `make-skip` | V2.28.5 | Writes `skip.txt` from the portfolio: the settled puzzles (perfect squares, proven and best-known trivial packings, proven optimal) that polish-angles and every `search-*` command leave out. Run it again after imports: a trivial packing an import beats drops off the list. |
 | `pub-update` | V2.28 | All in one: `pub-fetch`, `gap`, `recombine --apply` (with polish) and `validate`. |
 | `pub-fetch` | V2.28 | Downloads the latest outputs of the competition's public notebooks (the top `--top` 20 of each `--sort` ordering, by default both score directions and the newest runs, merged, plus those in `pub\follow.txt`) into `pub\<owner>__<notebook>\` with the Kaggle CLI; skips `--exclude` owners (default `geiserx`); records them in `pub\sources.csv`. |
 | `gap` | V2.28 | Your score, what the files in `pub\` would add, the leader's score (Kaggle leaderboard) and the puzzles where public files beat you most, with their sources. |
@@ -270,6 +271,7 @@ Command notes:
 | V2.28.2 | Fixed: on Windows `pub-fetch` failed on every list ("'charmap' codec can't encode character"): the Kaggle CLI could not print notebook titles with emoji into a pipe. SquarePak now runs the Kaggle CLI in UTF-8 mode (PYTHONUTF8=1, PYTHONIOENCODING=utf-8) and reads its output as UTF-8 | — |
 | V2.28.3 | Braille spinner (`squarepak/spinner.py`): every command shows a spinner while it waits on long steps, with what it is waiting on and the elapsed time, e.g. `⠹ polish-angles: 412/969 puzzles done, 14 running  12:34` or `⠼ search-soft n=491 (puzzle 1/5) · GPU relax: step 600/1500, 64 copies  3:07`. It covers polish-angles, every search-* command (per puzzle, CPU jobs and GPU relax steps), certify, gate, validate and the Kaggle downloads of pub-fetch. Log lines stay whole (the spinner line is wiped before each one). Off when output goes to a file or pipe, or with `set SQUAREPAK_NO_SPINNER=1`; `| / - \` on a console that cannot show braille | — |
 | V2.28.4 | Ctrl+C works on Windows in every command. Windows sends Ctrl+C to every process in the console, so worker processes died of it and polish-angles took that for a crash, restarted them and carried on; a main process waiting on a worker could not be interrupted until the wait ended. Now every worker pool comes from `squarepak/interrupt.py`: workers ignore Ctrl+C, the main process waits in 1-second steps, and Ctrl+C wipes the spinner line, kills the workers and ends the run within about a second ("Stopped by Ctrl+C", exit code 130). Puzzles already saved are kept; report files hold every puzzle finished before the stop | — |
+| V2.28.5 | `skip.txt`: polish-angles and every `search-*` command leave out the puzzles it lists and say how many (`--no-skip` for one run, `--skip-file` for another list, `SQUAREPAK_NO_SKIP=1` for all runs). Shipped with the 440 settled puzzles of the Squares in Squares spreadsheet (31 perfect squares, 61 proven and 346 best-known trivial packings, 2 proven optimal); `make-skip` rewrites it from the portfolio. One puzzle per line, comma lists or ranges (72-78), # comments. Imports, `recombine` and `pub-update` do not read it (cheap, strict improvements only: that is how n = 605, 762 and 1000 beat their trivial packings). `search-insert` band mode is not filtered. Ctrl+C now also stops `pub-update` and `pub-fetch` within about a second on Windows: the Kaggle CLI runs through `run_command` (1-second waits, killed on Ctrl+C), and the remaining waits (certify, gate, basin, band, squeeze, gallery) poll every second. `.gitignore` added (`pub/*` with `!pub/follow.txt`, so follow.txt stays in git) | — |
 
 Notes:
 

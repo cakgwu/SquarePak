@@ -43,6 +43,7 @@ from squarepak.optimizers.insert import (
 )
 from squarepak.optimizers.squeeze import to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.skiplist import apply_skip
 from squarepak.spinner import detail as spin_detail, status as spin_status
 from squarepak.visualization.live import LiveView
 
@@ -264,6 +265,7 @@ def run(args) -> None:
     parse_stages(args.stages)                                     # fail early on a bad list
     port = load_portfolio(args.portfolio)
     targets = [n for n in (int(x) for x in parse_bands(args.n)) if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
+    targets = apply_skip(targets, args)
     bits = int(getattr(args, 'precision', 64) or 64)
     print(f'search-soft: {len(targets)} puzzle(s); {args.batch} starts per round ({args.hex:.0%} hexagonal); stages '
           f'{",".join(f"{b:g}" for b in parse_stages(args.stages))} x {args.steps} steps; {args.minutes:g} min each; '

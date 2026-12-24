@@ -65,6 +65,7 @@ from squarepak.packing.grid import grid
 from squarepak.packing.propagation import proposals
 from squarepak.portfolio.store import load_portfolio, save_best
 from squarepak.scoring import contribution, grid_contribution, total_score
+from squarepak.skiplist import DEFAULT_FILE as DEFAULT_SKIP_FILE, run_make_skip
 from squarepak.spinner import Spinner
 from squarepak.squeeze_run import run as run_squeeze
 from squarepak.submission import audit_csv, export_csv
@@ -73,6 +74,20 @@ from squarepak.visualization.gallery import run as run_gallery
 from squarepak.visualization.plot import save_plot
 
 DEFAULT_PORTFOLIO = "outputs/portfolio"
+
+
+def _add_skip_args(p) -> None:
+    """Give a command --skip-file and --no-skip (V2.28.5).
+
+    Args:
+        p (argparse.ArgumentParser): the command's parser.
+
+    Returns:
+        None.
+    """
+    p.add_argument("--skip-file", default=DEFAULT_SKIP_FILE,
+                   help="puzzles to leave out, one per line or as ranges such as 72-78; make-skip writes it (default: %(default)s)")
+    p.add_argument("--no-skip", action="store_true", help="ignore the skip file for this run")
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser: one sub-command per tool, with its options and help texts.
@@ -297,6 +312,7 @@ def build_parser() -> argparse.ArgumentParser:
     global_cmd.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     global_cmd.add_argument("--output",default="outputs/reports/v28_global.csv",help="file to write the results to (default: %(default)s)")
     squeeze_cmd = sub.add_parser("search-squeeze", help="V2.9 fast squeeze + neighbor transfer; dry run by default")
+    _add_skip_args(squeeze_cmd)
     squeeze_cmd.add_argument("--start-n",type=int,default=2,help="first puzzle of the range (default: %(default)s)")
     squeeze_cmd.add_argument("--end-n",type=int,default=1000,help="last puzzle of the range (default: %(default)s)")
     squeeze_cmd.add_argument("--time-per-n",type=float,default=30.,help="seconds per puzzle per pass (default: %(default)s)")
@@ -363,6 +379,7 @@ def build_parser() -> argparse.ArgumentParser:
     inpz.add_argument("--apply",action="store_true",help="save improvements to the portfolio (without it the run is a dry run that saves nothing)")
     inpz.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     basin = sub.add_parser("search-basin", help="V2.15 GPU/CPU basin hopping on chosen puzzles; dry run unless --apply")
+    _add_skip_args(basin)
     basin.add_argument("--n",help="puzzle or comma list, e.g. 335 or 335,644,696")
     basin.add_argument("--top-gaps",type=int,default=0,help="the K puzzles furthest behind the best known")
     basin.add_argument("--minutes",type=float,default=10.,help="time budget per puzzle")
@@ -392,6 +409,7 @@ def build_parser() -> argparse.ArgumentParser:
     gal.add_argument("--dpi",type=int,default=110,help="image resolution (default: %(default)s)")
     gal.add_argument("--workers",type=int,default=15,help="drawing processes (default: %(default)s)")
     rf = sub.add_parser("search-refill", help="V2.26 change the tilted core (turn to rational slopes, insert, grow, taper, shift), refill the upright squares exactly (wall grids + staircase positions flush to the core, max independent set MILP), then relax and LP (after Deotte's FTMC + MILP refill notebook); dry run unless --apply")
+    _add_skip_args(rf)
     rf.add_argument("--n",required=True,help="puzzles, e.g. 491 or 405,407 or 400-500")
     rf.add_argument("--minutes",type=float,default=15.,help="per puzzle")
     rf.add_argument("--batch",type=int,default=64,help="starts per round (each one change + one refill on a CPU worker)")
@@ -418,6 +436,7 @@ def build_parser() -> argparse.ArgumentParser:
     rf.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     rf.add_argument("--output",default="outputs/search_refill.csv",help="file to write the results to (default: %(default)s)")
     ga = sub.add_parser("search-ga", help="V2.25 island genetic algorithm (Cottaar's Santa 2025 winner, as carried to squares by grennwolf): islands at their own box sides, one weighted move per child, diagonal-mirror islands, GPU relax, exact LP; dry run unless --apply")
+    _add_skip_args(ga)
     ga.add_argument("--n",required=True,help="puzzles, e.g. 412 or 405,412,491 or 400-500")
     ga.add_argument("--minutes",type=float,default=20.,help="per puzzle")
     ga.add_argument("--islands",type=int,default=8,help="islands on the ring, each with its own box side (default: %(default)s)")
@@ -453,6 +472,7 @@ def build_parser() -> argparse.ArgumentParser:
     ga.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     ga.add_argument("--output",default="outputs/search_ga.csv",help="file to write the results to (default: %(default)s)")
     sf = sub.add_parser("search-soft", help="V2.27 soft-to-rigid continuation (Santiago Zazo's idea): relax disks, then harden them into squares in stages on the GPU, then the exact LP; dry run unless --apply")
+    _add_skip_args(sf)
     sf.add_argument("--n",required=True,help="puzzles, e.g. 412 or 405,412,491 or 400-500")
     sf.add_argument("--minutes",type=float,default=20.,help="minutes per puzzle (default: %(default)s)")
     sf.add_argument("--batch",type=int,default=64,help="starts per round, relaxed together on the GPU (default: %(default)s)")
@@ -517,6 +537,7 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--skip-fetch",action="store_true",help="use what is already in pub\\ without downloading")
     pu.add_argument("--no-leaderboard",action="store_true",help="do not read the leaderboard")
     inh = sub.add_parser("search-inherit", help="V2.22 build n from a packing of n+k with k squares removed and nearby tilted squares straightened (Ellsworth's recipe), then relax and finish exactly; dry run unless --apply")
+    _add_skip_args(inh)
     inh.add_argument("--n",required=True,help="puzzles, e.g. 491 or 405,407,491 or 400-500")
     inh.add_argument("--from",dest="from_k",default="1,2",help="parents n+k for these k (e.g. 1 or 1,2,3)")
     inh.add_argument("--straighten",type=int,default=4,help="turn up to this many tilted squares near the removed ones back upright (0 = none)")
@@ -545,6 +566,7 @@ def build_parser() -> argparse.ArgumentParser:
     inh.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     inh.add_argument("--output",default="outputs/reports/inherit.csv",help="file to write the results to (default: %(default)s)")
     spl = sub.add_parser("search-splice", help="V2.21 combine your packing of each n with other packings of the same n (donors): copy across the regions where they differ, relax, polish; dry run unless --apply")
+    _add_skip_args(spl)
     spl.add_argument("--donors",nargs="+",required=True,help="submission CSVs and/or folders (of CSVs, Living Atlas nNNN.npz, or search-insert near-misses)")
     spl.add_argument("--n",default="400-1000",help="puzzles, e.g. 400-1000 or 556,601")
     spl.add_argument("--minutes",type=float,default=3.,help="time per puzzle")
@@ -571,6 +593,7 @@ def build_parser() -> argparse.ArgumentParser:
     spl.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     spl.add_argument("--output",default="outputs/reports/splice.csv",help="file to write the results to (default: %(default)s)")
     ins = sub.add_parser("search-insert", help="V2.20 add one square at a time to the best packing of each band, at a side just under the grid; dry run unless --apply")
+    _add_skip_args(ins)
     ins.add_argument("--bands",default=None,help="box sides m to work on, e.g. 30 or 25-31 or 20,25,30 (default 32 down to 13)")
     ins.add_argument("--n",default=None,help="instead of bands: these puzzles, each built from the saved n-1 (e.g. 876 or 876-880)")
     ins.add_argument("--list",action="store_true",help="print each band's frontier and next target, then exit")
@@ -613,6 +636,7 @@ def build_parser() -> argparse.ArgumentParser:
     ins.add_argument("--frames-steps",type=int,default=1000,help="with --frames (and no --watch): save an image every K Adam steps")
     ins.add_argument("--watch-frames",default=None,help="also save each drawn frame as a PNG in this folder")
     band = sub.add_parser("search-band", help="V2.17 new layouts from tilted-band and V-shaped blueprints; dry run unless --apply")
+    _add_skip_args(band)
     band.add_argument("--n",help="puzzle or comma list, e.g. 335 or 335,592")
     band.add_argument("--top-gaps",type=int,default=0,help="the K puzzles furthest behind the best known")
     band.add_argument("--seeds",type=int,default=0,help="the K puzzles with the largest propagated gain (as search-basin --seeds)")
@@ -634,7 +658,11 @@ def build_parser() -> argparse.ArgumentParser:
     band.add_argument("--apply",action="store_true",help="save improvements to the portfolio (without it the run is a dry run that saves nothing)")
     band.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
     band.add_argument("--output",default="outputs/reports/band.csv",help="file to write the results to (default: %(default)s)")
+    mks = sub.add_parser("make-skip", help="V2.28.5 write skip.txt from the portfolio: the settled puzzles (perfect squares, proven and best-known trivial packings, proven optimal) that polish-angles and the search-* commands leave out")
+    mks.add_argument("--portfolio",default=DEFAULT_PORTFOLIO,help="portfolio folder: one n_<NNNN>.json file per puzzle (default: %(default)s)")
+    mks.add_argument("--output",default=DEFAULT_SKIP_FILE,help="file to write (default: %(default)s)")
     pol = sub.add_parser("polish-angles", help="V2.19 exact fixed-angle LP plus angle-class trials on saved packings; dry run unless --apply")
+    _add_skip_args(pol)
     pol.add_argument("--n",help="puzzle, comma list or range, e.g. 335, 335,592 or 330-1000")
     pol.add_argument("--top-gaps",type=int,default=0,help="work on the K puzzles furthest behind the best-known sides (0 = off) (default: %(default)s)")
     pol.add_argument("--seeds",type=int,default=0,help="polish the K puzzles that would gain most for search-extend (0 = off) (default: %(default)s)")
@@ -690,6 +718,9 @@ def _dispatch(args) -> None:
     Returns:
         None.
     """
+    if args.cmd == "make-skip":
+        run_make_skip(args)
+        return
     if args.cmd == "polish-angles":
         run_polish(args)
         return

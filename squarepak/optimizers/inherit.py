@@ -48,6 +48,7 @@ from squarepak.optimizers.insert import (
 from squarepak.optimizers.splice import load_donors, origin
 from squarepak.optimizers.squeeze import _fit_into, squeeze, to_arrays
 from squarepak.portfolio.store import load_portfolio, save_best
+from squarepak.skiplist import apply_skip
 from squarepak.spinner import status as spin_status
 from squarepak.validation.checks import validate
 
@@ -279,6 +280,7 @@ def run(args) -> None:
     """
     port = load_portfolio(args.portfolio)
     targets = [n for n in (int(x) for x in parse_bands(args.n)) if 2 <= n <= 1000 and math.isqrt(n) ** 2 != n]
+    targets = apply_skip(targets, args)
     ks = [int(x) for x in str(args.from_k).split(',') if x.strip()]
     donors = load_donors(args.donors) if args.donors else []
     relaxer = None
