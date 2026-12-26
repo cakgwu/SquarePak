@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import re
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from pathlib import Path
 
@@ -284,12 +285,110 @@ def _num(v) -> float:
     return float(Fraction(str(v).strip()))
 
 
+_FIELD_DIGITS = 80                       # working precision for algebraic-number-field witnesses
+
+
+def _dec(v) -> Decimal:
+    """Exact rational or decimal string (or number) as a Decimal at _FIELD_DIGITS digits.
+
+    Args:
+        v (str | int | float): e.g. "29/6", "1.25" or 3.
+
+    Returns:
+        Decimal: the value.
+    """
+    f = Fraction(str(v).strip()) if not isinstance(v, (int, float)) else Fraction(v)
+    with localcontext() as ctx:
+        ctx.prec = _FIELD_DIGITS
+        return Decimal(f.numerator) / Decimal(f.denominator)
+
+
+def _field_generator(scalar: dict) -> Decimal:
+    """The generator alpha of an algebraic number field, from its minimal polynomial and interval.
+
+    V2.28.8: jlevy's exact-algebraic witnesses (kind: algebraic-number-field) give the
+    minimal polynomial's coefficients, leading coefficient first (["1", "0", "-2"] is
+    x^2 - 2), and an interval holding exactly one root. Bisection in Decimal arithmetic
+    finds that root to far more digits than float64 keeps.
+
+    Args:
+        scalar (dict): the witness's scalar block (minimal_polynomial, isolating_interval).
+
+    Returns:
+        Decimal: alpha, to about _FIELD_DIGITS - 10 digits.
+
+    Raises:
+        ValueError: if the polynomial does not change sign across the interval.
+    """
+    coeffs = [_dec(c) for c in scalar['minimal_polynomial']]
+    lo, hi = (_dec(v) for v in scalar['isolating_interval'])
+    with localcontext() as ctx:
+        ctx.prec = _FIELD_DIGITS
+
+        def p(x: Decimal) -> Decimal:
+            acc = Decimal(0)
+            for c in coeffs:                 # Horner, leading coefficient first
+                acc = acc * x + c
+            return acc
+
+        plo, phi = p(lo), p(hi)
+        if plo == 0:
+            return lo
+        if phi == 0:
+            return hi
+        if (plo > 0) == (phi > 0):
+            raise ValueError('minimal polynomial does not change sign across the isolating interval')
+        tol = Decimal(10) ** -(_FIELD_DIGITS - 10)
+        while hi - lo > tol:
+            mid = (lo + hi) / 2
+            pm = p(mid)
+            if pm == 0:
+                return mid
+            if (pm > 0) == (plo > 0):
+                lo, plo = mid, pm
+            else:
+                hi = mid
+        return (lo + hi) / 2
+
+
+def _scalar_reader(scalar: dict | None):
+    """A function turning one witness scalar into a float, for the witness's scalar kind.
+
+    For an algebraic-number-field witness a scalar is either a rational string or a list of
+    rational coefficients [c0, c1, ...] meaning c0 + c1*alpha + c2*alpha^2 + ...; it is
+    evaluated at _FIELD_DIGITS digits and only then rounded to float64. Any other witness
+    uses _num (rational or decimal strings).
+
+    Args:
+        scalar (dict | None): the witness's scalar block.
+
+    Returns:
+        Callable[[object], float]: the reader.
+    """
+    if not scalar or str(scalar.get('kind', '')).lower() != 'algebraic-number-field':
+        return _num
+    alpha = _field_generator(scalar)
+
+    def read(v) -> float:
+        if not isinstance(v, (list, tuple)):
+            return float(_dec(v))
+        with localcontext() as ctx:
+            ctx.prec = _FIELD_DIGITS
+            acc = Decimal(0)
+            for c in reversed(v):            # Horner over c0 + c1*alpha + ...
+                acc = acc * alpha + _dec(c)
+            return float(acc)
+    return read
+
+
 def parse_yaml_witness(path: str | Path) -> tuple[int, float | None, list[tuple[float, float, float]]]:
     """Read a jlevy/squares packing.squares:Witness/v2 YAML file.
 
     Supported square forms: "corners" (4 points), or a center ("center"/"center") with an
     "angle" (unit from coordinates.angle_unit, radians by default) or a "basis" /
-    "direction" vector. Scalars must be rational or decimal strings.
+    "direction" vector. Scalars are rational or decimal strings or, since V2.28.8, for
+    scalar kind algebraic-number-field, coefficient lists over the field's generator
+    (there "basis" is the square's x-axis direction [ux, uy], each a field scalar).
 
     Args:
         path (str | Path): the .yaml file.
@@ -307,8 +406,10 @@ def parse_yaml_witness(path: str | Path) -> tuple[int, float | None, list[tuple[
     doc = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
     w = doc.get('witness', doc)
     n = int(w['n'])
+    num = _scalar_reader(w.get('scalar'))
+    field = num is not _num
     try:
-        side = _num(w.get('side')) if w.get('side') is not None else None
+        side = num(w.get('side')) if w.get('side') is not None else None
     except Exception:
         side = None
     if str(w.get('square_size', '1')).strip() not in ('1', '1.0', '1/1'):
@@ -317,7 +418,7 @@ def parse_yaml_witness(path: str | Path) -> tuple[int, float | None, list[tuple[
     rows = []
     for sq in w['squares']:
         if 'corners' in sq:
-            pts = [(_num(p[0]), _num(p[1])) for p in sq['corners']]
+            pts = [(num(p[0]), num(p[1])) for p in sq['corners']]
             if len(pts) != 4:
                 raise ValueError('square without 4 corners')
             cx = sum(p[0] for p in pts) / 4
@@ -330,15 +431,18 @@ def parse_yaml_witness(path: str | Path) -> tuple[int, float | None, list[tuple[
             c = sq.get('center', sq.get('centre'))
             if c is None:
                 raise ValueError(f'unsupported square fields: {sorted(sq)}')
-            cx, cy = _num(c[0]), _num(c[1])
+            cx, cy = num(c[0]), num(c[1])
             if 'angle' in sq:
-                ang = _num(sq['angle'])
+                ang = num(sq['angle'])
                 if unit.startswith('deg'):
                     ang = math.radians(ang)
             elif 'basis' in sq or 'direction' in sq:
                 b = sq.get('basis', sq.get('direction'))
-                v = b[0] if isinstance(b[0], (list, tuple)) else b
-                ang = math.atan2(_num(v[1]), _num(v[0]))
+                if field:                        # [ux, uy], each a field scalar (list or string)
+                    v = b
+                else:                            # [ux, uy], or [[ux, uy], [vx, vy]]
+                    v = b[0] if isinstance(b[0], (list, tuple)) else b
+                ang = math.atan2(num(v[1]), num(v[0]))
             else:
                 raise ValueError(f'unsupported square fields: {sorted(sq)}')
         rows.append((cx, cy, ang))
