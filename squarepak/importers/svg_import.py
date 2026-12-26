@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
+from squarepak import numfmt
 from squarepak.geometry.core import enclosing_side
 from squarepak.models import Packing, Square
 from squarepak.portfolio.store import load_portfolio, save_best
@@ -539,7 +540,8 @@ def run(args) -> None:
             g = (old - r.side) / math.sqrt(n)
             gain += g
             saved = save_best(r.packing, args.portfolio) if args.apply else False
-            print(f'n={n}: {old:.9f} -> {r.side:.9f} (+{g:.6f}){" saved" if saved else ""}', flush=True)
+            print(f'n={n}: {numfmt.side(old)} -> {numfmt.side(r.side)} (side {numfmt.change(r.side, old)}, '
+                  f'score {numfmt.score_gain(r.side, old, n)}){" saved" if saved else ""}', flush=True)
     print(f'Imported {len(best)} puzzles from {len(files)} files ({failed} failed); '
-          f'{better} beat the portfolio, total gain {gain:.6f} '
+          f'{better} beat the portfolio, total gain {numfmt.gain(gain)} '
           f'({"applied" if args.apply else "dry run, add --apply to save"})', flush=True)

@@ -20,6 +20,7 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 from pathlib import Path
 
+from squarepak import numfmt
 from squarepak.geometry.core import enclosing_side
 from squarepak.models import Packing, Square
 from squarepak.portfolio.store import load_portfolio, save_best
@@ -184,11 +185,12 @@ def _run(args, pattern: str, importer) -> None:
             g = (old - side) / math.sqrt(n)
             gain += g
             saved = save_best(pk, args.portfolio) if args.apply else False
-            print(f'n={n}: {old:.9f} -> {side:.9f} (+{g:.6f}){" saved" if saved else ""}', flush=True)
+            print(f'n={n}: {numfmt.side(old)} -> {numfmt.side(side)} (side {numfmt.change(side, old)}, '
+                  f'score {numfmt.score_gain(side, old, n)}){" saved" if saved else ""}', flush=True)
         elif args.verbose:
-            print(f'n={n}: {side:.9f} does not beat {old:.9f}', flush=True)
+            print(f'n={n}: {numfmt.side(side)} does not beat {numfmt.side(old)}', flush=True)
     print(f'Read {len(best)} puzzles from {len(files)} files ({failed} failed); '
-          f'{better} beat the portfolio, total gain {gain:.6f} '
+          f'{better} beat the portfolio, total gain {numfmt.gain(gain)} '
           f'({"applied" if args.apply else "dry run, add --apply to save"})', flush=True)
 
 

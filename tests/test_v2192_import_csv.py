@@ -43,7 +43,7 @@ def test_bad_puzzle_does_not_stop_import(tmp_path, capsys):
     args = types.SimpleNamespace(input=str(f), apply=False, gap=1e-9, verbose=False, portfolio=str(port))
     run_csv(args)
     out = capsys.readouterr().out
-    assert '1 rejected' in out and 'n=5: 3.000000000 -> 2.70710' in out and 'dry run' in out
+    assert '1 rejected' in out and 'n=5: 3.0 -> 2.70710' in out and 'dry run' in out
     assert abs(load_portfolio(str(port))[5].side - 3.0) < 1e-9 if hasattr(load_portfolio(str(port))[5], 'side') else True
     args.apply = True
     run_csv(args)

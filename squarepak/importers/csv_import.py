@@ -3,6 +3,7 @@ import csv
 import math
 from pathlib import Path
 
+from squarepak import numfmt
 from squarepak.geometry.core import enclosing_side
 from squarepak.importers.txt_import import _to_packing
 from squarepak.models import Packing, Square
@@ -170,8 +171,9 @@ def run_csv(args) -> None:
             g = (old - side) / math.sqrt(n)
             gain += g
             saved = bool(save_best(pk, args.portfolio)) if args.apply else False
-            print(f"n={n}: {old:.9f} -> {side:.9f} (+{g:.6f}) from {name}{' saved' if saved else ''}", flush=True)
+            print(f"n={n}: {numfmt.side(old)} -> {numfmt.side(side)} (side {numfmt.change(side, old)}, "
+                  f"score {numfmt.score_gain(side, old, n)}) from {name}{' saved' if saved else ''}", flush=True)
         elif args.verbose:
-            print(f"n={n}: {side:.9f} does not beat {old:.9f}", flush=True)
-    print(f"{len(best)} puzzles read from {len(files)} file(s); {better} beat the portfolio, total gain {gain:.6f}"
+            print(f"n={n}: {numfmt.side(side)} does not beat {numfmt.side(old)}", flush=True)
+    print(f"{len(best)} puzzles read from {len(files)} file(s); {better} beat the portfolio, total gain {numfmt.gain(gain)}"
           + ("" if args.apply else " (dry run, add --apply to save)"), flush=True)

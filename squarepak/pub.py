@@ -34,7 +34,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from squarepak import certify, gate
+from squarepak import certify, gate, numfmt
 from squarepak.geometry.core import enclosing_side
 from squarepak.importers.csv_import import read_rows
 from squarepak.importers.txt_import import _to_packing
@@ -385,14 +385,15 @@ def gap(args) -> None:
     print(f'\nPublic files beat you on {len(rows)} puzzle(s): taking them all gains {avail:.10f} '
           f'-> {mine - avail:.10f}', flush=True)
     for g, n, old, side, src in rows[:args.top]:
-        print(f'  n={n:4d}: {old:.9f} -> {side:.9f}  (+{g:.3e})  {src}', flush=True)
+        print(f'  n={n:4d}: {numfmt.side(old)} -> {numfmt.side(side)}  (side {numfmt.change(side, old)}, '
+              f'score {numfmt.score_gain(side, old, n)})  {src}', flush=True)
     by_src: dict[str, list[float]] = {}
     for g, *_rest, src in rows:
         by_src.setdefault(src, []).append(g)
     if by_src:
         print('By source (puzzles, gain):', flush=True)
         for src, gs in sorted(by_src.items(), key=lambda kv: -sum(kv[1])):
-            print(f'  {src}: {len(gs)}, {sum(gs):.3e}', flush=True)
+            print(f'  {src}: {len(gs)}, {numfmt.gain(sum(gs))}', flush=True)
     lead = args.leader
     if lead is None and not args.no_leaderboard:
         lead = leader_score(kaggle_cmd(args.kaggle))
@@ -448,7 +449,8 @@ def recombine(args, make_parser) -> None:
             total += g
             by_src[src] = by_src.get(src, 0) + 1
             w.writerow([n, f'{old:.12f}', f'{side:.12f}', f'{g:.6e}', src, saved])
-            print(f'  n={n}: {old:.9f} -> {side:.9f} (+{g:.3e}) from {src}{"; saved" if saved else ""}', flush=True)
+            print(f'  n={n}: {numfmt.side(old)} -> {numfmt.side(side)} (side {numfmt.change(side, old)}, '
+                  f'score {numfmt.score_gain(side, old, n)}) from {src}{"; saved" if saved else ""}', flush=True)
     print(f'recombine: {len(changed)} puzzle(s) improved, total gain {total:.10f} -> {before - total:.10f}; '
           f'report {out}', flush=True)
     if not changed:

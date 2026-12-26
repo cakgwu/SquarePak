@@ -102,7 +102,7 @@ def test_gap_reports_the_available_gain(tmp_path, capsys):
     pub.gap(build_parser().parse_args(['gap', str(tmp_path / 'pub'), '--leader', '22.04', '--portfolio', port,
                                        '--output', str(tmp_path / 'gap.csv')]))
     out = capsys.readouterr().out
-    assert 'beat you on 1 puzzle' in out and 'n=   5: 3.000000000 -> 2.707' in out and 'Leader 22.04' in out, out
+    assert 'beat you on 1 puzzle' in out and 'n=   5: 3.0 -> 2.707' in out and 'Leader 22.04' in out, out
     assert 'alice__best-nb' in (tmp_path / 'gap.csv').read_text() or 'submission.csv' in (tmp_path / 'gap.csv').read_text()
 
 
